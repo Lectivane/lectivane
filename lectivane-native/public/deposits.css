@@ -1,0 +1,43 @@
+dialog.wide:has(.deposits){width:min(820px,95vw);scrollbar-gutter:stable}
+.depWork,.depositGrants{min-width:0;margin:0;padding:0;border:0}
+.depositGrants{display:grid;grid-template-columns:repeat(auto-fit,minmax(85px,1fr));gap:8px}
+.depositGrants legend{font-weight:700;font-size:14px;padding:0 0 10px}
+.depositGrants .check{background:var(--soft);border-radius:8px;font-size:12px;padding:6px;gap:4px}
+.depDrop,.depHead,.depBar,.depActions,.depFoot{display:flex;align-items:center;gap:12px}
+.depDrop{padding:18px;border:1px dashed var(--muted);background:var(--soft);border-radius:14px;margin-bottom:10px}
+.depDrop.over,.depWarning{background:var(--tint)}
+.depDrop>svg{color:var(--accent);flex-shrink:0}
+.depDrop>div{flex:1}
+.deposits [hidden]{display:none}
+.deposits small:not([hidden]),.depInfo>*{display:block;overflow-wrap:anywhere;line-height:1.55}
+.deposits small{font-size:12px;color:var(--nav)}
+.deposits .depSource{color:var(--green)}
+.depResult:not(:empty),.depProgress:not(:empty),.depErrors:not(:empty),.depWarning{padding:12px;margin:12px 0;border-radius:10px;font-size:14px;overflow-wrap:anywhere}
+.depResult:not(:empty){background:var(--pale);color:var(--green)}
+.depProgress:not(:empty){background:var(--soft);position:sticky;bottom:0}
+.depErrors:not(:empty){background:var(--tint);max-height:140px;overflow:auto}
+.depList article{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
+.depInfo{font-size:14px;min-width:0;flex:1}
+.depPic{width:50px;flex-shrink:0}
+.depPic .cover{width:100%;border-radius:6px}
+.depPic .cover>b,.depPic .cover>small{display:none}
+.depActions,.depFoot{justify-content:flex-end;gap:6px}
+.depActions .btn,.depActions .iconBtn{min-height:36px;font-size:13px;padding:4px 10px}
+.depEdit{margin:12px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;padding:14px;background:var(--soft);border-radius:12px}
+.depEdit .field{font-size:13px}
+.depEdit .field :is(input,textarea,select){min-width:0;width:100%;background:var(--panel)}
+.depFull{grid-column:1/-1;min-width:0}
+.depFull .btn{min-height:28px}
+.depBar{position:sticky;bottom:-2px;background:var(--panel);border-top:1px solid var(--line);justify-content:space-between;margin-top:16px;padding:12px 0;z-index:2;flex-wrap:wrap}
+.depWork:disabled .depBar,.depWork:has(.editing) .depBar{position:static}
+.deposits .danger,.deposits .depMissing{color:var(--alert);margin-top:6px}
+.depBar .btn.primary,.depDrop .btn.primary,.depFoot .btn.primary{flex:0 1 auto}
+.depWarning .actions{margin-top:10px}
+@media(max-width:600px){
+  .depHead,.depDrop{flex-wrap:wrap;gap:8px}
+  .depDrop .btn.primary,.depBar .btn.primary,.depActions{width:100%}
+  .depActions{justify-content:space-between}
+  .depEdit{grid-template-columns:minmax(0,1fr);padding:10px}
+  .depPic{width:42px}
+  .depInfo{font-size:13px}
+}

@@ -1,0 +1,97 @@
+/* Administration keeps its own search field, with a shortcut back to books. */
+#adminBooks,.adminView #searchbar,.adminView #filters {display:none}
+.adminView #adminBooks {display:inline-flex;align-items:center;gap:12px;color:var(--nav);font-weight:500}
+#adminBooks .icon {flex:none;width:18px;height:18px}
+.adminView #account {margin-left:auto}
+.adminHome,.adminSteps {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:18px}
+.adminSection,.targetOverview,.simResult {padding:clamp(16px,2vw,26px);border:1px solid var(--line);border-radius:18px;background:var(--panel);overflow-wrap:anywhere}
+.adminSection h2 {margin:0 0 14px;font:700 23px/1.3 var(--serif)}
+.adminSection p,.simulation p,.targetOverview small {color:var(--nav);font-size:14px;line-height:1.55}
+.adminSection small,.simResult small {display:block;margin:6px 0;color:var(--muted);font-size:13px;line-height:1.5}
+.adminSection .adminClear {display:flex;align-items:center;gap:10px;padding:14px;background:var(--pale);color:var(--green);border-radius:12px;margin:10px 0 18px;font-size:14px}
+.adminStep {display:flex;align-items:center;width:100%;text-align:left;gap:14px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);padding:14px 6px;font-size:15px}
+.adminStep:last-child {border-bottom:0}
+.adminStep span:nth-child(2) {flex:1;min-width:0;overflow-wrap:anywhere}
+.adminStep small {margin:3px 0 0}
+.adminStep span:first-child {background:var(--soft);border-radius:12px;display:grid;place-items:center;min-width:40px;height:40px}
+.adminStep.attention span:first-child,.adminStep:hover span:first-child {background:var(--tint);color:var(--accent)}
+.adminStep:hover b,.targetOverview span button:hover {color:var(--accent)}
+.adminStep>.icon {color:var(--muted)}
+.adminPath,.targetOverview {margin-top:20px}
+.adminSteps {gap:8px 26px;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))}
+.adminSteps .adminStep {border-bottom:0}
+.targetOverview>div,.simExamples,.targetOverview b,.simResult h3 {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.targetOverview>div {justify-content:space-between;font-size:14px;padding:12px 0}
+.targetOverview>div:first-child {padding-top:0}
+.targetOverview>div+div {border-top:1px solid var(--line)}
+.targetOverview>div:last-child {padding-bottom:0}
+.targetOverview span {color:var(--muted);text-align:right;font-size:13px;min-width:0}
+.targetOverview span button {display:block;padding:6px 0;text-align:right;color:var(--green);background:none;border:0;margin-left:auto;max-width:100%;overflow-wrap:anywhere}
+.simExamples {gap:6px}
+.simExamples .btn {padding:8px 10px;font-size:13px;min-height:38px;height:auto}
+.simResult {background:var(--soft);border-radius:13px;padding:16px}
+.simResult h3,.simResult h4 {margin:4px 0;font-size:15px}
+.simResult .danger {color:var(--alert)}
+.simResult p {margin:6px 0}
+.fileSources,.copyPolicy {margin:0;padding:14px;border:1px solid var(--line);border-radius:12px;min-width:0;overflow-wrap:anywhere}
+.fileSources summary {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.fileSources summary::-webkit-details-marker {display:none}
+.fileSources summary .icon {flex:none;color:var(--nav)}
+.fileSources[open] summary .icon {transform:rotate(180deg)}
+.fileSources[open] summary {margin:0 0 10px}
+.fileSources summary small,.sourceChoices small {display:block;margin-top:3px;font-weight:400}
+.fileSources summary small {color:var(--nav);font-size:13px}
+.fileSources p,.fileSources>small,.copyPolicy small {display:block;font-size:13px;line-height:1.5;color:var(--nav);margin:0}
+.sourceTools {display:flex;flex-wrap:wrap;gap:0 18px;margin:2px 0 4px}
+.sourceTools .btn.link {min-height:34px;padding:0;font-size:13px;white-space:normal;max-width:100%}
+.sourceChoices {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(223px,100%),1fr));gap:7px;margin-bottom:10px}
+.sourceChoices label {display:flex;gap:9px;align-items:center;min-width:0;cursor:pointer;padding:9px 10px;font-size:14px;font-weight:600;background:var(--paper);border:1px solid var(--line);border-radius:9px}
+.sourceChoices label:has(:checked) {background:var(--tint);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.sourceChoices label:hover,.sourceChoices label:focus-within {border-color:var(--accent)}
+.sourceChoices input {margin:0;flex:none;cursor:pointer}
+.sourceChoices small {color:var(--nav);font-size:12px;line-height:1.4}
+.copyPolicy {display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.copyPolicy select {text-overflow:ellipsis}
+.sourceReview {margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.sourceReview small {display:block;margin-top:6px;line-height:1.5;color:var(--nav)}
+.sourceReview select {text-overflow:ellipsis}
+@media (min-width:380px) and (max-width:620px) {
+  .sourceChoices {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sourceChoices label {align-items:start;gap:6px;padding:8px;font-size:13px}
+  .sourceChoices input {margin-top:1px}
+  .sourceChoices small {margin-left:-24px;margin-top:6px}
+}
+
+.taskInfo .stepInfo {color:var(--ink);font-weight:550;margin-top:5px}
+.importState.waiting {background:var(--soft);color:var(--nav)}
+.inventoryNote {display:block;color:var(--muted);font-size:12px}
+.inventoryNote.danger {color:var(--alert)}
+.seriesTools {flex-wrap:wrap}
+.seriesTools .segments {max-width:100%;overflow-x:auto}
+.matchEvidence {display:block;flex-basis:100%;font-size:12px;color:var(--nav);line-height:1.5;margin-top:3px}
+@container directory (min-width:930px) {.connectionTasks {grid-template-columns:repeat(4,minmax(0,1fr))}}
+@container directory (min-width:640px) and (max-width:929px) {.connectionTasks {grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px) {
+  .adminView #adminBooks span,.adminView #adminBooks kbd {display:none}
+  .adminView #adminBooks {height:40px;width:40px;padding:8px;border-radius:50%;margin-left:auto;justify-content:center}
+  .adminView #account {margin-left:0}
+  .targetOverview span,.targetOverview span button {text-align:left;margin-left:0}
+  .adminView header {display:flex;height:auto;min-height:62px;flex-wrap:nowrap}
+  .adminView .mobileBrand {min-width:0}
+}
+@media(max-width:420px) {.adminView .mobileBrand {font-size:0;gap:0}}
+
+.coverCache {display:grid;gap:16px;line-height:1.55;overflow-wrap:anywhere}
+.coverCache :is(h3,p,dl,dd) {margin:0}
+.coverCache :is(p,small,dt) {color:var(--nav)}
+.coverCache dl {display:flex;flex-wrap:wrap;gap:12px;background:var(--soft);border-radius:14px;padding:16px}
+.coverCache dl div {flex:1 1 98px}
+.coverCache dt {font-size:13px}
+.coverCache dd {font-size:19px;font-weight:700}
+.coverCache h3 {display:flex;align-items:center;gap:7px}
+.coverCache h3[role=status] {color:var(--green)}
+.coverCache .cacheManual {display:grid;gap:10px;border-top:1px solid var(--line);padding-top:16px}
+.coverCache .cacheActions {display:flex;justify-content:flex-end;flex-wrap:wrap;gap:10px}
+.coverCache table {width:100%;border-collapse:collapse;font-size:14px}
+.coverCache :is(td,th) {text-align:right;padding:8px 4px;border-bottom:1px solid var(--line)}
+.coverCache th:first-child {text-align:left}

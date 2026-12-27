@@ -1,0 +1,8 @@
+Jellyfin Project — Jellyfin icon (color on light)
+https://github.com/jellyfin/jellyfin-ux/blob/master/logos/SVG/jellyfin-icon--color-on-light.svg
+
+Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Unmodified artwork, distributed as logos/jellyfin.svg to identify the Jellyfin integration.
+https://jellyfin.org/docs/general/contributing/branding/

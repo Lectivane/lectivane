@@ -1,0 +1,1061 @@
+{
+  "catalogue": [
+    {
+      "id": "dune",
+      "illustration": "cimes",
+      "title": "Dune",
+      "author": "Frank Herbert",
+      "year": 1965,
+      "genre": "Science-fiction",
+      "description": "Sur Arrakis, la planète des sables, le jeune Paul Atréides découvre un peuple, un pouvoir et une destinée qu’il n’a pas choisis.",
+      "preferred": "book",
+      "isbn": "9782266320481",
+      "formats": [
+        "book",
+        "audio"
+      ],
+      "language": "Français",
+      "provider": "Lectivane",
+      "bookEdition": {
+        "pages": "917",
+        "language": "Français",
+        "publisher": "Pocket"
+      }
+    },
+    {
+      "id": "femme",
+      "title": "La Femme de ménage",
+      "author": "Freida McFadden",
+      "year": 2022,
+      "genre": "Thriller",
+      "description": "Millie croit avoir décroché le poste idéal chez les Winchester. Mais dans cette belle maison, sa chambre ferme à clé de l’extérieur.",
+      "preferred": "audio",
+      "isbn": "9782824621456",
+      "formats": [
+        "book",
+        "audio"
+      ],
+      "language": "Français",
+      "provider": "Lectivane"
+    },
+    {
+      "id": "prince",
+      "illustration": "rives",
+      "title": "Le Petit Prince",
+      "author": "Antoine de Saint-Exupéry",
+      "year": 1943,
+      "genre": "Jeunesse",
+      "description": "Échoué au Sahara, un aviateur rencontre un petit voyageur qui lui parle de sa rose, des étoiles et de l’art de se faire des amis.",
+      "preferred": "book",
+      "isbn": "9782070612758",
+      "formats": [
+        "book",
+        "audio"
+      ],
+      "language": "Français",
+      "provider": "Lectivane"
+    },
+    {
+      "id": "1984",
+      "illustration": "brume",
+      "title": "1984",
+      "author": "George Orwell",
+      "year": 1949,
+      "genre": "Science-fiction",
+      "description": "Sous le regard de Big Brother, Winston Smith réécrit le passé pour le ministère de la Vérité. Un journal intime devient son premier acte de résistance.",
+      "preferred": "book",
+      "isbn": "9782070368228",
+      "formats": [
+        "book",
+        "audio"
+      ],
+      "language": "Français",
+      "provider": "Lectivane"
+    },
+    {
+      "id": "minuit",
+      "title": "La Bibliothèque de Minuit",
+      "author": "Matt Haig",
+      "year": 2020,
+      "genre": "Fantastique",
+      "description": "À minuit, Nora ouvre les portes d’une bibliothèque où chaque volume lui permet d’essayer une vie qu’elle aurait pu mener.",
+      "preferred": "audio",
+      "formats": [
+        "book",
+        "audio"
+      ],
+      "language": "Français",
+      "provider": "Lectivane"
+    },
+    {
+      "id": "alchimiste",
+      "title": "L’Alchimiste",
+      "author": "Paulo Coelho",
+      "year": 1988,
+      "genre": "Roman",
+      "description": "Guidé par un rêve récurrent, Santiago, un berger andalou, traverse le désert à la recherche d’un trésor près des pyramides.",
+      "preferred": "book",
+      "formats": [
+        "book",
+        "audio"
+      ],
+      "language": "Français",
+      "provider": "Lectivane"
+    },
+    {
+      "id": "monte",
+      "illustration": "monte",
+      "title": "Le Comte de Monte-Cristo",
+      "author": "Alexandre Dumas",
+      "year": 1844,
+      "genre": "Aventure",
+      "description": "Trahi le jour de ses fiançailles, Edmond Dantès s’évade du château d’If et revient à Paris sous une identité nouvelle.",
+      "preferred": "audio",
+      "art": 6,
+      "formats": [
+        "book",
+        "audio"
+      ],
+      "language": "Français",
+      "provider": "Lectivane"
+    },
+    {
+      "id": "austen",
+      "illustration": "austen",
+      "title": "Orgueil et Préjugés",
+      "author": "Jane Austen",
+      "year": 1813,
+      "genre": "Romance",
+      "description": "Dans la campagne anglaise, Elizabeth Bennet et le mystérieux Mr Darcy vont devoir oublier leurs premières impressions.",
+      "preferred": "book",
+      "art": 7,
+      "formats": [
+        "book",
+        "audio"
+      ],
+      "language": "Français",
+      "provider": "Lectivane"
+    },
+    {
+      "id": "verne",
+      "illustration": "verne",
+      "title": "Vingt mille lieues sous les mers",
+      "author": "Jules Verne",
+      "year": 1870,
+      "genre": "Aventure",
+      "description": "À bord du Nautilus, le professeur Aronnax découvre les merveilles des profondeurs et le secret du capitaine Nemo.",
+      "preferred": "audio",
+      "art": 8,
+      "formats": [
+        "book",
+        "audio"
+      ],
+      "language": "Français",
+      "provider": "Lectivane"
+    },
+    {
+      "id": "hugo",
+      "illustration": "hugo",
+      "title": "Les Misérables",
+      "author": "Victor Hugo",
+      "year": 1862,
+      "genre": "Roman",
+      "description": "De Toulon aux barricades de Paris, Jean Valjean tente de tenir une promesse tout en échappant à l’inflexible inspecteur Javert.",
+      "preferred": "book",
+      "art": 9,
+      "formats": [
+        "book",
+        "audio"
+      ],
+      "language": "Français",
+      "provider": "Lectivane"
+    },
+    {
+      "id": "moby",
+      "illustration": "pequod",
+      "title": "Moby Dick",
+      "author": "Herman Melville",
+      "year": 1851,
+      "genre": "Aventure",
+      "description": "À bord du Péquod, le capitaine Achab poursuit sans relâche la légendaire baleine blanche.",
+      "preferred": "audio",
+      "art": 10,
+      "formats": [
+        "book",
+        "audio"
+      ],
+      "language": "Français",
+      "provider": "Lectivane",
+      "audioEdition": {
+        "duration": "24 h 37 min",
+        "narrator": "Stewart Wills",
+        "language": "Anglais",
+        "publisher": "LibriVox"
+      }
+    },
+    {
+      "id": "dorian",
+      "illustration": "dorian",
+      "title": "Le Portrait de Dorian Gray",
+      "author": "Oscar Wilde",
+      "year": 1890,
+      "genre": "Fantastique",
+      "description": "Dorian Gray garde la fraîcheur de sa jeunesse tandis que son portrait porte les marques de ses choix et de ses excès.",
+      "preferred": "book",
+      "art": 11,
+      "formats": [
+        "book",
+        "audio"
+      ],
+      "language": "Français",
+      "provider": "Lectivane"
+    },
+    {
+      "id": "dracula",
+      "illustration": "dracula",
+      "title": "Dracula",
+      "author": "Bram Stoker",
+      "year": 1897,
+      "genre": "Fantastique",
+      "description": "Dans les Carpates, Jonathan Harker découvre que son hôte ne se montre qu’à la nuit tombée.",
+      "preferred": "book",
+      "art": 12,
+      "formats": [
+        "book",
+        "audio"
+      ],
+      "language": "Français",
+      "provider": "Lectivane"
+    },
+    {
+      "id": "alice",
+      "illustration": "alice",
+      "title": "Alice au pays des merveilles",
+      "author": "Lewis Carroll",
+      "year": 1865,
+      "genre": "Fantastique",
+      "description": "Un lapin blanc consulte sa montre. Alice le suit sous terre et perd bientôt toute notion de taille.",
+      "preferred": "book",
+      "art": 13,
+      "formats": [
+        "book",
+        "audio"
+      ],
+      "language": "Français",
+      "provider": "Lectivane"
+    },
+    {
+      "id": "treasure",
+      "illustration": "treasure",
+      "title": "L’Île au trésor",
+      "author": "Robert Louis Stevenson",
+      "year": 1883,
+      "genre": "Aventure",
+      "description": "Une carte trouvée dans une malle entraîne Jim Hawkins à bord de l’Hispaniola, parmi les pirates.",
+      "preferred": "book",
+      "art": 14,
+      "formats": [
+        "book",
+        "audio"
+      ],
+      "language": "Français",
+      "provider": "Lectivane"
+    },
+    {
+      "id": "holmes",
+      "illustration": "holmes",
+      "title": "Le Chien des Baskerville",
+      "author": "Arthur Conan Doyle",
+      "year": 1902,
+      "genre": "Thriller",
+      "description": "Sur la lande du Devon, Holmes et Watson suivent la piste d’un chien que tous croient surnaturel.",
+      "preferred": "book",
+      "art": 15,
+      "formats": [
+        "book",
+        "audio"
+      ],
+      "language": "Français",
+      "provider": "Lectivane"
+    },
+    {
+      "id": "opera",
+      "illustration": "opera",
+      "title": "Le Fantôme de l’Opéra",
+      "author": "Gaston Leroux",
+      "year": 1910,
+      "genre": "Fantastique",
+      "description": "Dans les coulisses de l’Opéra de Paris, une voix invisible guide les pas de Christine Daaé.",
+      "preferred": "book",
+      "art": 16,
+      "formats": [
+        "book",
+        "audio"
+      ],
+      "language": "Français",
+      "provider": "Lectivane"
+    },
+    {
+      "id": "nuits",
+      "illustration": "nuits",
+      "title": "Les Mille et Une Nuits",
+      "author": "Anonyme",
+      "genre": "Contes",
+      "description": "Chaque nuit, Shéhérazade raconte une histoire au sultan. Quand vient l’aube, elle s’interrompt au moment où il brûle d’en connaître la suite.",
+      "preferred": "book",
+      "art": 17,
+      "formats": [
+        "book",
+        "audio"
+      ],
+      "language": "Français",
+      "provider": "Lectivane"
+    }
+  ],
+  "editions": {
+    "moby": [
+      {
+        "source": "web",
+        "name": "Project Gutenberg · EPUB · anglais",
+        "language": "en",
+        "url": "https://www.gutenberg.org/cache/epub/2701/pg2701-images.epub",
+        "format": "book",
+        "ext": "epub"
+      },
+      {
+        "source": "web",
+        "name": "LibriVox · MP3 (ZIP) · anglais · 24 h 37",
+        "language": "en",
+        "url": "https://archive.org/compress/moby_dick_librivox/formats=64KBPS%20MP3&file=/moby_dick_librivox.zip",
+        "format": "audio",
+        "ext": "zip"
+      }
+    ],
+    "austen": [
+      {
+        "source": "web",
+        "name": "Project Gutenberg · EPUB · anglais",
+        "language": "en",
+        "url": "https://www.gutenberg.org/cache/epub/1342/pg1342-images.epub",
+        "format": "book",
+        "ext": "epub"
+      }
+    ],
+    "dorian": [
+      {
+        "source": "web",
+        "name": "Project Gutenberg · EPUB · anglais",
+        "language": "en",
+        "url": "https://www.gutenberg.org/cache/epub/174/pg174-images.epub",
+        "format": "book",
+        "ext": "epub"
+      }
+    ]
+  },
+  "services": [
+    {
+      "id": "calibre",
+      "name": "Calibre-Web",
+      "group": "Bibliothèques",
+      "help": "Indiquez la racine du serveur ou du catalogue OPDS. Le compte doit voir les ajouts récents.",
+      "fields": [
+        [
+          "url",
+          "Adresse du serveur",
+          "url"
+        ],
+        [
+          "username",
+          "Identifiant"
+        ],
+        [
+          "password",
+          "Mot de passe",
+          "password"
+        ],
+        [
+          "public",
+          "Lien pour les lecteurs (facultatif)",
+          "url"
+        ]
+      ]
+    },
+    {
+      "id": "grimmory",
+      "name": "Grimmory",
+      "group": "Bibliothèques",
+      "help": "Dans Grimmory → Paramètres → OPDS, activez le serveur et créez un utilisateur OPDS. Ses identifiants sont distincts du compte Web.",
+      "fields": [
+        [
+          "url",
+          "Adresse du serveur",
+          "url"
+        ],
+        [
+          "username",
+          "Identifiant"
+        ],
+        [
+          "password",
+          "Mot de passe",
+          "password"
+        ],
+        [
+          "public",
+          "Lien pour les lecteurs (facultatif)",
+          "url"
+        ]
+      ]
+    },
+    {
+      "id": "bookorbit",
+      "name": "BookOrbit",
+      "group": "Bibliothèques",
+      "help": "Activez OPDS dans BookOrbit. Utilisez le compte OPDS pour le catalogue et une clé API distincte pour les imports.",
+      "fields": [
+        [
+          "url",
+          "Adresse du serveur",
+          "url"
+        ],
+        [
+          "username",
+          "Identifiant"
+        ],
+        [
+          "password",
+          "Mot de passe",
+          "password"
+        ],
+        [
+          "public",
+          "Lien pour les lecteurs (facultatif)",
+          "url"
+        ]
+      ]
+    },
+    {
+      "id": "kavita",
+      "name": "Kavita",
+      "group": "Bibliothèques",
+      "help": "Inventaire de livres et BD par API Kavita. Utilisez une clé Auth Key associée à un compte ayant accès aux bibliothèques visées.",
+      "fields": [
+        [
+          "url",
+          "Adresse du serveur",
+          "url"
+        ],
+        [
+          "key",
+          "Clé d’authentification Kavita",
+          "password"
+        ],
+        [
+          "libraryId",
+          "N° de bibliothèque (facultatif)",
+          "number"
+        ],
+        [
+          "public",
+          "Lien pour les lecteurs (facultatif)",
+          "url"
+        ]
+      ]
+    },
+    {
+      "id": "komga",
+      "name": "Komga",
+      "group": "Bibliothèques",
+      "help": "Dans Komga, créez une clé API dans les paramètres du compte. Testez la connexion pour choisir une bibliothèque ou gardez toutes celles du compte.",
+      "fields": [
+        [
+          "url",
+          "Adresse du serveur",
+          "url"
+        ],
+        [
+          "key",
+          "Clé API Komga",
+          "password"
+        ],
+        [
+          "libraryId",
+          "Identifiant de bibliothèque (facultatif)",
+          "text"
+        ],
+        [
+          "public",
+          "Lien pour les lecteurs (facultatif)",
+          "url"
+        ]
+      ]
+    },
+    {
+      "id": "jellyfin",
+      "name": "Jellyfin",
+      "group": "Bibliothèques",
+      "help": "Utilisez un compte Jellyfin dédié, limité aux bibliothèques de livres à partager.",
+      "fields": [
+        [
+          "url",
+          "Adresse du serveur",
+          "url"
+        ],
+        [
+          "username",
+          "Identifiant Jellyfin",
+          "text"
+        ],
+        [
+          "password",
+          "Mot de passe Jellyfin",
+          "password"
+        ],
+        [
+          "libraryId",
+          "Bibliothèque de livres",
+          "text"
+        ],
+        [
+          "public",
+          "Lien pour les lecteurs (facultatif)",
+          "url"
+        ]
+      ]
+    },
+    {
+      "id": "calibreserver",
+      "name": "Calibre",
+      "group": "Bibliothèques",
+      "help": "Indiquez l’adresse du serveur de contenu de Calibre. Lectivane trouve le catalogue OPDS automatiquement.",
+      "fields": [
+        [
+          "url",
+          "Adresse du serveur",
+          "url"
+        ],
+        [
+          "username",
+          "Identifiant",
+          "text"
+        ],
+        [
+          "password",
+          "Mot de passe",
+          "password"
+        ]
+      ]
+    },
+    {
+      "id": "opds",
+      "name": "OPDS",
+      "group": "Bibliothèques",
+      "help": "Indiquez le flux d’acquisition OPDS 1.2 de Calibre Content Server, Stump, Codex ou d’un autre catalogue. Les comptes restent indépendants.",
+      "fields": [
+        [
+          "url",
+          "Adresse du flux OPDS",
+          "url"
+        ],
+        [
+          "username",
+          "Identifiant OPDS",
+          "text"
+        ],
+        [
+          "password",
+          "Mot de passe OPDS",
+          "password"
+        ]
+      ]
+    },
+    {
+      "id": "audiobookshelf",
+      "name": "Audiobookshelf",
+      "group": "Bibliothèques",
+      "help": "Synchronisez les livres audio. Les ouvrages en plusieurs pistes restent disponibles dans Audiobookshelf.",
+      "fields": [
+        [
+          "url",
+          "Adresse du serveur",
+          "url"
+        ],
+        [
+          "key",
+          "Clé API Audiobookshelf",
+          "password"
+        ],
+        [
+          "libraryId",
+          "Bibliothèque audio",
+          "text"
+        ],
+        [
+          "public",
+          "Lien pour les lecteurs (facultatif)",
+          "url"
+        ]
+      ]
+    },
+    {
+      "id": "openlibrary",
+      "name": "Open Library",
+      "group": "Métadonnées",
+      "help": "Recherche par titre, auteur ou ISBN, tendances et livres les mieux notés. Aucun compte requis.",
+      "fields": [],
+      "default": true
+    },
+    {
+      "id": "applebooks",
+      "name": "Apple Books France",
+      "group": "Métadonnées",
+      "help": "Recherche de livres et de livres audio, nouveautés et classements en France. Aucun compte requis.",
+      "fields": [],
+      "default": true
+    },
+    {
+      "id": "bnf",
+      "name": "Bibliothèque nationale de France",
+      "group": "Métadonnées",
+      "help": "Complète la recherche par titre, auteur ou ISBN avec les éditions imprimées et les traductions du Catalogue général de la BnF.",
+      "fields": [],
+      "default": true
+    },
+    {
+      "id": "google",
+      "name": "Google Books",
+      "group": "Métadonnées",
+      "help": "Ajoute des éditions, des couvertures et des résumés à la recherche.",
+      "fields": [
+        [
+          "key",
+          "Clé API",
+          "password"
+        ]
+      ]
+    },
+    {
+      "id": "hardcover",
+      "name": "Hardcover",
+      "group": "Métadonnées",
+      "help": "Recherchez des œuvres, notes et couvertures avec une clé autorisée à lire le catalogue (read:catalog).",
+      "fields": [
+        [
+          "key",
+          "Clé API",
+          "password"
+        ]
+      ]
+    },
+    {
+      "id": "comicvine",
+      "name": "Comic Vine",
+      "group": "Métadonnées",
+      "help": "Recherchez des albums et des numéros de BD ou de comics, avec leur série, leur couverture et leur résumé lorsqu’ils sont disponibles.",
+      "fields": [
+        [
+          "key",
+          "Clé API Comic Vine",
+          "password"
+        ]
+      ]
+    },
+    {
+      "id": "mangadex",
+      "name": "MangaDex",
+      "group": "Métadonnées",
+      "help": "Séries, titres traduits, auteurs et jaquettes. Indique les langues de traduction disponibles.",
+      "fields": []
+    },
+    {
+      "id": "jikan",
+      "name": "Jikan",
+      "group": "Métadonnées",
+      "help": "Séries manga, auteurs, notes et nombre de tomes via l’API non officielle de MyAnimeList.",
+      "fields": []
+    },
+    {
+      "id": "anilist",
+      "name": "AniList",
+      "group": "Métadonnées",
+      "help": "Séries manga, titres alternatifs, auteurs et nombre de tomes via le catalogue public AniList.",
+      "fields": []
+    },
+    {
+      "id": "gutenberg",
+      "name": "Project Gutenberg",
+      "group": "Sources",
+      "help": "Recherche de fichiers EPUB via Gutendex et liens directs des classiques.",
+      "fields": [],
+      "default": true
+    },
+    {
+      "id": "librivox",
+      "name": "LibriVox",
+      "group": "Sources",
+      "help": "Livres audio téléchargeables sous forme d’archives ZIP de pistes MP3.",
+      "fields": [],
+      "default": true
+    },
+    {
+      "id": "prowlarr",
+      "name": "Prowlarr",
+      "group": "Sources",
+      "help": "Propose les fichiers de vos indexeurs directement sur les fiches. Activez qBittorrent ou Transmission pour les torrents et SABnzbd pour les NZB.",
+      "fields": [
+        [
+          "url",
+          "Adresse du serveur",
+          "url"
+        ],
+        [
+          "key",
+          "Clé API",
+          "password"
+        ]
+      ]
+    },
+    {
+      "id": "jackett",
+      "name": "Jackett / Torznab",
+      "group": "Sources",
+      "help": "Indiquez la racine de Jackett ou l’URL complète du flux Torznab sans paramètres. Les résultats utilisent le client torrent choisi.",
+      "fields": [
+        [
+          "url",
+          "Adresse du serveur",
+          "url"
+        ],
+        [
+          "key",
+          "Clé API",
+          "password"
+        ]
+      ]
+    },
+    {
+      "id": "newznab",
+      "name": "Newznab",
+      "group": "Sources",
+      "help": "URL de recherche Newznab, chemin /api compris. Les résultats utilisent SABnzbd.",
+      "fields": [
+        [
+          "url",
+          "Adresse du serveur",
+          "url"
+        ],
+        [
+          "key",
+          "Clé API",
+          "password"
+        ]
+      ]
+    },
+    {
+      "id": "torrent",
+      "name": "Client torrent",
+      "group": "Sources",
+      "help": "Choisissez qBittorrent ou Transmission pour ajouter et suivre les torrents.",
+      "fields": [
+        [
+          "url",
+          "Adresse du serveur",
+          "url"
+        ],
+        [
+          "token",
+          "Clé API qBittorrent",
+          "password"
+        ],
+        [
+          "username",
+          "Identifiant"
+        ],
+        [
+          "password",
+          "Mot de passe",
+          "password"
+        ],
+        [
+          "category",
+          "Catégorie"
+        ],
+        [
+          "prefix",
+          "Dossier terminé du client monté dans /incoming (facultatif)"
+        ]
+      ]
+    },
+    {
+      "id": "usenet",
+      "name": "SABnzbd",
+      "group": "Sources",
+      "help": "Fichiers NZB via l’API de SABnzbd. La catégorie est facultative.",
+      "fields": [
+        [
+          "url",
+          "Adresse du serveur",
+          "url"
+        ],
+        [
+          "key",
+          "Clé API",
+          "password"
+        ],
+        [
+          "category",
+          "Catégorie"
+        ],
+        [
+          "prefix",
+          "Dossier terminé du client monté dans /incoming (facultatif)"
+        ]
+      ]
+    },
+    {
+      "id": "soulseek",
+      "name": "Soulseek",
+      "group": "Sources",
+      "help": "Recherche et transferts via slskd. Utilisez l’adresse de base du service.",
+      "fields": [
+        [
+          "url",
+          "Adresse du serveur",
+          "url"
+        ],
+        [
+          "key",
+          "Clé API",
+          "password"
+        ],
+        [
+          "prefix",
+          "Dossier terminé du client monté dans /incoming (facultatif)"
+        ]
+      ]
+    },
+    {
+      "id": "irc",
+      "name": "IRC / XDCC",
+      "group": "Sources",
+      "help": "Serveur IRC avec TLS. Indiquez le canal et le robot qui fournit les packs XDCC.",
+      "fields": [
+        [
+          "host",
+          "Hôte IRC"
+        ],
+        [
+          "port",
+          "Port TLS (6697 par défaut)",
+          "number"
+        ],
+        [
+          "channel",
+          "Canal (#…)"
+        ],
+        [
+          "bot",
+          "Nom du robot"
+        ]
+      ]
+    },
+    {
+      "id": "webshare",
+      "name": "Webshare.cz",
+      "group": "Sources",
+      "help": "Utilisez un jeton de session Webshare (WST) valide pour obtenir les liens de téléchargement.",
+      "fields": [
+        [
+          "key",
+          "Jeton WST",
+          "password"
+        ]
+      ]
+    }
+  ],
+  "libraries": [
+    "jellyfin",
+    "opds",
+    "calibreserver",
+    "audiobookshelf",
+    "calibre",
+    "grimmory",
+    "bookorbit",
+    "kavita",
+    "komga"
+  ],
+  "targets": [
+    "jellyfin",
+    "audiobookshelf",
+    "calibre",
+    "grimmory",
+    "bookorbit",
+    "kavita",
+    "komga"
+  ],
+  "sourceNames": {
+    "web": "Web",
+    "torrent": "Torrent",
+    "usenet": "SABnzbd",
+    "webshare": "Webshare.cz",
+    "soulseek": "Soulseek",
+    "irc": "IRC / XDCC"
+  },
+  "layout": [
+    {
+      "id": "recent",
+      "visible": true,
+      "count": 6
+    },
+    {
+      "id": "trending",
+      "visible": true,
+      "count": 6
+    },
+    {
+      "id": "new",
+      "visible": true,
+      "count": 6
+    },
+    {
+      "id": "rated",
+      "visible": true,
+      "count": 6
+    },
+    {
+      "id": "audio",
+      "visible": true,
+      "count": 6
+    },
+    {
+      "id": "sales",
+      "visible": true,
+      "count": 6
+    },
+    {
+      "id": "personal",
+      "visible": true,
+      "count": 6
+    },
+    {
+      "id": "requested",
+      "visible": true,
+      "count": 6
+    }
+  ],
+  "destinations": [
+    {
+      "id": "jellyfin",
+      "enabled": false,
+      "mode": "folder",
+      "formats": [
+        "book"
+      ],
+      "template": "{auteur} - {titre}",
+      "password": false,
+      "folder": ""
+    },
+    {
+      "id": "audiobookshelf",
+      "enabled": false,
+      "mode": "folder",
+      "formats": [
+        "audio"
+      ],
+      "template": "{auteur} - {titre}",
+      "password": false,
+      "folder": ""
+    },
+    {
+      "id": "calibre",
+      "enabled": false,
+      "mode": "upload",
+      "formats": [
+        "book"
+      ],
+      "template": "{auteur} - {titre}",
+      "password": false,
+      "folder": ""
+    },
+    {
+      "id": "grimmory",
+      "enabled": false,
+      "mode": "upload",
+      "formats": [
+        "book"
+      ],
+      "template": "{auteur} - {titre}",
+      "password": false,
+      "folder": ""
+    },
+    {
+      "id": "bookorbit",
+      "enabled": false,
+      "mode": "upload",
+      "formats": [
+        "book"
+      ],
+      "template": "{auteur} - {titre}",
+      "password": false,
+      "folder": ""
+    },
+    {
+      "id": "kavita",
+      "enabled": false,
+      "mode": "folder",
+      "formats": [
+        "book"
+      ],
+      "template": "{auteur} - {titre}",
+      "password": false,
+      "folder": ""
+    },
+    {
+      "id": "komga",
+      "enabled": false,
+      "mode": "folder",
+      "formats": [
+        "book"
+      ],
+      "template": "{auteur} - {titre}",
+      "password": false,
+      "folder": ""
+    }
+  ],
+  "scheduler": {
+    "paused": false,
+    "parallel": 2
+  },
+  "mail": {
+    "enabled": false,
+    "security": "starttls",
+    "port": 587,
+    "maxMB": 20,
+    "formats": [
+      "book"
+    ],
+    "password": false,
+    "address": "",
+    "automatic": false
+  },
+  "oidc": {
+    "enabled": false,
+    "label": "Connexion OIDC",
+    "method": "basic",
+    "scopes": "openid profile email",
+    "autoCreate": true,
+    "secret": false
+  },
+  "webhook": {
+    "enabled": false,
+    "configured": false,
+    "token": false,
+    "events": [
+      "pending",
+      "rejected",
+      "done",
+      "failed",
+      "import_failed"
+    ]
+  }
+}

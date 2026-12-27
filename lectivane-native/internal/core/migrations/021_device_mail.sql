@@ -1,0 +1,1 @@
+ALTER TABLE recipients ADD COLUMN device TEXT NOT NULL DEFAULT '';

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="{{.Lang}}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#fcfbf9" />
+    <title>{{tr $.Lang "Lectivane · Découvrir"}}</title>
+    <link rel="icon" href="/assets/mark.svg" />
+    <link rel="preload" href="/assets/dm-sans.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/assets/lora.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/illustrations.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/personal.css" />
+    <link rel="stylesheet" href="/audio.css" />
+    <link rel="stylesheet" href="/selection.css" />
+    <link rel="stylesheet" href="/connections.css" />
+    <link rel="stylesheet" href="/requests.css" />
+    <link rel="stylesheet" href="/issues.css" />
+    <link rel="stylesheet" href="/collections.css" />
+    <link rel="stylesheet" href="/admin.css" />
+    <link rel="stylesheet" href="/community.css" />
+    <link rel="stylesheet" href="/deposits.css" />
+    <link rel="stylesheet" href="/account-center.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">{{tr $.Lang "Aller au contenu"}}</a>
+    <div id="shade" data-action="menu"></div>
+    <aside id="side" aria-label="{{tr $.Lang "Menu principal"}}"></aside>
+    <div id="workspace">
+      <header>
+        <button id="menu" class="iconBtn" type="button" aria-label="{{tr $.Lang "Ouvrir le menu"}}" data-action="menu">
+          <svg class="icon"><use href="/assets/icons.svg#Menu" /></svg>
+        </button>
+        <button type="button" class="brand mobileBrand" data-action="nav" data-id="home">
+          <img src="/assets/mark.svg" alt="" />Lectivane
+        </button>
+        <button id="adminBooks" class="btn" type="button" data-action="bookSearch" aria-label="{{tr $.Lang "Rechercher un livre"}}"><svg class="icon"><use href="/assets/icons.svg#Search" /></svg><span>{{tr $.Lang "Rechercher un livre"}}</span><kbd>Ctrl K</kbd></button>
+        <form id="searchbar" role="search">
+          <svg class="icon"><use href="/assets/icons.svg#Search" /></svg>
+          <input
+            aria-label="{{tr $.Lang "Rechercher un livre"}}"
+            name="query"
+            type="search"
+            placeholder="{{tr $.Lang "Rechercher un titre, un auteur, un ISBN…"}}"
+            maxlength="140"
+            autocomplete="off"
+          />
+          <kbd>Ctrl K</kbd>
+        </form>
+        <button id="filters" type="button" data-action="filters" class="btn" aria-label="{{tr $.Lang "Filtres"}}">
+          <svg class="icon"><use href="/assets/icons.svg#SlidersHorizontal" /></svg><span>{{tr $.Lang "Filtres"}}</span>
+        </button>
+        <div id="account"></div>
+      </header>
+      <main id="content" tabindex="-1"><div class="loading">{{tr $.Lang "Ouverture de la bibliothèque…"}}</div></main>
+      <footer id="vineCredit" hidden><small>{{tr $.Lang "Fiches de BD et de comics fournies en partie par"}} <a href="https://comicvine.gamespot.com/" target="_blank" rel="noopener noreferrer">Comic Vine</a>.</small></footer>
+    </div>
+    <dialog id="modal" aria-labelledby="modalHeading"></dialog>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <noscript>{{tr $.Lang "Activez JavaScript pour ouvrir Lectivane."}}</noscript>
+  </body>
+</html>

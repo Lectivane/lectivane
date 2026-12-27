@@ -1,0 +1,109 @@
+/* One dialog, with independent scroll areas for navigation and settings. */
+dialog.accountCenter[open] {
+  display:flex;
+  flex-direction:column;
+  width:min(940px,95vw);
+  height:min(675px,92dvh);
+  max-height:94dvh;
+  padding:0;
+  overflow:hidden;
+}
+.accountCenter [hidden] {display:none!important}
+.accountCenter .modalHead {flex:none;gap:14px;padding:20px 24px;margin:0;border-bottom:1px solid var(--line)}
+.acIdentity {min-width:0;flex:1;overflow-wrap:anywhere;max-height:17dvh;overflow:auto}
+.acIdentity small {display:block;margin-top:3px}
+.acStatus {display:inline-flex;align-items:center;gap:5px;border-radius:20px;padding:2px 8px;margin-left:6px;color:var(--alert);background:var(--tint);font-size:12px;font-weight:700}
+.acStatus::before {content:'';border-radius:50%;width:6px;height:6px;background:currentColor}
+.acStatus.on {color:var(--green);background:var(--pale)}
+.acBody {min-height:0;flex:1;display:grid;grid-template-columns:226px minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.acNav,.acMain {min-width:0;overflow:auto;overscroll-behavior:contain}
+.acNav {background:var(--paper);border-right:1px solid var(--line);padding:17px 12px}
+.acNav button,.acRow {
+  display:flex;align-items:center;text-align:left;width:100%;gap:11px;
+  min-height:44px;background:transparent;color:var(--nav);font:inherit;
+  font-size:14px;font-weight:600;border:0;border-radius:10px;padding:10px 12px;cursor:pointer;
+}
+.acNav button+button {margin-top:4px}
+.acNav button:hover,.acRow:hover {background:var(--soft)}
+.acNav button[aria-current],.accountCenter .acTest[aria-current] {background:var(--tint);color:var(--accent)}
+.acMain {padding:23px 26px;overflow-wrap:anywhere}
+.acMain [data-pane] {display:grid;gap:15px;grid-template-columns:minmax(0,1fr)}
+.acMain h3 {font-family:var(--serif);font-size:21px;margin:0 0 3px;outline:none}
+.acMain :is(form,fieldset,.field,.check,.fieldGrid>*) {min-width:0}
+.acMain .fileSources,.acMain details,.acMain p,.acMain .copyPolicy {margin:0}
+.acMain .approvalFields {margin-top:0}
+.acMain .acSeparate {display:grid;gap:8px;justify-items:start;border-top:1px solid var(--line);padding-top:15px}
+.acMain .acMail form {margin-top:16px}
+.acMain [data-shelf] small {display:block;margin-top:6px}
+.acInfo {margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 18px;font-size:14px}
+.acInfo dt {color:var(--muted)}
+.acInfo dd {font-weight:600;margin:0}
+.acRows,.acDiff {border:1px solid var(--line);border-radius:14px}
+.acRow {padding:15px 16px;gap:14px;color:var(--ink);border-radius:0}
+.acRow:first-child {border-radius:13px 13px 0 0}
+.acRow:last-child {border-radius:0 0 13px 13px}
+.acRow+.acRow,.acDiff>div+div {border-top:1px solid var(--line)}
+.acRow span:nth-child(2) {flex:1;min-width:0}
+.acRow small {display:block;margin-top:4px;font-weight:400}
+.acMark {display:grid;place-items:center;background:var(--soft);border-radius:10px;width:36px;height:36px;color:var(--nav)}
+.acRow:hover .acMark {color:var(--accent);background:var(--tint)}
+.acLibrary,.acResult {display:grid;gap:10px;border:1px solid var(--line);padding:16px;border-radius:12px}
+.acLibrary {grid-template-columns:minmax(0,1fr)}
+.acLibrary:has(input:checked) {background:var(--tint);border-color:var(--hot)}
+.acPath {display:grid;grid-template-columns:1fr minmax(32px,15%) 1fr;gap:15px;align-items:center;font-size:15px}
+.acPath>div {display:flex;align-items:center;min-width:0;gap:12px}
+.acPath .serviceLogo {flex:none;width:40px;height:40px;border-radius:11px}
+.acPath .serviceLogo img {width:24px;height:24px}
+.acPath small {display:block;margin-top:3px;line-height:1.35}
+.acPathArrow {display:flex;align-items:center;color:var(--accent)}
+.acPathArrow::before {content:"";flex:1;border-top:2px dashed currentColor}
+.acPathArrow .icon {margin-left:-3px}
+.acLibrary .check {margin:3px 0 0;padding-top:12px;border-top:1px solid var(--line);cursor:pointer}
+.acLibrary .check input {flex:none}
+.acRevoke {color:var(--alert);line-height:1.55}
+.acLibrary:has(input:checked) .acRevoke {display:none}
+.acCopyHelp {display:grid;gap:7px;padding:14px 16px;background:var(--paper);border-radius:12px;font-size:14px;line-height:1.5}
+.acMain .acCopyHelp p {font:inherit;color:var(--nav)}
+.acReverse {display:flex;align-items:center;gap:4px 16px;flex-wrap:wrap}
+.acReverse small {flex:1 1 240px;line-height:1.5}
+.acReverse .btn {padding:6px 0;font-size:13px;white-space:normal}
+.acResult {justify-items:start;background:var(--paper)}
+.acResult b {display:flex;align-items:center;gap:7px;color:var(--alert)}
+.acResult.allowed b {color:var(--green)}
+.acDiff>div {display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);font-size:14px;padding:13px 16px;gap:6px 12px;align-items:center}
+.acDiff strong {grid-column:1/-1}
+.acDiff span {color:var(--muted);text-align:right}
+.acDiff b {color:var(--green)}
+.acMain .acWarning {display:flex;align-items:flex-start;gap:10px;background:var(--tint);border-radius:10px;padding:12px;font-size:13px;margin:8px}
+.acBar {flex:none;display:flex;align-items:center;gap:10px;padding:14px 22px;border-top:1px solid var(--line)}
+.acBar span {margin-right:auto;min-width:0;font-size:13px;color:var(--muted)}
+.acBar span.dirty {color:var(--ink);font-weight:600}
+.accountCenter .acBar .btn.primary {flex:0 1 auto}
+.accountCenter #formError {order:-1;padding:8px 20px;margin:0;background:var(--tint);max-height:14dvh;overflow:auto}
+.grantSummary {display:block;margin-top:6px}
+@media (max-width:780px) {
+  dialog.accountCenter[open] {width:100%;max-width:100%;height:100dvh;max-height:100dvh;border-radius:0}
+  .accountCenter .modalHead {gap:8px;padding:12px 16px}
+  .acIdentity h2#modalHeading {font-size:19px}
+  .acIdentity small {font-size:12px}
+  .accountCenter .acTest {flex-direction:column;font-size:11px;padding:6px;max-width:86px;white-space:normal;gap:3px;line-height:1.15}
+  .acBody {grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  .acNav {display:flex;gap:4px;padding:6px 10px;border-right:none;border-bottom:1px solid var(--line)}
+  .acNav button {flex:none;width:auto;font-size:13px;padding:8px 10px;gap:6px}
+  .acNav button+button {margin:0}
+  .acMain {padding:18px 16px}
+  .acRow {padding:13px 10px;gap:10px}
+  .acBar {gap:8px;padding:10px 12px max(10px,env(safe-area-inset-bottom))}
+  .acBar span {font-size:12px}
+  .acBar .btn {padding:9px 10px;font-size:13px}
+  .accountCenter .acBar .btn.primary {max-width:44%}
+}
+@media (max-width:450px) {
+  .acPath {grid-template-columns:minmax(0,1fr) 24px minmax(0,1fr);gap:6px;font-size:14px}
+  .acPath>div {flex-direction:column;text-align:center;gap:5px}
+  .acPath small {font-size:12px}
+  .acLibrary {padding:12px}
+  .accountCenter .avatar {display:none}
+  .acMain .fieldGrid {grid-template-columns:1fr}
+  .acMain .depositGrants {grid-template-columns:repeat(2,minmax(0,1fr))}
+}

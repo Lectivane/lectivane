@@ -1,0 +1,387 @@
+/* Répertoire des connexions */
+.connections {
+  container: directory / inline-size;
+}
+.connectionTasks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 20px;
+}
+.connectionTasks button, .connectionHint, .otherServices > summary {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  padding: 14px 16px;
+  font-size: 14px;
+  line-height: 1.4;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--ink);
+}
+.connectionTasks button:hover, .otherServices > summary:hover {
+  border-color: var(--accent);
+  background: var(--tint);
+}
+.connectionTasks button > .icon:first-child {color:var(--accent)}
+.connectionTasks button > span {flex:1;overflow-wrap:anywhere}
+.connectionTasks button > small, .connectionTasks button > .icon:last-child {color:var(--muted)}
+.connectionTasks small {display:block;margin-top:3px;color:var(--muted);font-size:12.5px}
+.connectionHint {
+  background: none;
+  flex-wrap:wrap;
+  border:0;
+  padding:0;
+  margin-top:18px;
+  color:var(--nav);
+}
+.connectionHint span {flex:1 1 270px}
+.otherServices {margin-top:24px;border:0;padding:0}
+.otherServices > summary {cursor:pointer;font-weight:650;justify-content:space-between;list-style:none}
+.otherServices > summary::-webkit-details-marker {display:none}
+.otherServices[open] > summary .icon {transform:rotate(180deg)}
+@container directory (max-width: 800px) {
+  .connectionTasks {grid-template-columns:1fr; gap:7px; margin-top:14px}
+  .connectionTasks button {padding:11px 14px}
+  .connectionTasks small {display:none}
+}
+.routingCard {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 22px 0 16px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+}
+.routingCard > div {flex: 1 1 280px}
+.routingCard h3 {display:flex; align-items:center; flex-wrap:wrap; gap:9px; font-size:16px; margin:0}
+.routingCard p {margin:5px 0 0; font-size:13px; color:var(--muted)}
+.routingCard .status:not(.done) {color:var(--muted); background:var(--soft)}
+.routingIcon {display:grid; place-items:center; width:44px; height:44px; border-radius:12px; color:var(--accent); background:var(--tint)}
+.autoCategory {display:flex; gap:7px; align-items:center; font-weight:600; color:var(--muted)}
+@container directory (max-width: 470px) {
+  .routingCard > .btn {width:100%}
+  .routingIcon {display:none}
+}
+.connections .pageHead {
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+.serviceSearch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(100%, 285px);
+  height: 43px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--muted);
+}
+.serviceSearch input {
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  padding: 0;
+  color: var(--ink);
+  font-size: 14px;
+  flex: 1;
+}
+.serviceSearch:focus-within {
+  border-color: var(--hot);
+  box-shadow: 0 0 0 3px #ef68431a;
+}
+.serviceNav {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  border-radius: 14px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+}
+.serviceNav button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  border: 1px solid transparent;
+  min-height: 40px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  color: var(--nav);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+}
+.serviceNav button:hover,
+.connectorActions .serviceIcon:hover {
+  color: var(--accent);
+  background: var(--panel);
+}
+.serviceNav button[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--panel);
+  border-color: var(--line);
+  box-shadow: 0 2px 5px #1724350d;
+}
+.serviceNav button[aria-pressed='true'] .icon { color: var(--accent); }
+.connectorSection { margin-top: 30px; }
+.connectorSection h2 {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-size: clamp(22px, 2vw, 26px);
+  margin: 0 0 15px;
+}
+.connectorSection h2 span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 650 13px/1 DM, sans-serif;
+  letter-spacing: 0;
+  color: var(--nav);
+  background: var(--soft);
+  padding: 6px 9px;
+  border-radius: 9px;
+}
+.activeServices h2 span,
+.connectorActions .importOn {
+  color: var(--green);
+  background: var(--pale);
+  border-color: transparent;
+}
+.activeServices h2 span:before {
+  content: '';
+  border-radius: 50%;
+  background: currentColor;
+  width: 7px;
+  height: 7px;
+}
+.connectorNotice, .issues h2 span {
+  color: var(--alert);
+  background: var(--tint);
+}
+.connectorNotice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.connectorNotice {
+  padding: 10px 15px;
+  border-radius: 12px;
+  margin-top: 20px;
+}
+.connectorNotice span {flex: 1 1 180px;}
+.connectorNotice .btn.link {min-height: 32px; padding: 0 5px;}
+.connectorList, .availableServices .connector {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow: 0 2px 6px #12233403;
+}
+.connector {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, .85fr) minmax(0, 1fr) minmax(316px, auto);
+  gap: 14px 22px;
+  padding: 15px 20px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.connector + .connector { border-top: 1px solid var(--line); }
+.connectorName {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+.connectorName h3 {
+  font: 700 16px/1.26 DM, sans-serif;
+  margin: 0 0 2px;
+}
+.connectorName div > span, .connectorInfo small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.connectorInfo {
+  line-height: 1.45;
+  color: var(--nav);
+  font-size: 14px;
+}
+.connectorInfo small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+.connectorInfo .danger { color: var(--alert); }
+.connectorActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.connectorActions .btn, .connectorActions .serviceIcon {
+  min-height: 38px;
+  padding: 0 11px;
+  font-weight: 600;
+  font-size: 13px;
+  border-radius: 10px;
+  gap: 7px;
+}
+.connectorActions .serviceIcon {
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--line);
+  color: var(--nav);
+  padding: 0;
+}
+.connectorActions .serviceIcon:hover { background: var(--tint); }
+.syncService:disabled .icon { animation: spin 1.2s linear infinite; }
+.syncSchedule strong { font-weight: 600; color: var(--ink); }
+.syncSchedule time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.syncSchedule .syncNext { color: var(--nav); font-weight: 600; }
+.syncSchedule .syncNext .icon { color: var(--accent); }
+.syncPreferences { display: grid; gap: 8px; }
+.syncPreferences [hidden] { display: none; }
+.syncPreferences small { color: var(--muted); line-height: 1.45; }
+.availableServices .connectorList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 298px),1fr));
+  border: 0;
+  gap: 14px;
+  background: none;
+  box-shadow: none;
+}
+.availableServices .connector {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 11px;
+  padding: 17px;
+}
+.availableServices .connectorActions {
+  margin-top: auto;
+  justify-content: flex-start;
+  padding-top: 3px;
+}
+.availableServices .serviceConfig { order: -1; }
+@container directory (max-width: 915px) {
+  .serviceNav {display: grid; grid-template-columns: repeat(3,minmax(0,1fr));}
+  .connector {grid-template-columns: minmax(0, 1fr) auto; gap: 5px 18px; padding: 16px;}
+  .connectorActions {grid-column: 2; grid-row: 1 / span 2;}
+  .connectorInfo {margin-left: 57px;}
+  .availableServices .connectorInfo {margin-left: 0;}
+}
+@container directory (max-width: 690px) {
+  .connections .pageHead {margin-bottom: 14px;}
+  .serviceSearch {width: 100%;}
+  .connector {grid-template-columns: minmax(0,1fr); gap: 10px;}
+  .connectorActions {grid-column: auto; grid-row: auto; justify-content: flex-start;}
+  .connectorActions .btn, .connectorActions .serviceIcon {min-height: 42px;}
+  .connectorInfo {margin-left: 0;}
+  .connectorSection {margin-top: 22px;}
+  .serviceNav button {padding: 7px 3px; font-size: 13px; gap: 5px;}
+}
+@container directory (max-width: 476px) {
+  .serviceNav {grid-template-columns: repeat(2, minmax(0,1fr));}
+  .connectorActions .btn {padding: 0 9px;}
+}
+@container directory (max-width: 365px) {
+  .serviceNav button .icon, .connectorActions .btn .icon {display: none;}
+}
+
+/* Expéditeur, test et modèle de mail */
+.senderBox, .sampleMail {
+  display: grid;
+  align-items: center;
+  gap: 12px;
+  background: var(--soft);
+  padding: 14px;
+  border-radius: 13px;
+}
+.sampleMail { grid-template-columns: auto minmax(0,1fr); }
+.senderBox small, .sampleMail small {overflow-wrap: anywhere;}
+.senderBox strong {color: var(--ink); margin-left: 5px; font-weight: 600;}
+.sampleMail .btn {color: var(--accent);}
+#testResult:empty {display: none;}
+dialog.mailEditor {width: min(1000px,95vw);padding-bottom: 5px;}
+.mailColumns {
+  display: grid;
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+  align-items: start;
+  gap: 28px;
+}
+.mailFields, .mailProof {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  min-width: 0;
+  gap: 15px;
+}
+.mailTokens strong, .proofTools strong {font-size: 14px;}
+.mailTokens > div, .proofTools, .proofTools strong {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.mailTokens > div {margin: 8px 0;}
+.mailTokens button {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--tint);
+  border-radius: 8px;
+  padding: 7px 9px;
+}
+.mailTokens button:hover {box-shadow: inset 0 0 0 1px var(--accent);}
+.mailProof {gap: 8px;}
+.proofTools {justify-content: space-between;}
+.proofTools select {padding: 6px 10px;}
+.proofSubject {color: var(--nav);font-size: 14px;overflow-wrap: anywhere;}
+.mailPaper {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  font: 15px Arial, sans-serif;
+  color-scheme: light;
+  background: #f6f4f0;
+}
+.mailEditor .actions {
+  position: sticky;
+  bottom: -5px;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding: 14px 0 16px;
+  background: var(--panel);
+}
+@media (max-width: 800px) {
+  .mailColumns {grid-template-columns: minmax(0,1fr);}
+}
+@media (max-width: 560px) {
+  .sampleMail {grid-template-columns: minmax(0,1fr);}
+  .mailEditor .actions {position: static;}
+  .mailEditor .actions .btn {flex: 1 0 auto;}
+  .senderBox .fieldGrid {grid-template-columns: minmax(0,1fr);}
+}
+.torrentFields {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+}
+.torrentFields .connectionGuide { margin: 0; }
+.torrentFields ~ #testResult .folderStatus { display: block; margin-top: 6px; }
+

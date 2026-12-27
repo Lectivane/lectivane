@@ -1,0 +1,1 @@
+ALTER TABLE library_files ADD COLUMN bytes INTEGER NOT NULL DEFAULT 0 CHECK(bytes>=0);

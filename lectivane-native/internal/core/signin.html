@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="{{.Lang}}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#071827">
+    <title>{{if .Setup}}{{tr $.Lang "Installation"}}{{else}}{{tr $.Lang "Connexion"}}{{end}} · Lectivane</title>
+    <link rel="icon" href="/assets/mark.svg">
+    <link rel="preload" href="/assets/{{.Art.File}}.webp{{if eq .Art.File "alice" "dorian"}}?v=3{{end}}" as="image" fetchpriority="high">
+    <link rel="stylesheet" href="/illustrations.css">
+    <link rel="preload" href="/assets/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/assets/lora.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/signin.css">
+    <script type="module" src="/signin.js"></script>
+  </head>
+  <body data-art="{{.Art.File}}">
+    <div class="landscape" aria-hidden="true"><div class="painting"></div></div>
+    <header>
+      <div class="brand"><img src="/assets/mark.svg" width="40" height="37" alt="">Lectivane</div>
+      {{if .Preview}}<a href="/" class="back">{{template "icon" "ArrowLeft"}} {{tr $.Lang "Quitter l’aperçu"}}</a>
+      {{else if .Public}}<a href="/" class="back">{{template "icon" "ArrowLeft"}} {{tr $.Lang "Accueil"}}</a>{{end}}
+    </header>
+    <main>
+      <h1>{{tr $.Lang "Bienvenue"}}<span>.</span></h1>
+      <p class="intro">{{if .Setup}}{{tr $.Lang "Créez le premier compte administrateur."}}{{else}}{{tr $.Lang "Connectez-vous pour retrouver votre bibliothèque."}}{{end}}</p>
+      <form method="post" action="/api/{{if .Setup}}setup{{else}}login{{end}}" {{if .Preview}}data-preview{{end}}>
+        <div class="field">
+          <label for="username">{{tr $.Lang "Identifiant"}}</label>
+          <div class="control">
+            {{template "icon" "UserRound"}}
+            <input id="username" name="name" autocomplete="username" autocapitalize="none" spellcheck="false"
+              placeholder="{{tr $.Lang "Votre identifiant"}}" {{if .Providers}}minlength="1" maxlength="254"{{else}}minlength="2" maxlength="50"{{end}} required {{if .Preview}}disabled{{end}}>
+          </div>
+        </div>
+        <div class="field">
+          <label for="password">{{tr $.Lang "Mot de passe"}}</label>
+          <div class="control">
+            {{template "icon" "Lock"}}
+            <input id="password" name="password" type="password" maxlength="256" required
+              {{if .Setup}}autocomplete="new-password" minlength="10" placeholder="{{tr $.Lang "10 caractères minimum"}}"
+              {{else}}autocomplete="current-password" placeholder="{{tr $.Lang "Votre mot de passe"}}"{{end}} {{if .Preview}}disabled{{end}}>
+            <button type="button" class="reveal" aria-label="{{tr $.Lang "Afficher le mot de passe"}}" aria-controls="password">{{template "icon" "Eye"}}</button>
+          </div>
+        </div>
+        {{if not .Setup}}<div class="field" id="confirmField" hidden>
+          <label for="confirm">{{tr $.Lang "Confirmer le mot de passe"}}</label>
+          <div class="control">{{template "icon" "Lock"}}<input id="confirm" type="password" autocomplete="new-password" minlength="10" maxlength="256" required disabled></div>
+        </div>{{end}}
+        {{if .Token}}<div class="field">
+          <label for="token">{{tr $.Lang "Code d’installation"}}</label>
+          <div class="control">{{template "icon" "KeyRound"}}<input id="token" name="token" type="password" autocomplete="off" required></div>
+        </div>{{end}}
+        {{if not .Setup}}<div class="loginOptions"><label class="remember">
+          <input type="checkbox" name="remember" checked><span class="tick">{{template "icon" "Check"}}</span>{{tr $.Lang "Rester connecté"}}
+        </label><button id="forgot" type="button" {{if .Preview}}disabled{{end}}>{{tr $.Lang "Mot de passe oublié ?"}} </button></div>{{end}}
+        <p role="alert" id="error">{{.Error}}</p>
+        <button type="submit" class="primary">{{if .Setup}}{{tr $.Lang "Créer mon compte"}}{{else}}{{tr $.Lang "Se connecter"}}{{end}} {{template "icon" "ArrowRight"}}</button>
+        {{if .Providers}}<details class="loginChoice">
+          <summary>{{tr $.Lang "Choisir mon compte"}}</summary>
+          <small id="providerHint">{{tr $.Lang "Première connexion avec une bibliothèque ou identifiant partagé entre plusieurs comptes ? Choisissez votre application."}}</small>
+          <div class="control">{{template "icon" "BookOpen"}}
+            <select id="loginProvider" name="loginProvider" aria-label="{{tr $.Lang "Compte à utiliser"}}" {{if .Preview}}disabled{{end}}>
+              <option value="auto">{{tr $.Lang "Détection automatique"}}</option>
+              <option value="">Lectivane</option>
+              {{range .Providers}}<option value="{{.id}}">{{.name}}</option>{{end}}
+            </select>
+          </div>
+        </details>{{end}}
+        {{if not .Setup}}<a id="cancelReset" class="back" href="/connexion" hidden>{{template "icon" "ArrowLeft"}} {{tr $.Lang "Retour à la connexion"}}</a>{{end}}
+        {{if .Plex}}
+        <div id="plexPanel" {{if .Preview}}hidden{{end}}>
+          <button type="button" id="plex"><img src="/assets/logos/KeyRound.svg" width="22" height="22" alt="">{{tr $.Lang "Se connecter avec Plex"}}</button>
+          <details class="loginChoice"><summary>{{tr $.Lang "Premier accès avec Plex"}}</summary>
+            <small>{{tr $.Lang "Choisissez votre serveur pour transmettre votre pseudo Plex à son responsable. Il devra valider votre accès."}}</small>
+            <label>{{tr $.Lang "Serveur Plex"}}<select id="plexSource">{{range .Plex}}<option value="{{.id}}">{{.label}}</option>{{end}}</select></label>
+            <button type="button" id="plexAsk">{{tr $.Lang "Demander l’accès avec Plex"}}</button>
+          </details>
+          <div id="plexStep" hidden><a target="_blank" rel="noopener noreferrer" id="plexURL">{{tr $.Lang "Autoriser Lectivane sur Plex"}}</a>
+            <small>{{tr $.Lang "Revenez ici après autorisation. Le lien expire après cinq minutes."}}</small>
+            <button type="button" id="plexFinish">{{tr $.Lang "J’ai terminé sur Plex"}}</button>
+          </div>
+          <small id="plexMessage" role="status"></small>
+        </div>{{end}}
+        {{if .OIDC}}<div class="or">{{tr $.Lang "ou"}}</div>
+        <button type="button" id="oidc">{{template "icon" "ShieldCheck"}} {{.Label}}</button>{{end}}
+        <noscript>{{tr $.Lang "Activez JavaScript pour vous connecter à Lectivane."}}</noscript>
+      </form>
+    </main>
+    <footer>
+      <small class="legal"><span>v{{.Version}}</span> <a href="/licence?lang={{.Lang}}" target="_blank" rel="noopener noreferrer">{{tr $.Lang "Licence et code source"}}</a></small>
+      <div class="gallery" role="group" aria-label="{{tr $.Lang "Illustrations littéraires"}}">
+        <div aria-live="polite" aria-atomic="true" class="caption">
+          {{range .Illustrations}}<div data-file="{{.File}}" {{if ne .File $.Art.File}}hidden{{end}}>
+            <cite>{{.Title}}</cite><span>{{.Author}}</span>
+          </div>{{end}}
+        </div>
+        <button type="button" aria-label="{{tr $.Lang "Illustration précédente"}}" data-step="-1">{{template "icon" "ChevronLeft"}}</button>
+        <button type="button" aria-label="{{tr $.Lang "Illustration suivante"}}" data-step="1">{{template "icon" "ChevronRight"}}</button>
+      </div>
+    </footer>
+  </body>
+</html>
+{{define "icon"}}<svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#{{.}}"/></svg>{{end}}

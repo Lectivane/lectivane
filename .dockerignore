@@ -1,0 +1,11 @@
+**
+!Dockerfile
+!lectivane-native/go.mod
+!lectivane-native/go.sum
+!lectivane-native/main.go
+!lectivane-native/main_test.go
+!lectivane-native/internal/
+!lectivane-native/internal/**
+!lectivane-native/public/
+!lectivane-native/public/**
+lectivane-native/public/assets/*.png

@@ -1,0 +1,90 @@
+/* The disc and the case share one footprint, including in compact lists. */
+.album {
+  display: block;
+  width: 100%;
+  padding-right: 14%;
+  position: relative;
+  isolation: isolate;
+}
+.album::before {
+  content: '';
+  position: absolute;
+  height: 94%;
+  aspect-ratio: 1;
+  top: 3%;
+  right: 1%;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #17263b80, inset 0 0 0 3px #ffffff90, 2px 3px 6px #10172133;
+  background:
+    repeating-radial-gradient(circle, transparent 0 2%, #fff3 2.2% 2.5%, transparent 2.7% 3.4%),
+    radial-gradient(circle, transparent 64%, #30404d44 65%, #fff8 67%, #21354d55 68%, #ecf5ff 69%),
+    conic-gradient(from 25deg, #64717e, #fbffff 8%, #d1e8f7 9%, #9da2bb 12%, #f8d9da 15%, #ffefce 16%, #a9e3dd 18%, #8999af 21%, #edf3fa 25%, #8393a8 28%, #464f63, #eff9ff, #738095);
+  z-index: -1;
+}
+.sleeve {
+  display: block;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 5.2%;
+  box-shadow: 1px 3px 9px #11172924, 4px 1px 5px #0e162845;
+  background: #182332;
+}
+.sleeve::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #0d111969, #fffc .8%, #13233255 1.4%, #fff4 3.2%, #17233155 3.8%, #fff3 4.4%, transparent 5.2%),
+    linear-gradient(128deg, #ffffff19 8%, transparent 35% 58%, #ffffff0f 59%, transparent 74%);
+  box-shadow: inset 0 0 0 1px #07182335, inset 0 0 0 2px #fff3;
+}
+.sleeve .cover {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 1;
+  border-radius: 0;
+  margin: auto;
+}
+.sleeve .cover::after { display: none; }
+.sleeve .cover.art { width: 66.667%; }
+.sleeve .backdrop { position: absolute; inset: -25% 0; filter: blur(8px) brightness(.66); }
+.sleeve .generated img { object-fit: contain; background: inherit; }
+.sleeve .generated b { -webkit-line-clamp: 3; }
+.audioCard .jacket, .audioCard:hover .jacket { box-shadow: none; }
+.audioCard .medium {
+  display: flex;
+  gap: 6px;
+  width: fit-content;
+  max-width: 77%;
+  border-radius: 20px;
+  padding: 0 9px;
+  font-size: clamp(10px, .75vw, 13px);
+  font-weight: 650;
+  white-space: nowrap;
+}
+.audioCard .medium span:not(.soundWave) { text-overflow: ellipsis; overflow: hidden; }
+.soundWave { display: flex; align-items: center; gap: 2px; height: 14px; }
+.soundWave i { width: 2px; height: 35%; background: currentColor; border-radius: 2px; }
+.soundWave i:nth-child(2n) { height: 65%; }
+.soundWave i:nth-child(3) { height: 100%; }
+.soundWave i:nth-child(5) { height: 86%; }
+.audioCard .have, .audioCard:not(.marked) .saveCard, .detailCover:has(.album) .have { right: calc(14% + 6px); }
+.audioCard .availabilityTip { z-index: 1; }
+/* Align title baselines when the same grid also has portrait books. */
+.grid:has(.card:not(.audioCard)) .audioCard .cardFace { padding-block-start: 32%; }
+.grid:has(.card:not(.audioCard)) .audioCard .jacket { margin-bottom: 32%; }
+.grid:has(.card:not(.audioCard)) .audioCard .saveCard { margin-top: 32%; }
+.activityCover .album { width: 42px; }
+.activityCover .album .cover { height: 100%; }
+.activityCover .album .cover:not(.art) { width: 100%; }
+@media (max-width: 580px) {
+  .activityCover .album { width: 36px; }
+  .audioCard .medium { left: 6px; bottom: 6px; padding: 0 7px; gap: 5px; }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .cardFace .album::before { transition: transform .28s ease-out; }
+  .cardFace:is(:hover, :focus-visible) .album::before { transform: translateX(6%) rotate(18deg); }
+}

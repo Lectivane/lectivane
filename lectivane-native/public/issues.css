@@ -1,0 +1,95 @@
+/* Signalements et suivi */
+.issueLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 15px;
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 7px;
+}
+.issueLinks .btn.link { color: var(--nav); font-size: 13px; }
+.issueLinks .btn.link:hover { color: var(--accent); }
+.issueList { display: grid; gap: 12px; margin-top: 22px; }
+.issueLine {display:flex;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:15px;min-width:0}
+.issueLine .issueRow {border:none;flex:1;min-width:0}
+.issueLine:has(.issueRow:hover),.issueLine:focus-within {border-color:var(--accent)}
+.issueLine>.btn {margin-right:18px}
+.issueText .issueExpiry,.issueCommands .issueExpiry {color:var(--nav);font-weight:600;flex-basis:100%}
+.issueStatus.archive,.issueStatus.restore {background:var(--soft);color:var(--nav)}
+form[data-form=issueArchive] p {margin:0;line-height:1.55}
+form[data-form=issueArchive] .notice {background:var(--soft);border-radius:10px;padding:12px 14px;color:var(--nav)}
+@media(max-width:620px){
+  .issueLine {display:grid;grid-template-columns:minmax(0,1fr)}
+  .issueLine>.btn {margin:0 12px 12px}
+}
+.issueRow, .issueBook {
+  display: grid;
+  grid-template-columns: 63px minmax(0, 1fr) 18px;
+  gap: 18px;
+  padding: 18px;
+  align-items: center;
+  text-align: left;
+  border-radius: 15px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  font-size: 14px;
+  color: var(--nav);
+  overflow-wrap: anywhere;
+}
+.issueBook {
+  grid-template-columns: 52px minmax(0, 1fr);
+  background: var(--paper);
+  gap: 14px;
+  padding: 12px;
+}
+.issueBook .openLibrary { justify-self: start; color: var(--green); font-size: 13px; font-weight: 600; }
+.issueCover { display: block; min-width: 0; }
+.issueCover .cover { border-radius: 5px; }
+.issueCover .generated { justify-content: center; padding: 5px; }
+.issueCover .generated small, .issueCover .generated b { display: none; }
+.issueTag { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
+.issueText, .issueBook > div { display: grid; gap: 5px; min-width: 0; }
+.issueText strong, .issueBook strong { font-size: 17px; color: var(--ink); }
+.issueTag small, .issueBook small, .issueText small, .issueThread small { color: var(--muted); font-size: 13px; }
+.issueStatus.open { background: var(--tint); color: var(--accent); }
+.issueStatus.working { background: var(--soft); color: var(--ink); }
+.issueStatus.resolved { background: var(--pale); color: var(--green); }
+.issueThread {
+  margin: 0;
+  padding: 0 6px 0 0;
+  list-style: none;
+  overflow: auto;
+  max-height: min(335px, 34dvh);
+}
+.issueThread li {
+  padding: 8px 0 10px 20px;
+  margin-left: 6px;
+  border-left: 2px solid var(--line);
+  position: relative;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.issueThread li:before {
+  content: '';
+  position: absolute;
+  left: -6px;
+  top: 14px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--muted);
+  box-shadow: 0 0 0 4px var(--panel);
+}
+.issueThread li.staff:before { background: var(--accent); }
+.issueThread li > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 9px; }
+.issueThread li small:last-of-type { margin-left: auto; }
+.issueThread p { white-space: pre-wrap; margin: 4px 0 0; color: var(--nav); }
+.issueThread .status { display: inline-flex; margin-top: 5px; }
+.issueCommands { display: flex; gap: 9px; flex-wrap: wrap; }
+.issueCommands .btn { flex: 1 1 auto; min-height: 43px; padding: 0 12px; }
+@media (max-width: 540px) {
+  .issueRow { grid-template-columns: 48px minmax(0,1fr) 16px; padding: 13px; gap: 11px; }
+  .issueText strong { font-size: 16px; }
+  .issueThread li { padding-left: 14px; }
+  .issueCommands .btn { font-size: 13px; }
+}
