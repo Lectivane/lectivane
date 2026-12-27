@@ -21,10 +21,12 @@
 </p>
 
 <p align="center">
-  <a href="#avvio-rapido">Avvio rapido</a> ·
-  <a href="https://lectivane.org/it/documentation.html">Guida illustrata</a> ·
-  <a href="#biblioteche-collegate">Biblioteche collegate</a> ·
-  <a href="CONTRIBUTING.md">Contribuisci</a>
+  <a href="#scaricare-un-libro">Download</a> ·
+  <a href="#installazione-con-docker">Installazione</a> ·
+  <a href="#applicazioni-compatibili">Compatibilità</a> ·
+  <a href="#leggi-al-tuo-ritmo">Lettura</a> ·
+  <a href="#manutenzione-del-server">Manutenzione</a> ·
+  <a href="https://lectivane.org/it/documentation.html">Guida illustrata</a>
 </p>
 
 ![La pagina Scopri con Orgoglio e pregiudizio, libri e audiolibri](docs/github/decouvrir-it.jpg)
@@ -39,6 +41,115 @@ Tieni i romanzi in Calibre, un amico condivide i manga da Kavita e i tuoi fumett
 | Leggi nel browser, aggiungi un segnalibro e riprendi da un altro dispositivo. | Decidi chi può vedere le schede, richiedere una copia o scaricarla direttamente. |
 | Richiedi un’edizione mancante e segui lo stato della richiesta. | Gestisci le richieste e scegli quali libri copiare nella biblioteca collegata. |
 
+## Scaricare un libro
+
+Se il libro è già condiviso, apri la scheda, scegli la copia e seleziona **Scarica**. Se manca l’edizione che cerchi, invia una richiesta. Il responsabile può cercare il file partendo dai dati della scheda.
+
+| Origine | Come ottenere il libro |
+| --- | --- |
+| Biblioteca collegata | Scarica direttamente il file se la biblioteca e il tuo account lo consentono. |
+| Download diretto dal web | Lectivane recupera i file dai link autorizzati, ad esempio gli EPUB del Progetto Gutenberg. |
+| BitTorrent | Interroga i tuoi indicizzatori con **Prowlarr** o **Jackett**, controlla l’edizione e invia il torrent a **qBittorrent** o **Transmission**. |
+| Usenet | Cerca il libro con Prowlarr o Newznab e invia il file NZB a **SABnzbd**. |
+
+In modalità comunitaria il proprietario gestisce per impostazione predefinita le richieste esterne. In modalità avanzata, un amministratore può usare i propri servizi dopo l’approvazione. I lettori possono seguire le richieste senza vedere gli indicizzatori privati o le credenziali.
+
+**Usi un client di download separato?** In `INCOMING_VOLUME` indica il percorso della cartella dei download completati sul computer che ospita Docker. Compose la monta in sola lettura in `/incoming`. Scarica e condividi solo contenuti autorizzati.
+
+## Installazione con Docker
+
+Scegli **un solo metodo** in una nuova cartella. L’immagine Linux AMD64 include il server Go, l’interfaccia web e SQLite. Puoi cominciare con i tuoi libri. I client di download sono facoltativi.
+
+### Compose con l’immagine precompilata
+
+[L’immagine e i file della versione](https://github.com/Lectivane/lectivane/releases) saranno disponibili dopo la pubblicazione. Se la versione non è in elenco, compila dai sorgenti come indicato sotto. Serve Docker Compose con l’opzione `--wait`.
+
+```sh
+curl -fL https://github.com/Lectivane/lectivane/releases/download/v1.4.1-go.2/compose.ghcr.yaml -o compose.yaml
+docker compose config --quiet
+docker compose pull
+docker compose up -d --wait
+docker compose ps
+```
+
+### Docker senza Compose
+
+In un terminale POSIX, conserva `.env` e i due volumi con nome. Se usi un client di download separato, aggiungi `--mount type=bind,src=/srv/libri/completati,dst=/incoming,readonly` prima del nome dell’immagine, adattando il percorso sul computer host.
+
+```sh
+touch .env
+docker pull ghcr.io/lectivane/lectivane:1.4.1-go.2
+docker run -d --name lectivane --init --restart unless-stopped --stop-timeout 25 \
+  --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
+  --env-file .env -p 127.0.0.1:8792:8792 \
+  -v lectivane_data:/data -v lectivane_downloads:/downloads \
+  ghcr.io/lectivane/lectivane:1.4.1-go.2
+docker ps --filter name=lectivane
+```
+
+### Compilazione dai sorgenti
+
+Con Git e Docker Compose puoi creare [l’immagine](Dockerfile) sul tuo computer anche prima della prima pubblicazione.
+
+```sh
+git clone https://github.com/Lectivane/lectivane.git
+cd lectivane
+docker compose config --quiet
+docker compose up -d --build --wait
+docker compose ps
+```
+
+### Primo accesso
+
+1. Apri [Lectivane](http://localhost:8792/) sul computer che ospita il servizio e crea il primo amministratore locale. L’interfaccia si avvia in francese. Puoi cambiare la lingua nel tuo profilo.
+2. **Dopo aver creato l’account**, aggiungi `LECTIVANE_OWNER=Camille` a `.env` e sostituisci `Camille` con il nome utente esatto dell’amministratore. Il proprietario potrà così caricare libri.
+3. Con Compose, esegui `docker compose up -d --wait`. Con `docker run`, arresta e rimuovi solo il contenitore con `docker stop lectivane && docker rm lectivane`. Ripeti `docker run` con gli stessi volumi. Accedi di nuovo.
+4. Aggiungi un EPUB senza DRM che puoi condividere, controlla i dati e conferma la scheda. Apri il libro per provare il lettore.
+
+Se la pagina non si carica, controlla lo [stato del server](http://localhost:8792/health). Per impostazione predefinita la porta è accessibile solo dal computer che ospita il servizio.
+
+<details>
+<summary><strong>Configurare un NAS o condividere il server</strong></summary>
+
+Il file `.env` contiene le impostazioni del server. Per una nuova installazione con Compose, consulta [.env.example](.env.example). Questo esempio mantiene l’accesso locale e seleziona l’italiano.
+
+```dotenv
+BIND_ADDRESS=127.0.0.1
+LECTIVANE_NATIVE_PORT=8792
+LECTIVANE_DEFAULT_LANGUAGE=it
+TZ=Europe/Rome
+LECTIVANE_COVER_CACHE_MAX_MB=256
+```
+
+- **Rete locale.** Crea prima l’amministratore in locale. Se la configurazione iniziale richiede l’accesso remoto, imposta un `SETUP_TOKEN` univoco e riservato prima dell’avvio. Per consentire l’accesso dalla rete locale, assegna a `BIND_ADDRESS` l’indirizzo IP locale del server.
+- **HTTPS.** Se usi un proxy inverso HTTPS, imposta `LECTIVANE_PUBLIC_URL` sull’indirizzo HTTPS esterno senza percorso e `COOKIE_SECURE=true`.
+- **Modalità comunitaria.** Il ruolo di proprietario resta associato all’account. Per impostazione predefinita il proprietario gestisce i download esterni e può autorizzare altri account a caricare determinati formati.
+
+Dopo aver modificato `.env`, ricrea il contenitore come indicato sopra. Mantieni il file riservato. Le impostazioni di rete e dei volumi riguardano Compose. Con `docker run`, modifica direttamente le opzioni della porta e dei volumi.
+
+</details>
+
+## Applicazioni compatibili
+
+Lectivane può ospitare i tuoi file in autonomia. Se colleghi un’altra biblioteca, usa un account dedicato. La tabella mostra le funzioni disponibili dopo la configurazione.
+
+| Applicazione | Accesso al catalogo | Accesso e importazione dei lettori | Copia da Lectivane |
+| --- | --- | --- | --- |
+| **Calibre** | Server dei contenuti via OPDS | No | No |
+| **Calibre-Web** | OPDS | Sì | Caricamento web / cartella di Calibre-Web Automated |
+| **Kavita** | Chiave di autenticazione | Sì | Cartella condivisa |
+| **Komga** | Chiave API | Sì | Cartella condivisa |
+| **Grimmory** | OPDS | Sì | API / Bookdrop |
+| **BookOrbit** | OPDS | Sì | Chiave API / Library Dock |
+| **Jellyfin** | Biblioteca di libri | Sì | Cartella condivisa |
+| **Audiobookshelf** | Chiave API | Sì | Cartella audio condivisa |
+| **OPDS 1.2** | Feed di acquisizione | No | No |
+
+La visibilità di una scheda non garantisce l’accesso al file. Valgono le regole di condivisione e i permessi del lettore. Per copiare un libro da Lectivane occorre una destinazione attiva e autorizzata. Entrambe le applicazioni devono poter accedere alla cartella condivisa.
+
+- **Accesso** · Account locali, OIDC e Plex. Plex serve solo per l’autenticazione. La verifica in due passaggi supporta codici TOTP e passkey.
+- **Metadati** · Puoi completare le schede con Apple Books, Google Books, Open Library o la BnF.
+
 ## Leggi al tuo ritmo
 
 Apri un EPUB senza DRM, un file TXT, un PDF non protetto o un archivio CBZ. Scegli tra scorrimento continuo, pagina singola e pagina doppia. Con lo scaffale personale attivo, ritrovi i progressi e le note sul tuo account.
@@ -49,32 +160,35 @@ Apri un EPUB senza DRM, un file TXT, un PDF non protetto o un archivio CBZ. Sceg
 
 **Kobo** · La sincronizzazione sperimentale trasferisce gli EPUB selezionati. Puoi anche sincronizzare i progressi in entrambe le direzioni. L’eReader deve poter raggiungere il server tramite HTTPS.
 
-## Avvio rapido
+## Manutenzione del server
 
-Installa Git e Docker Compose ed esegui questi comandi sul tuo computer.
+| Volume Docker | Percorso | Contenuto |
+| --- | --- | --- |
+| `data` | `/data` | Database SQLite, account e impostazioni |
+| `downloads` | `/downloads` | Libri locali e download |
+| `incoming` | `/incoming` | Download esterni completati, in sola lettura |
+
+Su un NAS nuovo, `DATA_VOLUME` e `DOWNLOADS_VOLUME` accettano percorsi assoluti del computer host. L’account `1000:1000` deve poter scrivere nelle cartelle. La modifica del percorso non sposta i file.
+
+| Attività | Comando |
+| --- | --- |
+| Visualizzare i registri recenti | `docker compose logs --tail=80 lectivane` |
+| Verificare il server | `docker compose exec -T lectivane lectivane -health` |
+| Arrestare il servizio | `docker compose stop` |
+| Riavviare il servizio arrestato | `docker compose start --wait` |
+
+Se usi un’immagine precompilata, esegui il backup dei dati, consulta la nuova versione e usa il suo file Compose o aggiorna il tag in `docker run`. Conserva gli stessi volumi. Se torni alla versione precedente, ripristina anche il backup dei dati corrispondente.
+
+### Aggiornare da Git
+
+Arresta Lectivane con `docker compose stop`. Esegui il backup di `data`, `downloads`, del file `.env` se presente e delle cartelle personalizzate. Conserva i volumi quando sostituisci il contenitore. Dopo aver verificato il backup, esegui questi comandi dalla radice del repository.
 
 ```sh
-git clone https://github.com/Lectivane/lectivane.git
-cd lectivane
+git pull --ff-only
 docker compose config --quiet
-docker compose up -d --build
+docker compose up -d --build --wait
+docker compose ps
 ```
-
-Apri [localhost:8792](http://localhost:8792/) e crea il primo account amministratore. L’interfaccia si avvia in francese. Scegli l’italiano nel tuo profilo. Carica un libro che puoi condividere, controlla la scheda e aprilo nel lettore.
-
-La porta è accessibile inizialmente solo dal computer locale. Consulta [la configurazione](.env.example) prima di aprire l’accesso alla rete. Configura HTTPS e salva una copia dei dati e dei download prima di aggiornare. La piattaforma di riferimento è Linux AMD64.
-
-## Biblioteche collegate
-
-Lectivane funziona anche in autonomia. Puoi collegare altri server quando vuoi.
-
-| Collezione | Servizi compatibili |
-| --- | --- |
-| Libri e fumetti | Calibre, Calibre-Web, Kavita, Komga, Grimmory, BookOrbit |
-| Audio e multimedia | Audiobookshelf, Jellyfin |
-| Cataloghi | Feed di acquisizione OPDS 1.2 |
-
-Le funzioni variano in base al connettore e all’account. Una scheda visibile non garantisce l’accesso al file. Per copiare libri in un’altra biblioteca servono una destinazione configurata e i relativi permessi. In modalità comunità, il proprietario gestisce i download esterni per impostazione predefinita.
 
 ## Partecipa al progetto
 

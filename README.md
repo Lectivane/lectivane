@@ -21,10 +21,12 @@
 </p>
 
 <p align="center">
-  <a href="#quick-start">Quick start</a> ·
-  <a href="https://lectivane.org/en/documentation.html">Illustrated guide</a> ·
-  <a href="#connected-libraries">Connected libraries</a> ·
-  <a href="CONTRIBUTING.md">Contribute</a>
+  <a href="#download-a-book">Downloads</a> ·
+  <a href="#install-with-docker">Install</a> ·
+  <a href="#compatible-applications">Compatibility</a> ·
+  <a href="#read-at-your-pace">Reading</a> ·
+  <a href="#server-maintenance">Maintenance</a> ·
+  <a href="https://lectivane.org/en/documentation.html">Illustrated guide</a>
 </p>
 
 ![Lectivane’s Discover page with Pride and Prejudice, books and audiobooks](docs/github/decouvrir-en.jpg)
@@ -39,6 +41,115 @@ Suppose you keep novels in Calibre, a friend runs Kavita and you have a folder o
 | Read in the browser, save a bookmark and pick up on another device. | Decide who can see a title, request a copy or download it directly. |
 | Request a missing edition and follow its progress. | Review requests and choose which books to copy into a connected library. |
 
+## Download a book
+
+For a book you already have access to, open its details, choose a copy and select **Download**. If the edition is missing, send a request. The person handling it can search for the file directly from the book’s metadata.
+
+| Source | How the book reaches you |
+| --- | --- |
+| Connected library | Retrieve the shared file directly when the library and your account allow it. |
+| Direct web download | Lectivane retrieves authorised links, including available EPUBs from Project Gutenberg. |
+| BitTorrent | Search your indexers with **Prowlarr** or **Jackett**. Review the edition and send the torrent to **qBittorrent** or **Transmission**. |
+| Usenet | Search with Prowlarr or Newznab and send the NZB to **SABnzbd**. |
+
+In community mode, the owner handles external requests by default. An administrator with advanced access can use their own approved services. Readers can track their requests without seeing private indexers or credentials.
+
+**Using a separate download client?** To let Lectivane read finished files, set `INCOMING_VOLUME` to the completed directory on the Docker host. Compose mounts it read-only at `/incoming`. Use only content you are authorised to download and share.
+
+## Install with Docker
+
+Choose **one method** in a new directory. The Linux AMD64 image contains the Go server, web interface and SQLite. You can start with your own files. External clients are optional.
+
+### Compose with the prebuilt image
+
+The [versioned image and release files](https://github.com/Lectivane/lectivane/releases) are available after publication. If the release is not listed, use the source build below. The commands require a recent Docker Compose with `--wait`.
+
+```sh
+curl -fL https://github.com/Lectivane/lectivane/releases/download/v1.4.1-go.2/compose.ghcr.yaml -o compose.yaml
+docker compose config --quiet
+docker compose pull
+docker compose up -d --wait
+docker compose ps
+```
+
+### Docker without Compose
+
+In a POSIX shell, keep `.env` and both named volumes. For a separate download client, add `--mount type=bind,src=/srv/books/completed,dst=/incoming,readonly` before the image name, using your own host path.
+
+```sh
+touch .env
+docker pull ghcr.io/lectivane/lectivane:1.4.1-go.2
+docker run -d --name lectivane --init --restart unless-stopped --stop-timeout 25 \
+  --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
+  --env-file .env -p 127.0.0.1:8792:8792 \
+  -v lectivane_data:/data -v lectivane_downloads:/downloads \
+  ghcr.io/lectivane/lectivane:1.4.1-go.2
+docker ps --filter name=lectivane
+```
+
+### Build from source
+
+With Git and Docker Compose, build the [image](Dockerfile) locally. This also works before the first image is published.
+
+```sh
+git clone https://github.com/Lectivane/lectivane.git
+cd lectivane
+docker compose config --quiet
+docker compose up -d --build --wait
+docker compose ps
+```
+
+### First sign-in
+
+1. Open [Lectivane](http://localhost:8792/) on the host computer. Create the first local administrator. The interface defaults to French, and you can change the language in your profile.
+2. **After creating the account**, add `LECTIVANE_OWNER=Camille` to `.env`, replacing `Camille` with the exact administrator login. This enables book uploads for the owner.
+3. With Compose, run `docker compose up -d --wait`. For `docker run`, stop and remove only the container with `docker stop lectivane && docker rm lectivane`, then repeat `docker run` with the same volumes. Sign in again.
+4. Add a DRM-free EPUB you can share, check the metadata and confirm the entry. Open the book to try the reader.
+
+Check [server health](http://localhost:8792/health) if the page does not load. The default port is accessible only from the host.
+
+<details>
+<summary><strong>Configure a NAS or a shared server</strong></summary>
+
+Use `.env` for server settings. For a fresh Compose installation, see [.env.example](.env.example). This example keeps access local and selects English.
+
+```dotenv
+BIND_ADDRESS=127.0.0.1
+LECTIVANE_NATIVE_PORT=8792
+LECTIVANE_DEFAULT_LANGUAGE=en
+TZ=Etc/UTC
+LECTIVANE_COVER_CACHE_MAX_MB=256
+```
+
+- **Network access.** Create the administrator locally first. If you need network access during setup, set a unique, private `SETUP_TOKEN` before starting. Set `BIND_ADDRESS` to the host’s LAN address for LAN access.
+- **HTTPS.** Behind an HTTPS reverse proxy, set `LECTIVANE_PUBLIC_URL` to the external HTTPS address without a path and `COOKIE_SECURE=true`.
+- **Community mode.** The owner stays linked to that account. The owner manages external downloads by default and can grant other accounts upload rights by file type.
+
+Apply `.env` changes by recreating the container as above. Keep the file private. The network and volume settings shown here apply to Compose. With `docker run` change the port and mount flags directly.
+
+</details>
+
+## Compatible applications
+
+A standalone installation already supports local files. When connecting another library, use a dedicated account. The table shows available features once configured.
+
+| Application | Catalogue connection | Reader login and import | Copy from Lectivane |
+| --- | --- | --- | --- |
+| **Calibre** | Content server via OPDS | No | No |
+| **Calibre-Web** | OPDS | Yes | Web upload / Calibre-Web Automated folder |
+| **Kavita** | Authentication key | Yes | Shared folder |
+| **Komga** | API key | Yes | Shared folder |
+| **Grimmory** | OPDS | Yes | API / Bookdrop |
+| **BookOrbit** | OPDS | Yes | API key / Library Dock |
+| **Jellyfin** | Books library | Yes | Shared folder |
+| **Audiobookshelf** | API key | Yes | Shared audio folder |
+| **OPDS 1.2** | Acquisition feed | No | No |
+
+A visible title does not guarantee file access. Sharing rules and reader permissions apply. For outgoing copies, the destination must be enabled and authorised. Both applications must be able to access any shared folder.
+
+- **Sign-in** supports local accounts, OIDC and Plex. Plex provides authentication only. Two-factor options include TOTP and passkeys.
+- **Metadata** can come from sources such as Apple Books, Google Books, Open Library and the BnF.
+
 ## Read at your pace
 
 Open a DRM-free EPUB, a TXT file, an unprotected PDF or a CBZ archive. Try scrolling, single pages or a two-page spread. With your personal shelf enabled, your place and notes follow your account.
@@ -49,32 +160,35 @@ Open a DRM-free EPUB, a TXT file, an unprotected PDF or a CBZ archive. Try scrol
 
 **Kobo** sync is experimental. It supports selected EPUBs and optional two-way reading progress. Your e-reader must be able to reach the server over HTTPS.
 
-## Quick start
+## Server maintenance
 
-With Git and Docker Compose installed, run the following commands on your computer.
+| Docker volume | Path | Contents |
+| --- | --- | --- |
+| `data` | `/data` | SQLite database, accounts and settings |
+| `downloads` | `/downloads` | Local books and downloads |
+| `incoming` | `/incoming` | Completed external downloads, read only |
+
+On a new NAS installation, `DATA_VOLUME` and `DOWNLOADS_VOLUME` can point to absolute host paths writable by `1000:1000`. Changing a path does not move existing files.
+
+| Task | Command |
+| --- | --- |
+| View recent logs | `docker compose logs --tail=80 lectivane` |
+| Run a health check | `docker compose exec -T lectivane lectivane -health` |
+| Stop the service | `docker compose stop` |
+| Start it again | `docker compose start --wait` |
+
+For a prebuilt image, back up your data, review the new release and switch to its versioned Compose file or `docker run` image. Keep the same mounts. If you need to roll back, restore the matching data backup as well.
+
+### Update from a Git checkout
+
+Stop Lectivane with `docker compose stop`. Back up `data`, `downloads`, your `.env` if present and any custom folders. Keep the volumes when replacing the container. After verifying the backup, run these commands from the repository root.
 
 ```sh
-git clone https://github.com/Lectivane/lectivane.git
-cd lectivane
+git pull --ff-only
 docker compose config --quiet
-docker compose up -d --build
+docker compose up -d --build --wait
+docker compose ps
 ```
-
-Open [localhost:8792](http://localhost:8792/) and create the first administrator. The interface starts in French. Choose your language in your profile. Add a book you have the right to share, check the details and open it in the reader.
-
-The default port is bound to the local machine. Review [the configuration](.env.example) before opening network access. Set up HTTPS and back up your data and downloads before upgrading. The reference platform is Linux AMD64.
-
-## Connected libraries
-
-Lectivane can run on its own. Connect an existing server whenever you need it.
-
-| Collection | Compatible services |
-| --- | --- |
-| Books and comics | Calibre, Calibre-Web, Kavita, Komga, Grimmory, BookOrbit |
-| Audio and multimedia | Audiobookshelf, Jellyfin |
-| Catalogues | OPDS 1.2 acquisition feeds |
-
-Capabilities vary by connector and account. A catalogue entry does not guarantee access to a file. Copies to another library require a configured destination and permission. In community mode, the owner handles external downloads by default.
 
 ## Help shape Lectivane
 
@@ -85,4 +199,3 @@ The software is licensed under [GNU AGPL v3 only](LICENSE). Original documentati
 <p align="center">
   <strong>English</strong> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.it.md">Italiano</a> · <a href="README.pt.md">Português</a>
 </p>
-

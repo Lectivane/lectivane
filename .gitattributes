@@ -5,3 +5,8 @@
 *.ico binary
 *.webp binary
 *.woff2 binary
+
+# Third-party browser libraries bundled for offline reading (see THIRD_PARTY_NOTICES.md).
+lectivane-native/public/assets/reader/pdf.min.mjs linguist-vendored
+lectivane-native/public/assets/reader/pdf.worker.min.mjs linguist-vendored
+lectivane-native/public/assets/reader/zip-native.min.mjs linguist-vendored

@@ -1,0 +1,89 @@
+name: lectivane-native
+services:
+  lectivane:
+    image: &lectivane_image ghcr.io/lectivane/lectivane:1.4.1-go.2
+    init: true
+    stop_grace_period: 25s
+    restart: unless-stopped
+    # Accès local par défaut. Pour le réseau, utilisez l’IP du NAS après la création du premier compte.
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${LECTIVANE_NATIVE_PORT:-8792}:8792"
+    environment:
+      # Langue de l’interface et heure du serveur
+      TZ: "${TZ:-Europe/Paris}"
+      LECTIVANE_DEFAULT_LANGUAGE: "${LECTIVANE_DEFAULT_LANGUAGE:-fr}"
+      # Valeurs proposées avant personnalisation dans Lectivane
+      LECTIVANE_SYNC_MINUTES: "${LECTIVANE_SYNC_MINUTES:-60}"
+      LECTIVANE_PARALLEL_DOWNLOADS: "${LECTIVANE_PARALLEL_DOWNLOADS:-2}"
+      LECTIVANE_COVER_CACHE_MAX_MB: "${LECTIVANE_COVER_CACHE_MAX_MB:-256}"
+      LECTIVANE_MAIL_MAX_MB: "${LECTIVANE_MAIL_MAX_MB:-20}"
+      LECTIVANE_PUBLIC_URL: "${LECTIVANE_PUBLIC_URL:-}"
+      LECTIVANE_SOURCE_URL: "${LECTIVANE_SOURCE_URL:-https://github.com/Lectivane/lectivane/archive/refs/tags/v1.4.1-go.2.zip}"
+      # Comptes et accès
+      LECTIVANE_OWNER: "${LECTIVANE_OWNER:-}"
+      LECTIVANE_OWNER_PASSWORD_FILE: "${LECTIVANE_OWNER_PASSWORD_FILE:-}"
+      SETUP_TOKEN: "${SETUP_TOKEN:-}"
+      COOKIE_SECURE: "${COOKIE_SECURE:-false}"
+      WEB_HOSTS: "${WEB_HOSTS:-}"
+      MAX_FILE_MB: "${MAX_FILE_MB:-4096}"
+      USER_AGENT: "${USER_AGENT:-Lectivane/1.0}"
+      PROXY_AUTH_SECRET: "${PROXY_AUTH_SECRET:-}"
+      # Pour les services privés, voir docs/telechargements-communautaires.md.
+      # LECTIVANE_MANAGER_8_INCOMING_DIR: /incoming-manager/8
+      INCOMING_DIR: /incoming
+      CALIBRE_DROP_DIR: /imports/calibre
+      GRIMMORY_DROP_DIR: /imports/grimmory
+      BOOKORBIT_DROP_DIR: /imports/bookorbit
+      JELLYFIN_DROP_DIR: /imports/jellyfin
+      AUDIOBOOKSHELF_DROP_DIR: /imports/audiobookshelf
+      KAVITA_DROP_DIR: /imports/kavita
+      KOMGA_DROP_DIR: /imports/komga
+    volumes:
+      # Pour un NAS, des chemins absolus peuvent remplacer les volumes nommés.
+      - "${DATA_VOLUME:-data}:/data"
+      - "${DOWNLOADS_VOLUME:-downloads}:/downloads"
+      - "${INCOMING_VOLUME:-incoming}:/incoming:ro"
+      # - /srv/lectivane/manager-8:/incoming-manager/8:ro
+      - "${CALIBRE_VOLUME:-calibre_drop}:/imports/calibre"
+      - "${GRIMMORY_VOLUME:-grimmory_drop}:/imports/grimmory"
+      - "${BOOKORBIT_VOLUME:-bookorbit_drop}:/imports/bookorbit"
+      - "${JELLYFIN_VOLUME:-jellyfin_drop}:/imports/jellyfin"
+      - "${AUDIOBOOKSHELF_VOLUME:-audiobookshelf_drop}:/imports/audiobookshelf"
+      - "${KAVITA_VOLUME:-kavita_drop}:/imports/kavita"
+      - "${KOMGA_VOLUME:-komga_drop}:/imports/komga"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+  assistant:
+    image: *lectivane_image
+    profiles: ["assistant"]
+    depends_on:
+      lectivane:
+        condition: service_healthy
+    network_mode: "service:lectivane"
+    command: ["-assistant"]
+    environment:
+      LECTIVANE_MCP_TOKEN: "${LECTIVANE_MCP_TOKEN:-}"
+      LECTIVANE_AI_URL: "${LECTIVANE_AI_URL:-}"
+      LECTIVANE_AI_MODEL: "${LECTIVANE_AI_MODEL:-}"
+      LECTIVANE_AI_KEY: "${LECTIVANE_AI_KEY:-}"
+    read_only: true
+    healthcheck:
+      disable: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+volumes:
+  data:
+  downloads:
+  incoming:
+  calibre_drop:
+  grimmory_drop:
+  bookorbit_drop:
+  kavita_drop:
+  jellyfin_drop:
+  audiobookshelf_drop:
+  komga_drop:

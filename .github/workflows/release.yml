@@ -1,0 +1,87 @@
+name: Prepare Lectivane release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Exact version from main.go, without v"
+        required: true
+        type: string
+      publish:
+        description: "Push this version to GHCR and create a draft GitHub Release"
+        type: boolean
+        default: false
+
+concurrency:
+  group: lectivane-distribution
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  release:
+    if: github.repository == 'Lectivane/lectivane' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: write
+      packages: write
+    env:
+      VERSION: ${{ inputs.version }}
+      REPOSITORY: ghcr.io/lectivane/lectivane
+    steps:
+      - name: Fetch the exact public commit without stored credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-go\.[0-9]+$ ]]
+          git init -q
+          git remote add origin https://github.com/Lectivane/lectivane.git
+          git fetch --no-tags --depth=1 origin refs/heads/main
+          test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
+          git checkout --detach "$GITHUB_SHA"
+          mkdir bundle
+          git archive --format=zip --output="bundle/lectivane-$VERSION-sources.zip" HEAD
+      - name: Build, reload, test and checksum the public image
+        shell: bash
+        run: bash scripts/package-release.sh "$VERSION" "$PWD/bundle"
+      - name: Publish the versioned package and attach the files to a draft
+        if: inputs.publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          image="$REPOSITORY:$VERSION"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          git ls-remote --tags origin "refs/tags/$tag" > "$RUNNER_TEMP/tags"
+          test ! -s "$RUNNER_TEMP/tags"
+          gh release list --limit 100 --json tagName --jq '.[].tagName' > "$RUNNER_TEMP/releases"
+          if grep -Fxq "$tag" "$RUNNER_TEMP/releases"; then echo "Release already exists"; exit 1; fi
+          (cd bundle && sha256sum --check SHA256SUMS)
+          export DOCKER_CONFIG="$RUNNER_TEMP/registry"
+          mkdir -m 700 "$DOCKER_CONFIG"
+          trap 'docker logout ghcr.io >/dev/null || true' EXIT
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          if docker manifest inspect "$image" > /dev/null 2>"$RUNNER_TEMP/check"; then
+            echo "Refusing to overwrite an existing version"
+            exit 1
+          fi
+          if grep -Eiq 'denied|unauthorized' "$RUNNER_TEMP/check"; then
+            # GHCR can deny the first manifest lookup before the package exists.
+            # Continue only if the authenticated API confirms a missing package.
+            if gh api "orgs/$GITHUB_REPOSITORY_OWNER/packages/container/lectivane" \
+                > /dev/null 2>"$RUNNER_TEMP/package" || ! grep -Fq '(HTTP 404)' "$RUNNER_TEMP/package"; then
+              echo "Cannot confirm a new package. Check the registry and package permissions."
+              exit 1
+            fi
+          elif ! grep -Eiq 'manifest unknown|no such manifest|name unknown|404 Not Found' "$RUNNER_TEMP/check"; then
+            cat "$RUNNER_TEMP/check" >&2
+            exit 1
+          fi
+          gh release create "$tag" --draft --target "$GITHUB_SHA" --title "Lectivane $VERSION" \
+            --notes-file RELEASE.md bundle/*
+          docker push "$image"
+          docker manifest inspect "$image" >/dev/null
+          echo "Check package visibility and an anonymous pull before publishing the draft." >> "$GITHUB_STEP_SUMMARY"
