@@ -2,7 +2,7 @@
 
 We welcome reproducible bug reports, translations, documentation and code changes. English and French are both welcome.
 
-1. For a new feature, describe the reader’s task and the expected result in a [discussion on an issue](https://github.com/MikaPST/lectivane/issues). Check for an existing report first. Report security issues [privately](SECURITY.md).
+1. For a new feature, describe the reader’s task and the expected result in a [discussion on an issue](https://github.com/Lectivane/lectivane/issues). Check for an existing report first. Report security issues [privately](SECURITY.md).
 2. Work from a fork and a branch based on `main`. Keep changes focused. Use fictional libraries and throwaway accounts. Never include a real user’s details, tokens, books, logs or database.
 3. Edit the embedded client in `lectivane-native/public/`. The source interface is French. Update English, Spanish, Italian and Portuguese in `lectivane-native/internal/core/locales/`. Keep the five READMEs in sync.
 4. Enforce permissions on the server. Check an owner, two administrators with separate libraries and a reader for access changes. Add migrations at the end of the sequence. Test upgrades on temporary data.

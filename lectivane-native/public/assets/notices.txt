@@ -8,7 +8,7 @@ Copyright © 2026 Lectivane contributors.
 
 The original program, including the Go server, web client, migrations, tests and build scripts, is free software. You can redistribute it and/or modify it under the terms of the [GNU Affero General Public License](LICENSE) as published by the Free Software Foundation, **version 3 only** (`AGPL-3.0-only`). It comes without warranty, including the implied warranties of merchantability and fitness for a particular purpose, to the extent permitted by law. See sections 15 and 16 of the license. The sample notice in the license appendix does not select a later version for Lectivane.
 
-The original written documentation, including the READMEs and the text of the illustrated wiki, is available under [CC BY-SA 4.0](LICENSES/CC-BY-SA-4.0.txt). Credit “Lectivane contributors”, link to the [project](https://github.com/MikaPST/lectivane) and [license](https://creativecommons.org/licenses/by-sa/4.0/), identify modifications and share adaptations under the same terms. Code examples follow the software license. This grant excludes third-party material, legal texts, brands and artwork. See [visual assets and marks](TRADEMARKS.md).
+The original written documentation, including the READMEs and the text of the illustrated wiki, is available under [CC BY-SA 4.0](LICENSES/CC-BY-SA-4.0.txt). Credit “Lectivane contributors”, link to the [project](https://github.com/Lectivane/lectivane) and [license](https://creativecommons.org/licenses/by-sa/4.0/), identify modifications and share adaptations under the same terms. Code examples follow the software license. This grant excludes third-party material, legal texts, brands and artwork. See [visual assets and marks](TRADEMARKS.md).
 
 ## Included components
 

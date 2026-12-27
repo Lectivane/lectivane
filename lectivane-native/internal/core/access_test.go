@@ -51,7 +51,7 @@ func TestHomeAccess(t *testing.T) {
 	}
 	get("GET", "/health", nil, 200)
 	public := get("GET", "/licence", nil, 200).Body.String()
-	if !strings.Contains(public, "AGPL-3.0-only") || !strings.Contains(public, "https://github.com/MikaPST/lectivane") ||
+	if !strings.Contains(public, "AGPL-3.0-only") || !strings.Contains(public, "https://github.com/Lectivane/lectivane") ||
 		!strings.Contains(public, "Cette instance ne précise pas") || strings.Contains(public, "Code source de cette version") {
 		t.Fatal("licence publique ou indication de version indisponible")
 	}

@@ -18,7 +18,7 @@ RUN test ! -e data-native && test ! -e downloads-native && test ! -e .env && \
 
 FROM alpine:3.25 AS runtime
 LABEL org.opencontainers.image.title="Lectivane" \
-      org.opencontainers.image.source="https://github.com/MikaPST/lectivane" \
+      org.opencontainers.image.source="https://github.com/Lectivane/lectivane" \
       org.opencontainers.image.licenses="AGPL-3.0-only"
 WORKDIR /app
 ENV HOST=0.0.0.0 PORT=8792 DATA_DIR=/data DOWNLOAD_DIR=/downloads \

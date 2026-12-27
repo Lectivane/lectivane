@@ -54,7 +54,7 @@ Abre un EPUB sin DRM, un archivo TXT, un PDF sin protección o un archivo CBZ. P
 Instala Git y Docker Compose y ejecuta estos comandos en tu ordenador.
 
 ```sh
-git clone https://github.com/MikaPST/lectivane.git
+git clone https://github.com/Lectivane/lectivane.git
 cd lectivane
 docker compose config --quiet
 docker compose up -d --build
@@ -78,7 +78,7 @@ Las funciones dependen del conector y de la cuenta. Ver una ficha no garantiza e
 
 ## Participa en el proyecto
 
-[Guía de contribución](CONTRIBUTING.md) · [Informar de un problema](https://github.com/MikaPST/lectivane/issues) · [Comunicar una vulnerabilidad en privado](SECURITY.md)
+[Guía de contribución](CONTRIBUTING.md) · [Informar de un problema](https://github.com/Lectivane/lectivane/issues) · [Comunicar una vulnerabilidad en privado](SECURITY.md)
 
 El software se distribuye bajo la [GNU AGPL v3 únicamente](LICENSE). Los textos originales de la documentación utilizan [CC BY-SA 4.0](LICENSES/CC-BY-SA-4.0.txt). Consulta los [créditos de terceros](THIRD_PARTY_NOTICES.md) y las [condiciones de uso de la marca y las ilustraciones](TRADEMARKS.md). La licencia del software no cubre tus libros.
 

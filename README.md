@@ -54,7 +54,7 @@ Open a DRM-free EPUB, a TXT file, an unprotected PDF or a CBZ archive. Try scrol
 With Git and Docker Compose installed, run the following commands on your computer.
 
 ```sh
-git clone https://github.com/MikaPST/lectivane.git
+git clone https://github.com/Lectivane/lectivane.git
 cd lectivane
 docker compose config --quiet
 docker compose up -d --build
@@ -78,7 +78,7 @@ Capabilities vary by connector and account. A catalogue entry does not guarantee
 
 ## Help shape Lectivane
 
-[Contribution guide](CONTRIBUTING.md) · [Report a bug](https://github.com/MikaPST/lectivane/issues) · [Report a security issue privately](SECURITY.md)
+[Contribution guide](CONTRIBUTING.md) · [Report a bug](https://github.com/Lectivane/lectivane/issues) · [Report a security issue privately](SECURITY.md)
 
 The software is licensed under [GNU AGPL v3 only](LICENSE). Original documentation text is licensed under [CC BY-SA 4.0](LICENSES/CC-BY-SA-4.0.txt). See [third-party credits](THIRD_PARTY_NOTICES.md) and [brand and artwork terms](TRADEMARKS.md). Your books remain outside the software license.
 
