@@ -30,11 +30,17 @@ func syncDeadline(row M) int64 {
 	return last + minutes*time.Minute.Milliseconds()
 }
 
-func (a *App) syncStatus(id string, row, cfg M) M {
-	minutes := a.cfg.Defaults.initialSyncMinutes()
-	if row != nil {
-		minutes = number(row["sync_minutes"])
+// The schedule is a service column, separate from credentials. A zero
+// interval disables polling and must not be replaced by a deployment default.
+func (a *App) configuredInterval(row M) int64 {
+	if row["sync_minutes"] == nil {
+		return a.cfg.Defaults.initialSyncMinutes()
 	}
+	return number(row["sync_minutes"])
+}
+
+func (a *App) syncStatus(id string, row, cfg M) M {
+	minutes := a.configuredInterval(row)
 	cfg["syncMinutes"] = minutes
 	status := M{"nextSync": nil, "syncing": false}
 	if !enabled(cfg, id) {

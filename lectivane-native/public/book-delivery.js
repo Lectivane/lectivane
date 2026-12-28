@@ -3,7 +3,7 @@ import { koboButton } from './kobo.js';
 import { localize, tr } from './locale.js';
 import { esc, icon, button, dataId, select, submit, bytes, mailSizeWarning } from './ui.js';
 import { downloadCandidates, libraryLogo, originLabel } from './holdings.js';
-import { canMailLink, deviceWarning, deliveryAddresses, destinationField } from './reader.js';
+import { deviceWarning, deliveryAddresses, destinationField } from './reader.js';
 
 const fileType = file => file.ext==='original' ? tr('Fichier original') : file.ext.toUpperCase();
 
@@ -49,44 +49,41 @@ export function receptionLinks(item, state, book, format) {
   }).join('');
 }
 
-// Preserve the preferred source order even when remote libraries answer first.
-// Stop asking for new files as soon as the user closes or replaces this panel.
-export async function availableFiles(candidates, format, api, current) {
-  const results = [];
-  let next = 0;
-  async function worker() {
-    while (next < candidates.length && current()) {
-      const index = next++;
-      const c = candidates[index];
-      const params = {origin:c.origin, id:c.book.id, format};
-      try {
-        const {files,access} = await api('library/files?'+new URLSearchParams(params));
-        results[index] = {params, access, files:files.map(file => ({...file, params:{...params, ref:file.ref}}))};
-      } catch {
-        results[index] = {unavailable:true};
-      }
+// The server checks its local index in bounded pages, in the order shown
+// by the book card. Never send titles, addresses or credentials here.
+export async function availableFiles(candidates, format, api, current, signal) {
+  const size = 12;
+  const result = { files: [], choices: [], unavailable: false };
+  for (let i=0; i<candidates.length && current() && !signal?.aborted; i+=size) {
+    const copies = candidates.slice(i,i+size).map(c=>({ origin:c.origin, id:c.book.id }));
+    try {
+      const page = await api('library/files', { format, copies }, signal);
+      result.files.push(...page.files);
+      result.choices.push(...page.choices);
+      result.unavailable ||= page.unavailable;
+    } catch (error) {
+      if (signal?.aborted || !current()) break;
+      result.unavailable = true;
+      if ([401,403,429].includes(error.status)) break;
     }
   }
-  await Promise.all(Array.from({length:Math.min(4, candidates.length)}, worker));
-  return results;
+  return result;
 }
 
 export async function libraryActions(root, b, format, {
-  copies, getState, modal, api, openDialog, mutate, ruleFor, languageLabel, report, toast
+  copies, getState, modal, api, openDialog, mutate, ruleFor, languageLabel, report, toast, signal
 }) {
   const user = getState().user.id;
   const originName = id => originLabel(id, getState().serverManagers);
   const candidates = downloadCandidates(copies, b, getState().localCopies);
   if (!candidates.length) return;
-  const current = () => root.isConnected && modal.open && getState().user?.id===user;
+  const current = () => !signal?.aborted && root.isConnected && modal.open && getState().user?.id===user;
   root.innerHTML = localize('<small role="status">Vérification des fichiers disponibles…</small>');
-  const results = await availableFiles(candidates, format, api, current);
+  const {files:options, choices, unavailable:failed} = await availableFiles(candidates, format, api, current, signal);
   if (!current()) return;
-  const options = results.flatMap(r => r.files || []);
   if (!options.length) {
-    const choices = results.filter(r => r.access);
     const state = getState();
-    const unavailable=results.some(r=>r.unavailable)?tr('Fichiers indisponibles pour le moment.'):tr('Ce titre figure au catalogue. Aucun fichier n’est partagé avec votre compte.');
+    const unavailable=failed?tr('Fichiers indisponibles pour le moment.'):tr('Ce titre figure au catalogue. Aucun fichier n’est partagé avec votre compte.');
     root.innerHTML=choices.length?`<div class="libraryDelivery">${choices.map(({params,access})=>{
       const attrs=dataId(params.origin)+` data-book="${esc(params.id)}" data-format="${format}"`;
       return `<div class="actions"><b class="readerOrigin">${libraryLogo(params.origin)}${esc(originName(params.origin))}</b>${access==='ask'?button('cm-request-file',tr('Demander l’accès'),'BookOpen','',attrs):access==='pending'?localize('<small>Accès demandé</small>')+button('cm-cancel-file',tr('Annuler'),'X','link',attrs):localize('<small>Accès refusé</small>')}</div>`;
@@ -155,8 +152,8 @@ export async function libraryActions(root, b, format, {
     const note=area.querySelector('#mailSize');
     const checkSize=()=>{
       const warning=mailSizeWarning(item.bytes,mail.maxMB);
-      const link=warning && canMailLink(mail);
-      const deviceInfo=format==='book'?deviceWarning(mail.device,item.ext,item.bytes):'';
+      const link=warning && mail.mailLink;
+      const deviceInfo=format==='book'?deviceWarning(mail,item.ext,item.bytes):'';
       for (const btn of buttons) {
         const personal=btn.dataset.sendCopy==='personal';
         if(personal && link)btn.innerHTML=icon('Mail',16)+tr(' M’envoyer un lien');
@@ -164,13 +161,13 @@ export async function libraryActions(root, b, format, {
         btn.disabled=!!btn.title;
       }
       note.textContent=link ? localize`Au-delà de ${mail.maxMB} Mio, vous recevrez un lien personnel valable 48 h.`+(mail.device && format==='book'?tr(' La liseuse exige une pièce jointe.'):'')
-        : warning || deviceInfo || (item.bytes ? '' : canMailLink(mail)?localize`Un lien remplacera la pièce jointe au-delà de ${mail.maxMB} Mio pour votre adresse personnelle.`:localize`Taille inconnue. Vérification avant envoi (${mail.maxMB} Mio maximum).`);
+        : warning || deviceInfo || (item.bytes ? '' : mail.mailLink?localize`Un lien remplacera la pièce jointe au-delà de ${mail.maxMB} Mio pour votre adresse personnelle.`:localize`Taille inconnue. Vérification avant envoi (${mail.maxMB} Mio maximum).`);
       const info=area.querySelector('.editionNote');
       if (info) info.textContent=[fileType(item),languageLabel(item.language),bytes(item.bytes)].filter(Boolean).join(' · ');
     };
     if (!item.bytes && item.params.origin!=='local' && !item.measured) {
       note.textContent=tr('Vérification de la taille…');
-      item.measure ||= api('library/file-size?'+new URLSearchParams(item.params)).catch(()=>({}));
+      item.measure ||= api('library/file-size?'+new URLSearchParams(item.params),undefined,signal).catch(()=>({}));
       item.measure.then(result=>{
         item.bytes=result.bytes;
         item.measured=true;
@@ -181,7 +178,7 @@ export async function libraryActions(root, b, format, {
       const sendToDevice=ask.dataset.sendCopy==='device';
       const address=sendToDevice?mail.device:mail.address;
       const box = area.querySelector('.deliveryConfirm');
-      const link=!sendToDevice && canMailLink(mail) && !!mailSizeWarning(item.bytes,mail.maxMB);
+      const link=!sendToDevice && mail.mailLink && !!mailSizeWarning(item.bytes,mail.maxMB);
       box.innerHTML = localize`<small>Envoyer ${link?tr('un lien pour '):''}« ${esc(item.title)} » ${sendToDevice?tr('à votre liseuse'):tr('à')} <b>${esc(address)}</b> ?</small><div class="actions"><button type="button" class="btn" data-cancel>Annuler</button><button type="button" class="btn primary" data-confirm>Confirmer l’envoi</button></div>`;
       for (const btn of buttons) btn.hidden=true;
       box.querySelector('[data-cancel]').onclick = render;
@@ -212,12 +209,12 @@ export async function libraryActions(root, b, format, {
 export function mailPreference(mail,f,size,ext) {
   if (!mail?.enabled || !mail.formats.includes(f)) return '';
   const warning=mailSizeWarning(size,mail.maxMB);
-  const link=warning && canMailLink(mail);
+  const link=warning && mail.mailLink;
   if (warning && !link) return localize`<div class="deliveryChoice"><label class="check"><input type="checkbox" disabled>Recevoir ce livre par mail</label><small>${esc(warning)}</small></div>`;
   const options=deliveryAddresses(link?{address:mail.address}:mail,f,ext,size);
-  if (!Object.keys(options).length) return `<small>${esc(deviceWarning(mail.device,ext,size)||tr('Pour recevoir vos livres par mail, renseignez votre adresse dans Mon profil → Personnaliser mon profil.'))}</small>`;
+  if (!Object.keys(options).length) return `<small>${esc(deviceWarning(mail,ext,size)||tr('Pour recevoir vos livres par mail, renseignez votre adresse dans Mon profil → Personnaliser mon profil.'))}</small>`;
   return `<div class="deliveryChoice"><label class="check">
     <input type="checkbox" name="mail" ${mail.automatic ? 'checked' : ''}> ${link?tr('Recevoir un lien par mail'):tr('Recevoir ce livre par mail')}</label>
     ${destinationField(options,'mailAddress')}
-    <small>${canMailLink(mail)?localize`Au-delà de ${esc(mail.maxMB)} Mio, un lien valable 48 h sera envoyé à votre adresse personnelle si le fichier est conservé dans Lectivane.`:localize`Après téléchargement · ${esc(mail.maxMB)} Mio maximum`}${mail.device && f==='book'?tr(' · La liseuse doit accepter le format reçu.'):''}</small></div>`;
+    <small>${mail.mailLink?localize`Au-delà de ${esc(mail.maxMB)} Mio, un lien valable 48 h sera envoyé à votre adresse personnelle si le fichier est conservé dans Lectivane.`:localize`Après téléchargement · ${esc(mail.maxMB)} Mio maximum`}${mail.device && f==='book'?tr(' · La liseuse doit accepter le format reçu.'):''}</small></div>`;
 }

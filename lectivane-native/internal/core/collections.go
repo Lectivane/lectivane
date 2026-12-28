@@ -22,13 +22,13 @@ type shelfSeries struct {
 	unnumbered       map[string]M
 }
 type shelfVolume struct {
-	probe          bool
-	linked         bool
-	alternates     map[string][]string
-	copies         M
-	editions       M
-	book           M
-	owned, pending map[string]bool
+	probe                   bool
+	linked                  bool
+	bookCopies, audioCopies []M
+	copies                  M
+	editions                M
+	book                    M
+	owned, pending          map[string]bool
 }
 
 // Different editions may have neither a common title nor a common ISBN. Use
@@ -94,17 +94,64 @@ func (s *shelfSeries) comicGenre() string {
 	return kind
 }
 
+// Each real number outside the integer run (zero, interludes) counts once.
+// Keep gaps implicit, even for long, sparsely numbered series.
+type seriesSummary struct {
+	All     int `json:"all"`
+	Owned   int `json:"owned"`
+	Pending int `json:"pending"`
+	Missing int `json:"missing"`
+	Jacket  int `json:"jacket"`
+}
+
+func summarizeSeries(volumes []M, through int, format string) seriesSummary {
+	c := seriesSummary{All: through, Jacket: -1}
+	best := 0
+	for i, v := range volumes {
+		if n := str(v, "number"); n == "0" || strings.Contains(n, ".") {
+			c.All++
+		}
+		switch v[format] {
+		case "owned":
+			c.Owned++
+		case "pending":
+			c.Pending++
+		}
+		priority := 0
+		switch {
+		case str(v, "cover") != "" && v[format] == "owned":
+			priority = 4
+		case str(v, "cover") != "":
+			priority = 3
+		case v[format] == "owned":
+			priority = 2
+		case !yes(v["provisional"]):
+			priority = 1
+		}
+		if priority > best {
+			best, c.Jacket = priority, i
+		}
+	}
+	c.Missing = c.All - c.Owned - c.Pending
+	return c
+}
+
+func (v *shelfVolume) displayBooks() (M, M) {
+	b := visible(v.book)
+	remote := obj(v.editions["book"])
+	if len(remote) == 0 {
+		remote = obj(v.editions["audio"])
+	}
+	if len(remote) > 0 && (v.book == nil || yes(b["provisional"])) {
+		b = remote
+	}
+	return b, remote
+}
+
 func (s *shelfSeries) describe() M {
 	volumes := []M{}
 	for pos, v := range s.numbered {
-		b := visible(v.book)
-		remote := obj(v.editions["book"])
-		if len(remote) == 0 {
-			remote = obj(v.editions["audio"])
-		}
-		if len(remote) > 0 && (v.book == nil || yes(b["provisional"])) {
-			b = remote
-		}
+		b, remote := v.displayBooks()
 		m := M{"number": pos, "id": b["id"], "title": b["title"], "author": b["author"], "cover": b["cover"], "art": b["art"], "provisional": yes(b["provisional"])}
 		if v.linked && v.book != nil {
 			m["linkedBook"] = visible(v.book)
@@ -147,7 +194,8 @@ func (s *shelfSeries) describe() M {
 		loose = append(loose, v)
 	}
 	slices.SortFunc(loose, func(a, b M) int { return strings.Compare(str(a, "title"), str(b, "title")) })
-	return M{"id": s.id, "name": s.name, "author": s.author, "genre": s.comicGenre(), "managed": s.managed, "through": s.through, "total": s.total, "volumes": volumes, "unplaced": loose, "metadata": s.metadata, "reference": s.reference, "language": s.lang, "aliases": s.aliases, "separate": s.separate}
+	counts := M{"book": summarizeSeries(volumes, s.through, "book"), "audio": summarizeSeries(volumes, s.through, "audio")}
+	return M{"id": s.id, "name": s.name, "author": s.author, "counts": counts, "genre": s.comicGenre(), "managed": s.managed, "through": s.through, "total": s.total, "volumes": volumes, "unplaced": loose, "metadata": s.metadata, "reference": s.reference, "language": s.lang, "aliases": s.aliases, "separate": s.separate}
 }
 
 // Read a single consistent snapshot. Private marks and favourites participate only
@@ -387,12 +435,12 @@ func (a *App) saveSeries(ctx context.Context, b M) (M, error) {
 func updatePendingReference(tx *sql.Tx, book, id, pos string, confirmed bool) error {
 	if _, err := tx.Exec(`UPDATE requests SET book_id=?,updated=?
  WHERE ((status IN ('pending','waiting') AND source IS NULL) OR
-  (?=1 AND status='failed' AND source='torrent' AND error LIKE 'Torrent introuvable dans qBittorrent.%')) AND book_id IN (
+  (?=1 AND status='failed' AND source='torrent' AND error LIKE ?)) AND book_id IN (
  SELECT id FROM books WHERE json_extract(data,'$.seriesId')=? AND json_extract(data,'$.seriesNumber')=?
  AND json_extract(data,'$.provisional')=1)
  AND NOT EXISTS (SELECT 1 FROM proposals p WHERE p.request_id=requests.id)
  AND NOT EXISTS (SELECT 1 FROM autoselect a WHERE a.request_id=requests.id AND a.phase<>'review')
- AND format IN (SELECT value FROM books, json_each(books.data,'$.formats') WHERE books.id=?)`, book, now(), confirmed, id, pos, book); err != nil {
+ AND format IN (SELECT value FROM books, json_each(books.data,'$.formats') WHERE books.id=?)`, book, now(), confirmed, qbMissing+"%", id, pos, book); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(`UPDATE autoselect SET label='Titre confirmé. Relancez la recherche ou choisissez la source.'
@@ -423,7 +471,7 @@ func (a *App) requestVolumes(ctx context.Context, u user, b M) (M, error) {
 		if err := tx.QueryRow("SELECT rules FROM policies WHERE user_id=?", u.ID).Scan(&raw); err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
-		if f == "audio" && permission(decode(raw), f) == "deny" || f == "book" && !anyPrintAllowed(decode(raw)) {
+		if !allowVolumeRequests(decode(raw), f) {
 			return forbidden
 		}
 		list, err := readSeries(ctx, tx, u.ID, id)

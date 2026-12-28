@@ -1,5 +1,5 @@
 import { localize, tr, uiLocale } from './locale.js';
-import { date, esc, icon, select } from './ui.js';
+import { date, esc, icon } from './ui.js';
 
 const intervals = {
   0: tr('Manuellement'),
@@ -14,19 +14,6 @@ const intervals = {
   custom: tr('Personnaliser…'),
 };
 
-export function syncFields(config) {
-  const minutes = config.syncMinutes ?? 60;
-  const custom = !Object.hasOwn(intervals, minutes);
-  const selected = custom ? 'custom' : String(minutes);
-  return localize`<div class="syncPreferences">
-    ${select('syncMinutes', tr('Fréquence de synchronisation'), intervals, selected)}
-    <label class="field" data-interval ${custom ? '' : 'hidden'}>Intervalle en minutes
-      <input type="number" inputmode="numeric" name="customMinutes" min="5" max="10080" step="1"
-        value="${custom ? esc(minutes) : 60}" required ${custom ? '' : 'disabled'}>
-    </label>
-    <small data-sync-help>${syncHelp(selected)}</small>
-  </div>`;
-}
 
 function syncHelp(value) {
   if (value === 'custom') return tr('De 5 minutes à 7 jours (10 080 minutes).');

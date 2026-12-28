@@ -6,9 +6,24 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 )
+
+func TestStoragePreviewSafety(t *testing.T) {
+	p := panel{lang: "fr"}
+	p.storagePreview([]spaceItem{{ID: 1, Title: "<script>", Origin: `"><img>`, Author: "<b>", Bytes: 1500}, {ID: 2, Title: "Deuxième", Bytes: 300}})
+	body := p.String()
+	for _, part := range []string{"<script>", "<img>", "<b>", " checked"} {
+		if strings.Contains(body, part) {
+			t.Fatalf("unsafe storage preview %s", part)
+		}
+	}
+	if !strings.Contains(body, `data-file-bytes="1800"`) || !strings.Contains(body, "&lt;script&gt;") || strings.Count(body, `name="copy"`) != 2 {
+		t.Fatal("incorrect total or item count")
+	}
+}
 
 func TestVerifiedCopiesAndFreeSpace(t *testing.T) {
 	a := communityApp(t)
@@ -78,12 +93,29 @@ func TestVerifiedCopiesAndFreeSpace(t *testing.T) {
 		return rows
 	}
 	call(t, a, "Alice", "library/space", nil, 403)
+	const form = "library/space?view=form"
+	call(t, a, "Alice", form, nil, 403)
+	html := str(call(t, a, "Admin", form, nil, 200), "html")
+	for _, part := range []string{`name="copy" value="71"`, `name="confirm" required`, `data-file-bytes="` + text(len(pdf)) + `"`, `data-origin="grimmory"`, `aria-live="polite"`, `disabled`} {
+		if !strings.Contains(html, part) {
+			t.Fatalf("missing storage control %s", part)
+		}
+	}
+	if strings.Contains(html, remote.URL) || strings.Contains(html, "comic.pdf") || strings.Contains(html, digest(pdf)) {
+		t.Fatal("private location or checksum in storage form")
+	}
 	rows := preview(1)
+	if !strings.Contains(html, rows[0].Ref) {
+		t.Fatal("confirmation not bound to the preview")
+	}
 	body := M{"id": 71, "ref": rows[0].Ref}
 	call(t, a, "Admin", "library/space", body, 400)
 	body["confirm"] = true
 	call(t, a, "Local", "library/space", body, 403)
 	exec("INSERT INTO mail_links VALUES('token',1,'digest',71,'{}',?)", now()+60000)
+	if body := str(call(t, a, "Admin", form, nil, 200), "html"); strings.Contains(body, "<form") || !strings.Contains(body, "Aucune copie locale") {
+		t.Fatal("offered a protected copy")
+	}
 	preview(0)
 	call(t, a, "Admin", "library/space", body, 409)
 	exec("DELETE FROM mail_links")

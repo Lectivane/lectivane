@@ -1,32 +1,14 @@
 import {tr} from './locale.js';
-import {esc,button,printNames,norm,dataId,date} from './ui.js';
+import {esc,button,norm,dataId,date} from './ui.js';
 import {originLabel} from './holdings.js';
 import {editableCopies} from './collections.js';
 
-// Compare Unicode characters, not bytes or markup. Keep shared context visible
-// for near-identical names, even when only one letter differs.
-export function changedText(before,after){
-  const a=Array.from(String(before)),b=Array.from(String(after));
-  let start=0,end=0;
-  while(start<a.length&&start<b.length&&a[start]===b[start]) start++;
-  while(end<Math.min(a.length,b.length)-start&&a[a.length-1-end]===b[b.length-1-end])end++;
-  return [a,b].map(chars=>{
-    const cut=chars.length-end;
-    const diff=chars.slice(start,cut).join('');
-    return esc(chars.slice(0,start).join(''))+(diff?'<mark>'+esc(diff)+'</mark>':'')+esc(chars.slice(cut).join(''));
-  });
-}
 export function comparison(row){
-  const c=row.changes,old=row.current;
-  const labels={title:tr('Titre'),author:tr('Auteur'),isbn:'ISBN',year:tr('Parution'),publisher:tr('Éditeur'),language:tr('Langue'),pages:tr('Pages'),description:tr('Résumé'),category:tr('Classement'),genre:tr('Genre'),collection:tr('Collection Lectivane'),cover:tr('Jaquette')};
-  const fields=Object.entries(labels).filter(([k])=>c[k]);
-  const values=fields.map(([k,label])=>{
-    let before=k==='category' ? printNames[old.category||old.archiveShelf] : old[k];
-    const after=k==='category'?printNames[c[k]]:c[k];
-    const parts=k==='cover' ? [esc(old.hasCover?tr('Jaquette actuelle'):tr('Sans jaquette')),
-      `<a href="${esc(c.cover)}" target="_blank" rel="noopener noreferrer">${tr('Voir la jaquette proposée')}</a>`] :
-      changedText(before||tr('Non renseigné'),after);
-    return `<div class="compareField"><small>${esc(label)}</small><div class="compareOld">${parts[0]}</div><div class="compareNew">${parts[1]}</div></div>`;
+  const values=(row.fields||[]).map(({label,prefix='',suffix='',before,after,cover})=>{
+    const mark=value=>esc(prefix)+(value?'<mark>'+esc(value)+'</mark>':'')+esc(suffix);
+    const image=cover?.startsWith('https://');
+    const proposed=image?`<a href="${esc(cover)}" target="_blank" rel="noopener noreferrer">${esc(after)}</a>`:mark(after);
+    return `<div class="compareField"><small>${esc(label)}</small><div class="compareOld">${image?esc(before):mark(before)}</div><div class="compareNew">${proposed}</div></div>`;
   });
   return `<div class="compareRows"><div class="compareHeading"><b>${tr('Avant')}</b><b>${row.approved?tr('Après'):tr('Après validation')}</b></div>${values.join('')}</div>`;
 }

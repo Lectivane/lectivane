@@ -1,10 +1,26 @@
 package core
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // Amazon's Send to Kindle email limit is 50 MB. The configured SMTP
 // attachment limit (MiB) also applies and may be lower.
 const kindleLimit int64 = 50000000
+
+var kindleFormats = []string{"epub", "pdf", "txt"}
+
+// The browser can preview a file before its size is known. Project only
+// the limits for this recipient, never the SMTP or link configuration.
+func mailCapabilities(recipient M, linkBase string) {
+	if allowMailLink(M{"address": recipient["address"], "device": recipient["device"], "linkBase": linkBase}) {
+		recipient["mailLink"] = true
+	}
+	if kindleAddress(str(recipient, "device")) {
+		recipient["devicePolicy"] = M{"formats": kindleFormats, "maxBytes": kindleLimit}
+	}
+}
 
 func kindleAddress(address string) bool {
 	_, host, _ := strings.Cut(strings.ToLower(address), "@")
@@ -18,7 +34,7 @@ func checkDevice(address, ext string, size int64) error {
 	if !kindleAddress(address) {
 		return nil
 	}
-	if !among(ext, "epub", "pdf", "txt") {
+	if !slices.Contains(kindleFormats, ext) {
 		return bad("Ce format ne peut pas être envoyé à Kindle. Choisissez un EPUB, PDF ou TXT.")
 	}
 	if size > kindleLimit {

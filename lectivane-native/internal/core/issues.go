@@ -37,22 +37,82 @@ func (a *App) issues(ctx context.Context, u user) ([]M, error) {
 		delete(row, "edition")
 		row["book"] = M{"id": b["id"], "title": b["title"], "author": b["author"], "art": b["art"], "cover": b["cover"]}
 		delete(row, "data")
+		if action := issueArchiveAction(str(row, "status"), yes(row["delegated"]), number(row["purgeAt"])); action != "" {
+			row["archiveAction"] = action
+		}
 	}
 	return rows, err
 }
 
+// A thread and its actions must refer to the same revision. Read the
+// reporter and the delegation again in the write transaction on submission.
+type issueState struct {
+	owner, updated, purgeAt      int64
+	status, book, format, origin string
+	delegated                    bool
+}
+
+func loadIssue(ctx context.Context, tx *sql.Tx, u user, id int64) (issueState, error) {
+	var s issueState
+	err := tx.QueryRowContext(ctx, `SELECT user_id,status,updated,book_id,format,origin,coalesce(purge_at,0),`+delegatedIssue+` AS delegated FROM book_issues i
+		WHERE id=?3 AND (user_id=?1 OR delegated) AND (purge_at IS NULL OR purge_at>?4)`, u.ID, u.Admin, id, now()).
+		Scan(&s.owner, &s.status, &s.updated, &s.book, &s.format, &s.origin, &s.purgeAt, &s.delegated)
+	if errors.Is(err, sql.ErrNoRows) {
+		return issueState{}, missing
+	}
+	return s, err
+}
+
+func issueArchiveAction(status string, delegated bool, purgeAt int64) string {
+	if status != "resolved" || !delegated {
+		return ""
+	}
+	if purgeAt != 0 {
+		return "restore"
+	}
+	return "archive"
+}
+
+func (s issueState) commands(u user) []string {
+	if s.status == "resolved" {
+		commands := []string{"open"}
+		if action := issueArchiveAction(s.status, s.delegated, s.purgeAt); action != "" {
+			commands = append(commands, action)
+		}
+		return commands
+	}
+	commands := []string{"reply"}
+	if s.delegated || u.Admin == 1 {
+		if s.status == "open" {
+			commands = append(commands, "working")
+		}
+		commands = append(commands, "resolved")
+	}
+	return commands
+}
+
 func (a *App) issueThread(ctx context.Context, u user, id int64) (M, error) {
-	rows, e := a.query(ctx, `SELECT e.id,e.created,e.message,e.status,e.user_id,u.name,u.admin
-  FROM issue_events e JOIN book_issues i ON i.id=e.issue_id JOIN users u ON e.user_id=u.id
-  WHERE i.id=?3 AND (i.user_id=?1 OR `+delegatedIssue+`)
-  AND (i.purge_at IS NULL OR i.purge_at>?4) ORDER BY e.id`, u.ID, u.Admin, id, now())
-	if e != nil {
-		return nil, e
+	tx, err := a.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	s, err := loadIssue(ctx, tx, u, id)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := rowsOf(ctx, tx, `SELECT e.id,e.created,e.message,e.status,e.user_id,u.name,u.admin
+  FROM issue_events e JOIN users u ON e.user_id=u.id WHERE e.issue_id=? ORDER BY e.id`, id)
+	if err != nil {
+		return nil, err
 	}
 	if len(rows) == 0 {
 		return nil, missing
 	}
-	return M{"events": rows}, nil
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return M{"events": rows, "commands": s.commands(u), "updated": s.updated, "purgeAt": s.purgeAt}, nil
 }
 
 func issueMessage(b M) (string, error) {
@@ -138,32 +198,23 @@ func (a *App) updateIssue(ctx context.Context, u user, id int64, b M) error {
 	next := str(b, "status")
 	action := str(b, "action")
 	return a.write(ctx, func(tx *sql.Tx) error {
-		var owner, updated, purgeAt int64
-		var status, book, format, origin string
-		var delegated bool
-		err := tx.QueryRow(`SELECT user_id,status,updated,book_id,format,origin,coalesce(purge_at,0),`+delegatedIssue+` AS delegated FROM book_issues i
-   WHERE id=?3 AND (user_id=?1 OR delegated)`, u.ID, u.Admin, id).Scan(&owner, &status, &updated, &book, &format, &origin, &purgeAt, &delegated)
-		if errors.Is(err, sql.ErrNoRows) {
-			return missing
-		}
+		s, err := loadIssue(ctx, tx, u, id)
 		if err != nil {
 			return err
 		}
-		if purgeAt != 0 && purgeAt <= now() {
-			return missing
-		}
-		if action != "" && !delegated {
+		if action != "" && !s.delegated {
 			return forbidden
 		}
-		if next != "" && u.Admin != 1 && !delegated && (next != "open" || status != "resolved") {
+		if next != "" && u.Admin != 1 && !s.delegated && (next != "open" || s.status != "resolved") {
 			return forbidden
 		}
-		if (next != "" || action != "") && number(b["updated"]) != updated {
+		if (next != "" || action != "") && number(b["updated"]) != s.updated {
 			return conflict("Le suivi a changé. Consultez le dernier message avant de modifier le statut.")
 		}
-		at := max(now(), updated+1)
+		at := max(now(), s.updated+1)
+		commands := s.commands(u)
 		if action != "" {
-			if next != "" || message != "" || status != "resolved" || !among(action, "archive", "restore") || (action == "archive") != (purgeAt == 0) {
+			if next != "" || message != "" || !among(action, "archive", "restore") || !slices.Contains(commands, action) {
 				return invalid
 			}
 			var deadline any
@@ -176,37 +227,26 @@ func (a *App) updateIssue(ctx context.Context, u user, id int64, b M) error {
 			_, err = tx.Exec("INSERT INTO issue_events(issue_id,user_id,created,status,message) VALUES(?,?,?,?,'')", id, u.ID, at, action)
 			return err
 		}
-		switch next {
-		case "":
-			if status == "resolved" {
+		if next == "" {
+			if !slices.Contains(commands, "reply") {
 				return conflict("Rouvrez le signalement pour poursuivre la discussion.")
 			}
 			if message == "" {
 				return bad("Écrivez un message avant de l’envoyer.")
 			}
-		case "working":
-			if status != "open" {
-				return invalid
-			}
-		case "resolved":
-			if status == "resolved" {
-				return invalid
-			}
-		case "open":
-			if status != "resolved" {
-				return invalid
-			}
-			if err := duplicateIssue(tx, owner, book, format, origin); err != nil {
+		} else if !among(next, "working", "resolved", "open") || !slices.Contains(commands, next) {
+			return invalid
+		}
+		if next == "open" {
+			if err := duplicateIssue(tx, s.owner, s.book, s.format, s.origin); err != nil {
 				return err
 			}
-		default:
-			return invalid
 		}
 		if _, err := tx.Exec("INSERT INTO issue_events(issue_id,user_id,created,status,message) VALUES(?,?,?,nullif(?,''),?)", id, u.ID, at, next, message); err != nil {
 			return err
 		}
 		// A reader can still reopen their own issue during the grace period.
-		_, err = tx.Exec("UPDATE book_issues SET updated=?,status=?,purge_at=NULL WHERE id=?", at, first(next, status), id)
+		_, err = tx.Exec("UPDATE book_issues SET updated=?,status=?,purge_at=NULL WHERE id=?", at, first(next, s.status), id)
 		return err
 	})
 }

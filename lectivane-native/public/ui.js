@@ -16,12 +16,7 @@ export const ib = (action, label, glyph, extra = '', data = '') =>
 export const dataId = (id) => `data-id="${esc(id)}"`;
 export const loginAccessLabel = invited => invited ? tr('Lecteurs déjà ajoutés uniquement') : tr('Tous les comptes du serveur');
 // Each block follows its 3×3 sheet, left to right. Profiles store stable keys.
-export const portraits = {
-  alice:'Alice', rabbit:tr('Le Lapin blanc'), monte:'Edmond Dantès',
-  nemo:tr('Capitaine Nemo'), elizabeth:'Elizabeth Bennet', holmes:'Sherlock Holmes',
-  ahab:tr('Capitaine Achab'), esmeralda:'Esmeralda', dracula:'Dracula',
-};
-const portraitKeys=Object.keys(portraits);
+const portraitKeys=["alice","rabbit","monte","nemo","elizabeth","holmes","ahab","esmeralda","dracula"];
 export const hasPhoto = key => /^photo-[a-f0-9]{64}$/.test(key);
 export function avatar(u) {
   if (hasPhoto(u.avatar)) return `<span class="avatar avatarImage" aria-hidden="true"><img src="/api/avatars/${u.avatar}" alt="" loading="lazy"></span>`;
@@ -42,21 +37,6 @@ export function avatar(u) {
 }
 export const field = (k, label, type = 'text', value = '', extra = '') =>
   `<label class="field">${esc(label)}<input name="${k}" type="${type}" value="${esc(value)}" ${extra}></label>`;
-export function torrentTagField(c) {
-  return field('tag', tr('Étiquette'), 'text', c.tag || 'lectivane', 'maxlength="64" pattern="[^,]+" required') +
-    '<small>'+esc(tr('Tous les nouveaux torrents portent cette seule étiquette. La catégorie reste indépendante.'))+'</small>';
-}
-export function libraryField(k, label, value) {
-  const example = k === 'public' ? 'https://livres.exemple.fr' : 'http://192.168.1.2:6060';
-  return localize`<div class="addressField">${field(
-    k,
-    label,
-    'text',
-    value,
-    `inputmode="url" autocomplete="off" spellcheck="false" autocapitalize="off" data-library-address maxlength="500" placeholder="${example}" aria-describedby="hint-${k}"`
-  )}
-    <small id="hint-${k}">${k === 'public' ? tr('Racine de l’interface Web pour ouvrir directement les fiches. Gardez le sous-dossier éventuel et retirez le chemin OPDS. ') : ''}Sans préfixe, Lectivane ajoute https:// pour un domaine public et http:// pour le réseau local.</small></div>`;
-}
 export const select = (k, label, options, selected, required = false) =>
   `<label class="field">${esc(label)}<select name="${k}"${required ? ' required' : ''}>${Object.entries(options)
     .map(([v, n]) => `<option value="${esc(v)}" ${selected === v ? 'selected' : ''}>${esc(n)}</option>`)
@@ -215,21 +195,7 @@ const permissionModes = {
   deny: [tr('Bloqué'), 'Lock'],
 };
 const permissionFormats = { book: tr('Livres numériques'), audio: tr('Livres audio'), manga:tr('Mangas'), bd:tr('Bandes dessinées') };
-export function requestOnly(u,community) {
-  return !!community?.owner && u.id!==community.owner && !community.resources?.some(r=>r.id===u.id && r.delegated);
-}
 const effectiveMode=(rules,f,manual)=>manual && permission(rules,f)!=='deny'?'request':permission(rules,f);
-export function approvalFields(rules = {}, creating = false, manual=false) {
-  return localize`<div class="approvalFields">
-    ${Object.entries(permissionFormats).map(([f, label]) => `<fieldset>
-      <legend>${icon(formatIcon[f], 17)} ${label}</legend>
-      <div>${Object.entries(permissionModes).filter(([mode])=>!manual || mode!=='auto').map(([mode,[name,glyph]]) => `<label class="mode-${mode}">
-        <input type="radio" name="${creating ? f+'Rule' : f}" value="${mode}" ${effectiveMode(rules,f,manual) === mode ? 'checked' : ''}>
-        <span>${icon(glyph,16)}${name}</span></label>`).join('')}</div>
-    </fieldset>`).join('')}
-    <small>${manual ? tr('Ce compte peut demander les formats autorisés. Seul le responsable choisit le fichier et lance le téléchargement.') : tr('Chaque type a sa propre autorisation. En mode automatique, seuls les fichiers fiables sont téléchargés. Un type bloqué reste visible dans le catalogue.')}</small>
-  </div>`;
-}
 export function resetByMailForm(u, mail) {
   if (u.libraryProvider || u.oidcManaged) return '';
   const reason = !u.enabled ? tr('Réactivez le compte avant de lui envoyer un mot de passe.')
@@ -256,17 +222,9 @@ function originTag(id) {
   const src = serviceLogoPath(id.split('-')[0]);
   return `<span class="accountOrigin"><img src="${esc(src)}" width="16" height="16" alt="">${esc(accountName(id))}</span>`;
 }
-// Library and managed OIDC accounts keep their external identity. A linked
-// local account (oidcManaged === 0) is still eligible for delegation.
-export function roleChange(s, u) {
-  if (s.user.role !== 'owner' || s.user.id !== s.community?.owner || !u ||
-      u.id === s.user.id || u.admin || u.libraryProvider || u.oidcManaged) return '';
-  if (s.community.admins.some(a => a.id === u.id)) return 'demote';
-  return u.enabled ? 'promote' : '';
-}
-export function accountRole(s,u) {
-  return u.id === s.community?.owner ? tr('Propriétaire')
-    : u.admin || s.community?.admins?.some(a => a.id === u.id) ? tr('Administrateur') : tr('Lecteur');
+export function accountRole(u) {
+  return u.directoryRole==='owner' ? tr('Propriétaire')
+    : u.directoryRole==='manager' ? tr('Administrateur') : tr('Lecteur');
 }
 
 export function manageButton(u,section='home') {
@@ -286,9 +244,9 @@ export function usersView(s) {
     </div><div class="rows readerList">${s.users.map(u => localize`<div class="row" data-user-source="${esc(accountOrigin(u))}${u.oidcManaged===0?' oidc':''}" data-search="${esc([u.name,u.address,u.libraryLogin,accountName(accountOrigin(u))].join(' '))}">${avatar(u)}<div class="grow">
       <h3 class="userHeading">${esc(u.libraryLogin || u.name)}${u.id === s.user.id ? tr(' (vous)') : ''}${originTag(accountOrigin(u))}${u.oidcManaged===0?originTag('oidc'):''}</h3>
       ${u.libraryProvider?`<small class="userHost">${u.libraryLogin && u.libraryLogin!==u.name ? tr('Profil Lectivane · ')+esc(u.name)+' · ' : ''}${esc(u.libraryServer)}</small>`:''}
-      <p class="userRole">${accountRole(s,u)} · ${u.enabled?tr("Actif"):tr("Désactivé")}${u.daily?" · "+u.daily+tr(" demandes par jour"):""}</p>
+      <p class="userRole">${accountRole(u)} · ${u.enabled?tr("Actif"):tr("Désactivé")}${u.daily?" · "+u.daily+tr(" demandes par jour"):""}</p>
       <div class="readerModes">${Object.entries({...formatName,manga:tr('Manga'),bd:tr('BD')}).map(([f,label]) => {
-        const mode = effectiveMode(u.rules,f,requestOnly(u,s.community));
+        const mode = effectiveMode(u.rules,f,u.requestOnly);
         return `<span class="mode-${esc(mode)}">${icon(formatIcon[f],15)} ${esc(label)} · ${permissionModes[mode][0]}</span>`;
       }).join('')}</div>
       ${u.address ? `<p>${esc(u.address)}${u.automatic ? tr(' · Envoi automatique') : ''}</p>` : ''}
@@ -328,7 +286,7 @@ const connectorIcons = {
 };
 export const torrentLogoId = client => client === 'transmission' ? 'transmission' : 'torrent';
 export function serviceLogoPath(id) {
-  if (id === 'local') return '/assets/mark.svg';
+  if (id === 'local' || id === 'lectivane') return '/assets/mark.svg';
   const glyph = Object.hasOwn(connectorIcons,id) ? connectorIcons[id] : 'Server';
   return '/assets/logos/'+glyph+'.svg';
 }
@@ -340,8 +298,9 @@ export function serviceLogo(id) {
     : `<span class="serviceLogo"><img src="${esc(serviceLogoPath(id))}" alt="" width="32" height="32"></span>`;
 }
 
-export const catalogueOnly = id => ['opds','calibreserver'].includes(id.split('-')[0]);
+export const catalogueOnly = id => ['opds','calibreserver','lectivane'].includes(id.split('-')[0]);
 export const targets = {
+  lectivane: 'Lectivane',
   jellyfin:'Jellyfin', opds:'OPDS', calibreserver:'Calibre',
   audiobookshelf:'Audiobookshelf',
   calibre: 'Calibre-Web',
@@ -351,26 +310,6 @@ export const targets = {
   komga: 'Komga',
   email: 'Mail',
 };
-export const importInfo = {
-  jellyfin:tr('Copier les livres dans un dossier surveillé par Jellyfin.'),
-  audiobookshelf:tr('Copier les livres audio dans un dossier surveillé par Audiobookshelf.'),
-  calibre: tr('Ajouter les livres dans Calibre-Web ou dans le dossier de Calibre-Web Automated.'),
-  grimmory: tr('Envoyer les fichiers à une bibliothèque Grimmory ou dans Bookdrop.'),
-  bookorbit: tr('Envoyer des livres avec une clé API BookOrbit ou les déposer dans Library Dock.'),
-  kavita: tr('Déposer vos EPUB, PDF et BD dans un sous-dossier de la bibliothèque Kavita.'),
-  komga: tr('Déposer vos EPUB, PDF et BD dans un sous-dossier de la bibliothèque Komga.'),
-};
-export const modes = (id) =>
-  ['komga', 'kavita','jellyfin','audiobookshelf'].includes(id)
-    ? { folder: tr('Dossier surveillé par ') + targets[id] }
-    : id === 'bookorbit'
-      ? { upload: tr('API de BookOrbit'), folder: tr('Dossier Library Dock') }
-      : id === 'calibre'
-        ? { upload: tr('Envoi direct à Calibre-Web'), folder: tr('Dossier de Calibre-Web Automated') }
-        : {
-            upload: tr('API de la bibliothèque Grimmory'),
-            folder: tr('Dossier Bookdrop (validation dans Grimmory)'),
-          };
 export function deliveryState(item) {
   const name = targets[item.target] || tr('la bibliothèque');
   const mail = item.target === 'email';
@@ -400,10 +339,6 @@ export function deliveryState(item) {
   if(['accepted','delivered','deferred'].includes(status))return {label:labels[status], hint:hints[status],tone:'waiting'};
   return { label: labels[status] || name, hint: hints[status], tone: success ? 'done' : status };
 }
-export const canSend = (c, r) =>
-  c.enabled &&
-  c.formats.includes(r.category || r.format) &&
-  !r.imports.some((i) => i.target === c.id && i.status !== 'failed');
 const checkbox = (name, text, checked) =>
   `<label class="check"><input type="checkbox" name="${name}" ${checked ? 'checked' : ''}> ${esc(text)}</label>`;
 const directLibraries = (c) => c.mode==='upload' && ['grimmory','bookorbit'].includes(c.id);
@@ -455,101 +390,11 @@ export function routeFields(c, paths) {
   }).join('');
 }
 
-export function classificationFields(c={}) {
-  const fallback={review:tr('Faire vérifier'),manga:tr('Manga'),bd:tr('Bande dessinée'),book:tr('Livre numérique')};
-  return localize`<section class="autoRules">
-    ${checkbox('autoClassify',tr('Classer automatiquement les nouvelles demandes'),c.enabled)}
-    <small>Pour tous les serveurs. Lectivane utilise le genre, le titre et le nom du fichier. En cas de contradiction, un administrateur vérifie le type.</small>
-    <details data-fallback ${c.enabled?'':'hidden'}><summary>CBZ et CBR sans genre identifiable</summary>
-      <small>Ces formats peuvent contenir une BD ou un manga. « Faire vérifier » met la demande en attente.</small>
-      <div class="fieldGrid">${select('cbz',tr('Fichier CBZ'),fallback,c.cbz || 'review')}${select('cbr',tr('Fichier CBR'),fallback,c.cbr || 'review')}</div>
-    </details>
-  </section>`;
-}
-
-export function destinationForm(c, url, rules, inventory='', simulation='') {
-  const grim = c.id === 'grimmory';
-  const orbit = c.id === 'bookorbit',
-    folderOnly = ['kavita', 'komga','jellyfin','audiobookshelf'].includes(c.id);
-  return localize`<form data-form="destination" class="routingEditor" ${dataId(c.id)}>
-    ${classificationFields(rules)}
-    <section class="importChoices">
-      ${checkbox('enabled', tr('Importer les téléchargements dans ')+targets[c.id], c.enabled)}
-      <details class="importSettings" ${!folderOnly && c.mode==='upload' && !c.password ? 'open':''}>
-        <summary>Connexion et mode d’import</summary>
-        ${select('mode', tr('Mode d’import'), modes(c.id), c.mode)}
-    <div id="folderSettings" ${c.mode === 'folder' ? '' : 'hidden'}><p>${folderOnly ? tr('Partagez ce dossier avec la bibliothèque ') + targets[c.id] + tr(' et activez son analyse périodique. Chaque EPUB, PDF, CBZ ou CBR aura son propre sous-dossier.') : orbit ? tr('Partagez ce dossier avec Library Dock. Activez le classement automatique dans BookOrbit si souhaité.') : grim ? tr('Les fichiers attendront votre validation dans Bookdrop.') : tr('Montez le même dossier dans /cwa-book-ingest sur Calibre-Web Automated.')}</p>
-    <strong>${esc(c.folder || tr('Volume à configurer sur le serveur'))}</strong></div>
-    ${
-      folderOnly
-        ? ''
-        : `<div id="uploadSettings" class="stack" ${c.mode === 'upload' ? '' : 'hidden'}>
-      <small>${orbit ? tr('Créez une clé API BookOrbit avec le droit d’ajout dans la bibliothèque choisie.') : grim ? tr('Utilisez un compte local Grimmory autorisé à ajouter des fichiers. Les identifiants OPDS sont distincts.') : tr('Activez les envois dans Calibre-Web et utilisez un compte local avec le droit d’ajouter des livres.')}</small>
-      ${libraryField('url', grim ? tr('Adresse de Grimmory pour les imports') : tr('Adresse du serveur'), c.url || url)}
-      ${grim?localize('<small>Pour les gros PDF et BD, indiquez ici l’adresse directe de Grimmory sur votre réseau de confiance, avec son port. Préférez HTTPS. Cette adresse sert aux envois et à leur actualisation. L’adresse des lecteurs et celle de synchronisation restent inchangées.</small><small>Si vous changez d’adresse, saisissez à nouveau le mot de passe puis cliquez sur « Charger les bibliothèques » pour vérifier les destinations.</small>'):''}
-      <div class="fieldGrid">${orbit ? '' : field('username', tr('Identifiant'), 'text', c.username, 'autocomplete="off"')}${field('password', orbit ? tr('Clé API BookOrbit') : tr('Mot de passe'), 'password', '', 'autocomplete="new-password" placeholder="' + (c.password ? tr('Vide pour conserver') : orbit ? 'bok_…' : '') + '"')}</div>
-    </div>`
-    }
-        <div data-test-storage ${directLibraries(c)?'hidden':''}>${button('testDestination',tr('Tester la connexion'),'Radio','',dataId(c.id))}</div>
-        ${field('template',tr('Modèle de nom du fichier'),'text',c.template,'maxlength="120"')}
-        <small>{titre}, {auteur}, {annee}, {format}, {lecteur}. Le numéro de demande et l’extension sont ajoutés automatiquement.</small>
-      </details>
-      <div class="routeHeading">
-        <h3>Destinations par type</h3>
-        <div data-load-paths ${directLibraries(c)?'':'hidden'}>${button('testDestination',tr('Charger les bibliothèques'),'RefreshCw','',dataId(c.id))}</div>
-      </div>
-      <div id="testResult" role="status"></div>
-      <div id="importRoutes">${routeFields(c)}</div>
-      <small data-inactive ${c.enabled?'hidden':''}>Import désactivé pour ${esc(targets[c.id])}. Vous pouvez préparer les destinations à l’avance.</small>
-    </section>
-    ${simulation}${inventory}
-    ${submit(tr('Enregistrer les réglages'),'Check')}
-  </form>`;
-}
-const sourceHints = {
-  web: tr('Liens de téléchargement direct'),
-  torrent: tr('Via qBittorrent ou Transmission'),
-  usenet: tr('Fichiers NZB via SABnzbd'),
-  irc: tr('Fichiers envoyés par un robot IRC'),
-  webshare: tr('Fichiers hébergés sur Webshare.cz'),
-  soulseek: tr('Partage entre utilisateurs'),
-};
-
 function sourceSummary(allowed) {
   const count = Object.keys(sourceLabel).length;
   if (!allowed.length) return tr('Aucune source autorisée');
   const label = allowed.length === count ? tr('Toutes autorisées') : allowed.map(k => sourceLabel[k]).join(', ');
   return allowed.length + '/' + count + ' · ' + label;
-}
-
-function uncertainFiles(u) {
-  const hidden = u.rules.torrent==='deny' && u.rules.usenet==='deny';
-  return `<div class="sourceReview" ${hidden?'hidden':''}>${u.admin
-    ? localize('<small>Les administrateurs peuvent examiner les résultats écartés de Prowlarr.</small>')
-    : select('distantResults', tr('Si un fichier trouvé par Prowlarr semble différent du livre demandé'), {
-      inherit: tr('Règle commune de Lectivane'),
-      allow: tr('Validation par un administrateur'),
-      confirm: tr('Validation par le lecteur'),
-      deny: tr('Masquer ce fichier'),
-    }, u.rules.distantResults || 'inherit') +
-      localize('<small>Un titre, un auteur ou un tome différent peut signaler une autre édition. La confirmation du lecteur suffit uniquement pour un format en mode automatique.</small>')}
-  </div>`;
-}
-
-function sourceChoices(u,manual) {
-  const allowed = Object.keys(sourceLabel).filter(k => u.rules[k] !== 'deny');
-  return `<details class="fileSources" ${!allowed.length || u.rules.distantResults==='confirm' || u.rules.torrent==='deny' ? 'open' : ''}>
-    <summary><span><strong>${tr('Sources de téléchargement')}</strong>
-      <small data-allowed-sources aria-live="polite">${esc(sourceSummary(allowed))}</small></span>${icon('ChevronDown',17)}</summary>
-    <p>${manual ? tr('Ces sources limitent le choix du responsable pour les demandes de ce compte.') : tr('Cochez les sources où ce compte peut chercher et télécharger des fichiers. Les règles par format restent en vigueur.')}</p>
-    <div class="sourceTools">${button('source-check',tr('Tout cocher'),'','link','data-check="all"')}
-      ${button('source-check',tr('Tout décocher'),'','link','data-check="none"')}</div>
-    <div class="sourceChoices">${Object.entries(sourceLabel).map(([k,label]) =>
-      `<label><input type="checkbox" name="${k}" value="${u.rules[k]==='direct'?'direct':'request'}" ${allowed.includes(k)?'checked':''}>
-        <span>${esc(label)}<small>${esc(sourceHints[k])}</small></span></label>`).join('')}</div>
-    <small data-source-effect role="status">${esc(sourceEffect(allowed.length,manual))}</small>
-    ${manual?'':uncertainFiles(u)}
-  </details>`;
 }
 
 function sourceEffect(count,manual) {
@@ -566,17 +411,6 @@ export function policyPayload(data) {
   return policy;
 }
 
-function deliveryChoices(community, destinations) {
-  const primary = ['calibre','grimmory','bookorbit','kavita','komga','jellyfin','audiobookshelf'].map(id => ({
-    id, label:targets[id], inactive:destinations && !destinations.find(d => d.id===id)?.enabled,
-  }));
-  const shared = (community?.servers || []).filter(s => s.approved && s.receive).map(s => {
-    const manager = community.admins?.find(m => m.id===s.manager)?.name;
-    return {id:s.id, label:[s.label,manager].filter(Boolean).join(' · '), inactive:!s.destination?.enabled};
-  });
-  return {primary,shared};
-}
-
 function deliveryEffect(mode) {
   switch (mode) {
     case 'none': return tr('Aucune copie ne sera proposée ni envoyée automatiquement aux bibliothèques. Le téléchargement et le mail restent indépendants.');
@@ -585,35 +419,6 @@ function deliveryEffect(mode) {
     case 'all': return tr('Chaque bibliothèque qui accepte ce format peut recevoir le livre automatiquement ou demander une validation.');
     default: return tr('Seule cette bibliothèque pourra recevoir le livre, selon les formats et le mode d’import choisis par son responsable.');
   }
-}
-
-function deliveryLabel(selected, {primary,shared}) {
-  if (selected==='all') return tr('Toutes les bibliothèques actives');
-  if (selected==='none') return tr('Aucune bibliothèque');
-  return [...primary,...shared].find(d => d.id===selected)?.label || tr('Destination précédente indisponible');
-}
-
-function deliveryField(selected, choices) {
-  const {primary,shared} = choices;
-  const found = [...primary,...shared].find(d => d.id===selected);
-  const mode = ['all','none'].includes(selected) ? selected : !found ? 'missing' : found.inactive ? 'inactive' : 'single';
-  function option(id,label,state) {
-    return `<option value="${esc(id)}" data-mode="${state}" ${selected===id?'selected':''}>${esc(label)}</option>`;
-  }
-  const group = (title,rows) => rows.length ? `<optgroup label="${esc(title)}">${rows.map(row =>
-    option(row.id,row.label,row.inactive?'inactive':'single')).join('')}</optgroup>` : '';
-  return `<section class="copyPolicy">
-    <label class="field">${tr('Après le téléchargement, qui peut recevoir une copie ?')}
-      <select name="delivery" aria-describedby="deliveryEffect">
-        ${option('all',deliveryLabel('all',choices),'all')}
-        ${option('none',deliveryLabel('none',choices),'none')}
-        ${group(tr('Bibliothèques principales'),primary)}
-        ${group(tr('Bibliothèques de la communauté'),shared)}
-        ${mode==='missing' ? option(selected,deliveryLabel(selected,choices),'missing') : ''}
-      </select>
-    </label>
-    <small id="deliveryEffect" role="status">${esc(deliveryEffect(mode))}</small>
-  </section>`;
 }
 
 export function updatePolicy(form, check) {
@@ -627,45 +432,4 @@ export function updatePolicy(form, check) {
   form.querySelector('[data-source-effect]').textContent = sourceEffect(allowed.length,!review);
   if(review) review.hidden = !allowed.includes('torrent') && !allowed.includes('usenet');
   form.querySelector('#deliveryEffect').textContent = deliveryEffect(form.elements.delivery.selectedOptions[0].dataset.mode);
-}
-
-export function policyForm(u,community,destinations,embedded=false) {
-  const manual=requestOnly(u,community);
-  return localize`<form data-form="policy" ${dataId(u.id)}>
-    ${approvalFields(u.rules,false,manual)}
-    <label class="check"><input type="checkbox" name="shelf" ${u.rules.shelf!==false?'checked':''}> Autoriser l’étagère personnelle</label>
-    <small>Le lecteur retrouve ses favoris et peut marquer ses livres « À lire » ou « Lus ». Lui seul voit ces listes. La désactivation conserve ses choix.</small>
-    <div class="fieldGrid">${select('language', tr('Langue à privilégier'), { fr: tr('Français'), en: tr('Anglais'), de: tr('Allemand'), es: tr('Espagnol'), it: tr('Italien'), pt: tr('Portugais'), nl: tr('Néerlandais'), any: tr('Sans préférence') }, u.rules.language || 'fr')}
-    ${field('daily', tr('Demandes sur 24 h, 0 pour illimité'), 'number', u.daily, 'min="0" max="500"')}</div>
-    ${sourceChoices(u,manual)}
-    ${deliveryField(u.rules.delivery || 'all',deliveryChoices(community,destinations))}
-    ${embedded?'':submit(tr('Enregistrer'), 'Check')}</form>`;
-}
-export function classificationForm(c={}) {
-  return `<form data-form="classification">${classificationFields(c)}${submit(tr('Enregistrer le classement'),'Check')}</form>`;
-}
-export function webhookForm(c) {
-  const events = {
-    pending: tr('Demande reçue'),
-    rejected: tr('Refus'),
-    waiting: tr('Approbation'),
-    queued: tr('Mise en file'),
-    cancelled: tr('Annulation'),
-    done: tr('Téléchargement terminé'),
-    failed: tr('Échec du transfert'),
-    imported: tr('Import traité'),
-    import_failed: tr('Échec de l’import'),
-    mailed: tr('Mail envoyé'),
-    mail_failed: tr('Échec du mail'),
-  };
-  return localize`<p>Le webhook reçoit un message JSON avec le titre, l’auteur, le nom du lecteur et le statut choisi.</p>
-    ${c.problem ? `<p class="danger">${esc(c.problem)}</p>` : c.synced ? localize`<p>Dernier envoi le ${date(c.synced)}</p>` : ''}
-    <form data-form="webhook">${checkbox('enabled', tr('Activer les notifications'), c.enabled)}
-    ${field('url', tr('URL du webhook'), 'url', '', 'placeholder="' + (c.configured ? tr('Vide pour conserver') : 'https://…') + '"')}
-    ${field('token', tr('Jeton Bearer (facultatif)'), 'password', '', 'autocomplete="new-password" placeholder="' + (c.token ? tr('Vide pour conserver') : '') + '"')}
-    ${c.token ? checkbox('clearToken', tr('Retirer le jeton'), false) : ''}
-    <div class="fieldGrid">${Object.entries(events)
-      .map(([k, v]) => checkbox(k, v, c.events.includes(k)))
-      .join('')}</div>
-    ${submit(tr('Enregistrer'), 'Check')}</form>`;
 }

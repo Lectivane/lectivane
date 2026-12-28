@@ -11,6 +11,10 @@ import (
 const insertAccount = `INSERT INTO users(id,name,password,admin)
  VALUES(1+max((SELECT highest FROM removed_user_id),(SELECT coalesce(max(id),0) FROM users)),?,?,?)`
 
+const otherLocalAdmin = `SELECT EXISTS(SELECT 1 FROM users WHERE admin=1 AND enabled=1 AND id<>?
+     AND id NOT IN (SELECT user_id FROM oidc_identities WHERE managed=1)
+     AND id NOT IN (SELECT user_id FROM library_accounts))`
+
 const managedRemoval = "Ce compte est géré par votre administrateur. Contactez-le pour demander le retrait de votre accès."
 
 func (a *App) deleteAccount(ctx context.Context, u user, b M, session string) error {
@@ -47,9 +51,7 @@ func (a *App) deleteAccount(ctx context.Context, u user, b M, session string) er
 		}
 		if admin {
 			var other bool
-			if e := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM users WHERE admin=1 AND enabled=1 AND id<>?
-     AND id NOT IN (SELECT user_id FROM oidc_identities WHERE managed=1)
-     AND id NOT IN (SELECT user_id FROM library_accounts))`, u.ID).Scan(&other); e != nil {
+			if e := tx.QueryRow(otherLocalAdmin, u.ID).Scan(&other); e != nil {
 				return e
 			}
 			if !other {

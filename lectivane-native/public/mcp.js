@@ -1,5 +1,5 @@
 import {tr,localize} from './locale.js';
-import {esc,button,norm,select} from './ui.js';
+import {esc,button,select} from './ui.js';
 import {comparison,reviewHeader,taskForm,selectionLines,taskStatus} from './review-actions.js';
 import {originLabel} from './holdings.js';
 
@@ -22,34 +22,55 @@ export function collectionSelect(list,selected) {
     ${list.map(s=>`<option ${s===selected?'selected':''}>${esc(s)}</option>`).join('')}</select></label>`;
 }
 
-export function reviewPage(rows,view={}) {
-  const {approved=false,minimum=0,query='',page=0}=view;
-  const term=norm(query);
-  const filtered=rows.filter(r=>!!r.approved===approved &&
-    (!view.engine || r.engine===view.engine) &&
-    (!minimum || r.confidence>=minimum) &&
-    (!term || norm([r.current.title,r.current.author,r.changes.title,r.changes.author,r.changes.genre,r.changes.collection,r.current.isbn].filter(Boolean).join(' ')).includes(term)));
-  const pages=Math.max(1,Math.ceil(filtered.length/20));
-  const index=Math.max(0,Math.min(pages-1,page));
-  return {rows:filtered.slice(index*20,index*20+20),count:filtered.length,pages,index};
+// Search terms belong in the request body, not in browser history or URL logs.
+export function fetchReviewPage(api,{approved=false,minimum=0,query='',engine='',page=0}={},signal){
+  return api('mcp/inbox',{approved,minimum,query,engine,page},signal);
 }
 
-function explanation(row) {
-  if(row.placeholder)return tr('Ce genre a été déduit d’un nom d’auteur inconnu. Refusez cette proposition.');
-  const {signal,neighbours,support,source}=row.evidence||{};
-  if(signal==='isbn')return [tr('Même ISBN et même titre'),source].filter(Boolean).join(' · ');
-  if(signal==='work')return [tr('Même titre et même auteur'),source].filter(Boolean).join(' · ');
-  if(signal==='series'||signal==='author'){
-    return (signal==='series'?tr('Même série et même auteur'):tr('Autres titres du même auteur'))+' · '+
-      support+' / '+neighbours+' '+tr('avec ce genre');
-  }
-  return row.changes.reason || '';
+function bindPaging(box,state,view,modal,api){
+  let timer,lookup;
+  const cancel=()=>{
+    clearTimeout(timer);
+    lookup?.abort();
+  };
+  modal.addEventListener('close',cancel,{once:true});
+  box.loadPage=(delay=0,scroll=false)=>{
+    cancel();
+    const results=box.querySelector('.reviewResults');
+    const header=box.querySelector('.analysisIntro');
+    const controller=lookup=new AbortController();
+    const active=()=>!controller.signal.aborted && modal.open && results.isConnected;
+    view.inbox=[];
+    header.inert=true;
+    results.setAttribute('aria-busy','true');
+    results.innerHTML=localize`<div role="status">Chargement…</div>`;
+    timer=setTimeout(async()=>{
+      if(!active())return;
+      try{
+        const data=await fetchReviewPage(api,view,controller.signal);
+        if(!active())return;
+        Object.assign(view,data);
+        results.innerHTML=resultList(state,view);
+        for(const name of ['pending','applied'])box.querySelector('[data-total='+name+']').textContent=view[name];
+        if(scroll)box.querySelector('.reviewViews').scrollIntoView({block:'start'});
+      }catch(error){
+        if(active()){
+          results.innerHTML='<p role="alert">'+esc(error.message)+'</p>';
+          Object.assign(view,{count:0,pages:1,page:0});
+        }
+      }finally{
+        if(active()){
+          results.removeAttribute('aria-busy');
+          header.inert=false;
+        }
+      }
+    },delay);
+  };
+  box.cancelPage=cancel;
 }
 
-const selectable=row=>row.approved || row.valid && row.evidence?.signal!=='illustration';
+const selectable=row=>row.selectable;
 function suggestion(row,state){
-  const illustration=row.evidence?.signal==='illustration';
-  const edition=illustration?[row.evidence.source,row.evidence.publisher,row.evidence.year,row.evidence.isbn].filter(Boolean).join(' · '):'';
   const old=row.current;
   const action=(decision,label,glyph)=>button('mcp-review',label,glyph,'compact '+(decision==='accept'?'primary':''),`data-id="${row.id}" data-decision="${decision}"`);
   const score=Number.isInteger(row.confidence)?row.confidence:null;
@@ -62,46 +83,45 @@ function suggestion(row,state){
       </label>
       <span class="confidence ${tier}" title="${esc(tr('Indice de confiance'))}">${score===null?tr('Sans indice'):score+' / 100'}</span>
     </div>
-    ${!row.valid&&!row.placeholder?`<small class="invalidReview">${tr('La fiche a changé. Demandez une nouvelle proposition.')}</small>`:''}
-    ${!row.approved&&row.replaces?`<small class="invalidReview">${tr('La validation remplacera la correction précédente pour cet exemplaire.')}</small>`:''}
-    ${illustration?`<small class="invalidReview"><strong>${tr('Illustration à vérifier · édition sans ISBN')}</strong> · ${esc(edition)}<br>${tr('Vérifiez l’image avant de la valider individuellement. Seule la jaquette changera dans Lectivane.')}</small>`:''}
+    ${row.stale?`<small class="invalidReview">${tr('La fiche a changé. Demandez une nouvelle proposition.')}</small>`:''}
+    ${row.replaces?`<small class="invalidReview">${tr('La validation remplacera la correction précédente pour cet exemplaire.')}</small>`:''}
+    ${row.edition!==undefined?`<small class="invalidReview"><strong>${tr('Illustration à vérifier · édition sans ISBN')}</strong> · ${esc(row.edition)}<br>${tr('Vérifiez l’image avant de la valider individuellement. Seule la jaquette changera dans Lectivane.')}</small>`:''}
     ${comparison(row)}
-    <div class="reviewFoot"><small>${row.engine==='local'?tr('Analyse locale'):'MCP'} · ${esc(explanation(row))}</small>
+    <div class="reviewFoot"><small>${row.engine==='local'?tr('Analyse locale'):'MCP'} · ${esc(row.explanation||'')}</small>
     <div class="actions">${row.approved?action('undo',tr('Annuler la correction'),'RotateCcw'):action('reject',tr('Refuser'),'X')+(row.valid?action('accept',tr('Valider'),'Check'):'')}</div></div></article>`;
 }
 
 function resultList(state,view){
-  const page=reviewPage(view.inbox,view);
+
   const decision=view.approved?'undo':'accept';
   const batch=(action,label)=>button('mcp-batch',label,'',action==='reject'?'compact':'compact primary',`disabled data-decision="${action}"`);
-  if(!page.count) return localize`<p class="reviewEmpty">Aucune proposition à afficher.</p>`;
+  if(!view.count) return localize`<p class="reviewEmpty">Aucune proposition à afficher.</p>`;
   return localize`<div class="reviewTools">
-    <label class="check"><input type="checkbox" name="reviewPage" ${page.rows.some(selectable)?'':'disabled'}>Sélectionner cette page</label>
+    <label class="check"><input type="checkbox" name="reviewPage" ${view.inbox.some(selectable)?'':'disabled'}>Sélectionner cette page</label>
     <div class="actions">
       ${view.approved?'':batch('reject',tr('Refuser'))}
-      ${view.approved||page.rows.some(selectable)?batch(decision,view.approved?tr('Annuler les corrections'):tr('Valider la sélection')):''}
+      ${view.approved||view.inbox.some(selectable)?batch(decision,view.approved?tr('Annuler les corrections'):tr('Valider la sélection')):''}
     </div></div>
-    <div class="reviewStatus" aria-live="polite">${page.count} ${tr('propositions')}</div>
-    ${page.rows.map(row=>suggestion(row,state)).join('')}
-    ${page.pages>1?`<div class="reviewPages">
-       ${button('mcp-prev',tr('Précédent'),'ChevronLeft','compact',page.index===0?'disabled':'')}
-       <span>${page.index+1} / ${page.pages}</span>
-       ${button('mcp-next',tr('Suivant'),'ChevronRight','compact',page.index+1===page.pages?'disabled':'')}
+    <div class="reviewStatus" aria-live="polite">${view.count} ${tr('propositions')}</div>
+    ${view.inbox.map(row=>suggestion(row,state)).join('')}
+    ${view.pages>1?`<div class="reviewPages">
+       ${button('mcp-prev',tr('Précédent'),'ChevronLeft','compact',view.page===0?'disabled':'')}
+       <span>${view.page+1} / ${view.pages}</span>
+       ${button('mcp-next',tr('Suivant'),'ChevronRight','compact',view.page+1===view.pages?'disabled':'')}
      </div>`:''}`;
 }
 
 function reviewContent(state,view){
-  const pending=view.inbox.filter(r=>!r.approved).length;
   return localize`${reviewHeader(state,view)}
   <div class="reviewViews">
     <div class="segments">
-      <button type="button" data-action="mcp-pending" aria-pressed="${!view.approved}">À valider · ${pending}</button>
-      <button type="button" data-action="mcp-applied" aria-pressed="${!!view.approved}">Appliquées · ${view.inbox.length-pending}</button>
+      <button type="button" data-action="mcp-pending" aria-pressed="${!view.approved}">À valider · <span data-total="pending">${view.pending}</span></button>
+      <button type="button" data-action="mcp-applied" aria-pressed="${!!view.approved}">Appliquées · <span data-total="applied">${view.applied}</span></button>
     </div>
     ${button('mcp-reload',tr('Actualiser'),'RefreshCw','compact link')}
   </div>
   <div class="reviewFilters">
-    <label class="field">Rechercher<input name="reviewQuery" type="text" inputmode="search" value="${esc(view.query||'')}" placeholder="Titre, auteur, genre…"></label>
+    <label class="field">Rechercher<input name="reviewQuery" type="text" inputmode="search" maxlength="256" value="${esc(view.query||'')}" placeholder="Titre, auteur, genre…"></label>
     ${select('reviewEngine',tr('Origine'),{'':tr('Toutes les analyses'),local:tr('Analyse locale'),mcp:'MCP'},view.engine||'')}
     ${select('minimum',tr('Indice de confiance'),{0:tr('Tous les indices'),80:tr('80 et plus'),90:tr('90 et plus')},String(view.minimum||0))}
   </div>
@@ -118,12 +138,14 @@ export async function showMCP(state,{api,openDialog,modal}){
   const heading=tr('Vérification du catalogue');
   openDialog(heading,localize`<div class="reviewLoading" role="status">Chargement…</div>`,true);
   const loading=modal.querySelector('.reviewLoading');
-  const view=await api('mcp/inbox');
+  const view=await fetchReviewPage(api);
+  if(!loading.isConnected||!modal.open)return;
   if(state.mcp.proposals)view.task=await api('mcp/task',{scope:'status'});
   if(!loading.isConnected||!modal.open)return;
   openDialog(heading,mcpPanel(state,location.origin,view),true);
   const box=modal.querySelector('.reviewBox');
   box.review=view;
+  bindPaging(box,state,view,modal,api);
   if(state.mcp.proposals){
     const poll=async()=>{
       if(!box.isConnected||!modal.open)return;
@@ -164,7 +186,7 @@ export async function showMCP(state,{api,openDialog,modal}){
       view.minimum=Number(box.querySelector('[name=minimum]').value);
       view.query=box.querySelector('[name=reviewQuery]').value;
       view.page=0;
-      results.innerHTML=resultList(state,view);
+      box.loadPage(t.name==='reviewQuery'?220:0);
     }else if(t.name==='reviewId'||t.name==='reviewPage'){
       const all=[...results.querySelectorAll('[name=reviewId]:enabled')];
       const check=results.querySelector('[name=reviewPage]');
@@ -224,12 +246,16 @@ export async function reviewAction(el,state,{api,modal,refresh,toast}){
     return;
   }
   if(action==='mcp-pending'||action==='mcp-applied'){
-    view.approved=action==='mcp-applied';view.page=0;redraw();return;
+    view.approved=action==='mcp-applied';
+    view.page=0;
+    for(const button of box.querySelectorAll('.reviewViews .segments button'))button.setAttribute('aria-pressed',String(button===el));
+    box.loadPage();return;
   }
   if(action==='mcp-prev'||action==='mcp-next'){
-    view.page=reviewPage(view.inbox,view).index+(action==='mcp-next'?1:-1);
-    redraw();box.querySelector('.reviewViews').scrollIntoView({block:'start'});return;
+    view.page+=action==='mcp-next'?1:-1;
+    box.loadPage(0,true);return;
   }
+  box.cancelPage();
   view.busy=true;
   const error=modal.querySelector('#formError');
   error.textContent='';
@@ -259,7 +285,7 @@ export async function reviewAction(el,state,{api,modal,refresh,toast}){
       if(batch)modal.scrollTop=0;
       toast(tr('Modifications enregistrées'));
     }
-    const updated=await api('mcp/inbox');
+    const updated=await fetchReviewPage(api,view);
     if(view.ai&&state.mcp.proposals)view.task=await api('mcp/task',{scope:'status'});
     Object.assign(view,updated);
     if(modal.open&&box.isConnected)redraw();

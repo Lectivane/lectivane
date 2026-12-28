@@ -14,10 +14,13 @@
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="docs/github/agpl.svg" height="24" alt="AGPL-3.0-only"></a>
+  <a href="https://github.com/Lectivane/lectivane/releases/latest"><img src="https://img.shields.io/github/v/release/Lectivane/lectivane?label=Release&amp;labelColor=28303a&amp;color=bd4319" height="24" alt="Ultima versione stabile"></a>
+  <a href="https://github.com/Lectivane/lectivane/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/Lectivane/lectivane/release.yml?branch=main&amp;label=Build&amp;labelColor=28303a" height="24" alt="Stato della build di rilascio"></a>
+  <a href="https://github.com/Lectivane/lectivane/pkgs/container/lectivane"><img src="https://img.shields.io/badge/GHCR-public-255f96?labelColor=28303a" height="24" alt="Immagine Docker pubblica su GHCR"></a>
+  <a href="https://github.com/Lectivane/lectivane/releases/latest/download/compose.ghcr.yaml"><img src="docs/github/docker.svg" height="24" alt="Scarica il file Docker Compose più recente"></a>
   <a href="lectivane-native/go.mod"><img src="docs/github/go.svg" height="24" alt="Go 1.27"></a>
-  <a href="compose.yaml"><img src="docs/github/docker.svg" height="24" alt="Docker Compose"></a>
-  <a href="lectivane-native/internal/core/migrations"><img src="docs/github/sqlite.svg" height="24" alt="SQLite"></a>
+  <a href="LICENSE"><img src="docs/github/agpl.svg" height="24" alt="AGPL-3.0-only"></a>
+  <a href="https://lectivane.org/it/documentation.html"><img src="https://img.shields.io/badge/Docs-Wiki-3867a0?labelColor=28303a" height="24" alt="Guida illustrata in italiano"></a>
 </p>
 
 <p align="center">
@@ -45,7 +48,7 @@ Tieni i romanzi in Calibre, un amico condivide i manga da Kavita e i tuoi fumett
 
 Lectivane funziona anche in autonomia. Collega una biblioteca per consultarne il catalogo senza copiare tutti i file. Ad esempio, quando importi un EPUB da Calibre-Web in Kavita, Lectivane controlla i permessi, il formato e gli eventuali duplicati. L’originale rimane in Calibre-Web.
 
-[![Nove fonti facoltative alimentano il catalogo di Lectivane. Sette destinazioni possono ricevere copie. Le frecce tratteggiate indicano la sincronizzazione del catalogo e quelle arancioni il trasferimento dei file.](docs/github/architecture-it.svg)](docs/github/architecture-it.svg)
+[![Dieci fonti facoltative alimentano il catalogo di Lectivane. Sette destinazioni possono ricevere copie. Le frecce tratteggiate indicano la sincronizzazione del catalogo e quelle arancioni il trasferimento dei file.](docs/github/architecture-it.svg)](docs/github/architecture-it.svg)
 
 ## Scaricare un libro
 
@@ -68,10 +71,10 @@ Scegli **un solo metodo** in una nuova cartella. L’immagine Linux AMD64 includ
 
 ### Compose con l’immagine precompilata
 
-[L’immagine e i file della versione](https://github.com/Lectivane/lectivane/releases) saranno disponibili dopo la pubblicazione. Se la versione non è in elenco, compila dai sorgenti come indicato sotto. Serve Docker Compose con l’opzione `--wait`.
+Il link seguente scarica sempre il file Compose dell’[ultima versione stabile](https://github.com/Lectivane/lectivane/releases/latest). Il file indica la versione esatta dell’immagine. Serve Docker Compose con l’opzione `--wait`.
 
 ```sh
-curl -fL https://github.com/Lectivane/lectivane/releases/download/v1.4.1-go.2/compose.ghcr.yaml -o compose.yaml
+curl -fL https://github.com/Lectivane/lectivane/releases/latest/download/compose.ghcr.yaml -o compose.yaml
 docker compose config --quiet
 docker compose pull
 docker compose up -d --wait
@@ -84,18 +87,18 @@ In un terminale POSIX, conserva `.env` e i due volumi con nome. Se usi un client
 
 ```sh
 touch .env
-docker pull ghcr.io/lectivane/lectivane:1.4.1-go.2
+docker pull ghcr.io/lectivane/lectivane:1.5.0-go.1
 docker run -d --name lectivane --init --restart unless-stopped --stop-timeout 25 \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
   --env-file .env -p 127.0.0.1:8792:8792 \
   -v lectivane_data:/data -v lectivane_downloads:/downloads \
-  ghcr.io/lectivane/lectivane:1.4.1-go.2
+  ghcr.io/lectivane/lectivane:1.5.0-go.1
 docker ps --filter name=lectivane
 ```
 
 ### Compilazione dai sorgenti
 
-Con Git e Docker Compose puoi creare [l’immagine](Dockerfile) sul tuo computer anche prima della prima pubblicazione.
+Con Git e Docker Compose puoi creare [l’immagine](Dockerfile) sul tuo computer.
 
 ```sh
 git clone https://github.com/Lectivane/lectivane.git
@@ -141,6 +144,7 @@ Lectivane può ospitare i tuoi file in autonomia. Se colleghi un’altra bibliot
 
 | Applicazione | Accesso al catalogo | Accesso e importazione dei lettori | Copia da Lectivane |
 | --- | --- | --- | --- |
+| **Lectivane** | Chiave di condivisione | No | No |
 | **Calibre** | Server dei contenuti via OPDS | No | No |
 | **Calibre-Web** | OPDS | Sì | Caricamento web / cartella di Calibre-Web Automated |
 | **Kavita** | Chiave di autenticazione | Sì | Cartella condivisa |
@@ -151,6 +155,8 @@ Lectivane può ospitare i tuoi file in autonomia. Se colleghi un’altra bibliot
 | **Audiobookshelf** | Chiave API | Sì | Cartella audio condivisa |
 | **OPDS 1.2** | Feed di acquisizione | No | No |
 
+**Collegare due server Lectivane.** Sul server di origine apri **Connessioni → Biblioteche** e crea una chiave per il server di destinazione. Su quest’ultimo aggiungi una biblioteca Lectivane con l’indirizzo di origine e la chiave. La chiave condivide tutte le schede locali idonee, comprese le aggiunte future. Entrambi i server devono autorizzare il download dei file. I cataloghi collegati e gli account restano privati. La revoca della chiave blocca gli accessi futuri e conserva le copie già ricevute.
+
 La visibilità di una scheda non garantisce l’accesso al file. Valgono le regole di condivisione e i permessi del lettore. Per copiare un libro da Lectivane occorre una destinazione attiva e autorizzata. Entrambe le applicazioni devono poter accedere alla cartella condivisa.
 
 - **Accesso** · Account locali, OIDC e Plex. Plex serve solo per l’autenticazione. La verifica in due passaggi supporta codici TOTP e passkey.
@@ -160,7 +166,7 @@ La visibilità di una scheda non garantisce l’accesso al file. Valgono le rego
 
 Apri un EPUB senza DRM, un file TXT, un PDF non protetto o un archivio CBZ. Scegli tra scorrimento continuo, pagina singola e pagina doppia. Con lo scaffale personale attivo, ritrovi i progressi e le note sul tuo account.
 
-![Il lettore con tema carta e impostazioni per caratteri, margini e impaginazione](site/captures/it/lecture.jpg)
+![Il lettore con tema carta e impostazioni per caratteri, margini e impaginazione](docs/github/lecture-it.jpg)
 
 **Audiolibri** · Cerca i titoli nel catalogo e scarica i file autorizzati per ascoltarli con la tua app preferita. Per i titoli Audiobookshelf con più tracce, apri il server di origine.
 
@@ -183,7 +189,11 @@ Su un NAS nuovo, `DATA_VOLUME` e `DOWNLOADS_VOLUME` accettano percorsi assoluti 
 | Arrestare il servizio | `docker compose stop` |
 | Riavviare il servizio arrestato | `docker compose start --wait` |
 
-Se usi un’immagine precompilata, esegui il backup dei dati, consulta la nuova versione e usa il suo file Compose o aggiorna il tag in `docker run`. Conserva gli stessi volumi. Se torni alla versione precedente, ripristina anche il backup dei dati corrispondente.
+**Aggiornare un’installazione con un’immagine precompilata**
+
+Prima di aggiornare, esegui il backup dei dati, di `.env` e di `compose.yaml`. Il comando `docker compose pull` usa la versione indicata nel file locale. Esegui il comando `curl` riportato sopra con `-o compose.new.yaml`, confronta i due file e integra le modifiche in `compose.yaml` mantenendo le tue impostazioni e i tuoi volumi. Poi esegui `docker compose config --quiet`, `docker compose pull` e `docker compose up -d --wait`.
+
+Con `docker run`, usa il nuovo tag dell’immagine e conserva gli stessi volumi. Se torni alla versione precedente, ripristina anche il backup dei dati corrispondente.
 
 ### Aggiornare da Git
 

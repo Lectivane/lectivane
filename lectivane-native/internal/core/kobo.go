@@ -87,6 +87,10 @@ func (a *App) koboAction(ctx context.Context, u user, op string, b M) (any, erro
 		if err != nil {
 			return nil, err
 		}
+		if yes(b["render"]) {
+			p := panel{lang: a.interfaceLanguage(ctx, u)}
+			return p.koboCredentials(base + secret), nil
+		}
 		return M{"url": base + secret}, nil
 	case "kobo/progress":
 		enabled, ok := b["enabled"].(bool)
@@ -300,5 +304,11 @@ func (a *App) koboList(ctx context.Context, u user) (M, error) {
 		}
 		items = append(items, item)
 	}
-	return M{"items": items}, nil
+	out := M{"items": items}
+	if a.koboBase() == "" {
+		p := panel{lang: a.interfaceLanguage(ctx, u)}
+		p.koboUnavailable(a.canManageInstance(u))
+		out["notice"] = p.String()
+	}
+	return out, nil
 }

@@ -28,11 +28,24 @@ func TestIssueConversationAndAccess(t *testing.T) {
 		return obj(rows[0])
 	}
 	initial := summary("Admin")
+	checkThread := func(who string, expected []string) {
+		t.Helper()
+		thread := call(t, a, who, op, nil, 200)
+		if encoded(thread["commands"]) != encoded(expected) || thread["updated"] != summary(who)["updated"] {
+			t.Fatalf("%s commands %v, want %v on current revision", who, thread["commands"], expected)
+		}
+	}
+	checkThread("Admin", []string{"reply", "working", "resolved"})
+	checkThread("Alice", []string{"reply"})
 	call(t, a, "Admin", op, M{"status": "working", "updated": initial["updated"]}, 200)
+	checkThread("Admin", []string{"reply", "resolved"})
 	call(t, a, "Alice", op, M{"message": "Aussi sur ma liseuse."}, 200)
 	call(t, a, "Admin", op, M{"status": "resolved", "updated": initial["updated"]}, 409)
 	call(t, a, "Admin", op, M{"status": "resolved", "updated": summary("Admin")["updated"], "message": "Chapitre restauré."}, 200)
 	done := summary("Alice")
+	checkThread("Alice", []string{"open"})
+	checkThread("Admin", []string{"open", "archive"})
+	call(t, a, "Admin", op, M{"status": "archive", "updated": done["updated"]}, 400)
 	if done["status"] != "resolved" || number(done["events"]) != 4 {
 		t.Fatal(done)
 	}
@@ -113,6 +126,11 @@ func TestIssueArchive(t *testing.T) {
 	change("Alice", "action", "archive", 200)
 	archived := current()
 	expiry := number(archived["purgeAt"])
+	manager := call(t, a, "Alice", op, nil, 200)
+	reader := callWithAuth(t, a, "", token, op, nil, 200)
+	if encoded(manager["commands"]) != `["open","restore"]` || encoded(reader["commands"]) != `["open"]` || number(manager["purgeAt"]) != expiry || archived["archiveAction"] != nil {
+		t.Fatal("wrong actions for archived report")
+	}
 	if expiry != number(archived["updated"])+30*day || archived["status"] != "resolved" {
 		t.Fatal("expiration", archived)
 	}

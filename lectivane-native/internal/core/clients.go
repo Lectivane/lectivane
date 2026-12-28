@@ -211,7 +211,7 @@ func (a *App) inspect(ctx context.Context, c, o M, remote string) (transfer, err
 			result.torrentHash = str(r, "hash")
 			return result, nil
 		}
-		return transfer{}, bad("Torrent introuvable dans qBittorrent. Vérifiez son journal, l’accès à l’indexeur et les doublons.")
+		return transfer{}, bad(qbMissing + " Vérifiez son journal, l’accès à l’indexeur et les doublons.")
 	case "usenet":
 		for _, mode := range []string{"queue", "history"} {
 			data, e := a.sab(ctx, c, mode, url.Values{"nzo_ids": {remote}})

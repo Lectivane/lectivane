@@ -1,9 +1,6 @@
 import {tr} from './locale.js';
-import {accountRole, avatar, button, dataId, esc, icon, policyForm, policyPayload,
-  roleChange, select, serviceLogo, sourceLabel, updatePolicy} from './ui.js';
-import {libraryPermission, quota} from './community.js';
-import {grantForm} from './deposits.js';
-import {recipientForm} from './settings.js';
+import {accountRole, avatar, button, dataId, esc, icon, policyPayload,
+  select, serviceLogo, sourceLabel, updatePolicy} from './ui.js';
 
 const categories = {book:tr('Livre'), audio:tr('Livre audio'), manga:tr('Manga'), bd:tr('BD')};
 const modes = {request:tr('À valider'), auto:tr('Automatique'), deny:tr('Bloqué')};
@@ -21,7 +18,6 @@ const labels = {
   directLibraryAdd:tr('Ajout direct de bibliothèques'), localIssues:tr('Signalements des comptes locaux'),
   address:tr('Adresse e-mail personnelle'), device:tr('Adresse de la liseuse (facultative)'), automatic:tr('Envoi automatique'),
 };
-const check = (key,title,on) => `<label class="check"><input type="checkbox" name="${esc(key)}" ${on?'checked':''}> ${esc(title)}</label>`;
 const formats = exts => exts?.length ? exts.join(', ').toUpperCase() : tr('Aucun format autorisé');
 const link = (key,label=names[key][0]) => `<button type="button" class="btn link" data-open="${key}">${esc(label)} ${icon('ArrowRight',16)}</button>`;
 
@@ -38,72 +34,20 @@ export function accountContext(s,id) {
   const sections=['home','profile','requests'];
   if (grant) sections.push('deposit');
   if (admin) sections.push('libraries','admin');
-  const role=accountRole(s,u);
+  const role=accountRole(u);
   const origin=u.origin||u.libraryServer||u.libraryProvider||(u.oidcManaged?'OpenID Connect':'Lectivane');
   return {s,u,id,scoped,self,admin,grant,libraries,sections,role,origin};
-}
-
-function profile({s,u,id,self,scoped,role,origin}) {
-  const change=roleChange(s,u);
-  const external=u.libraryProvider||u.oidcManaged;
-  const actions=[];
-  if (self) actions.push(button('profile',tr('Mon profil'),'UserRound'));
-  if (!scoped && !self && !u.privateMail && !external)
-    actions.push(button('editUser',tr('Mot de passe'),'Lock','',dataId(id)));
-  if (change) actions.push(button('cm-'+change,change==='promote'?tr('Nommer administrateur'):tr('Repasser en lecteur'),'ShieldCheck','',dataId(id)));
-  return `<dl class="acInfo"><dt>${tr('Rôle')}</dt><dd>${role}</dd><dt>${tr('Connexion')}</dt><dd>${esc(origin)}</dd></dl>
-    ${self?'':check('enabled',labels.enabled,u.enabled)}
-    <div data-shelf></div>
-    ${external || u.privateMail?`<small>${external?tr('Le mot de passe est géré par le fournisseur de connexion.'):tr('Le titulaire gère son mot de passe.')}</small>`:''}
-    ${!scoped && !self && !u.privateMail?`<details class="acMail"><summary>${tr('Adresse d’envoi')}</summary>${recipientForm(u)}</details>`:''}
-    ${actions.length?`<div class="acSeparate"><div class="actions">${actions.join('')}</div>
-      <small hidden>${tr('Enregistrez ou annulez vos modifications avant de continuer.')}</small></div>`:''}`;
 }
 
 function canReceive(s,lib) {
   return lib.approved && s.community.applications.some(app=>app.id===lib.provider && app.imports);
 }
 
-export function libraryPanel({s,u,libraries,grant}) {
-  if (!libraries.length) return `<p>${tr('Aucune bibliothèque connectée')}</p>`;
-  const name=u.libraryLogin||u.name;
-  const intro=tr('Choisissez les bibliothèques où {nom} pourra conserver une copie des livres de Lectivane.').replace('{nom}',()=>name);
-  const routes=libraries.map(lib=>{
-    const label=tr('Autoriser {nom} à copier des livres de Lectivane dans {bibliotheque}').replace(/\{(nom|bibliotheque)\}/g,(_,key)=>key==='nom'?name:lib.label);
-    const warning=lib.receive?`<small class="acRevoke">${tr('Si vous retirez cette autorisation, les réglages de copie seront effacés et les imports en attente annulés. Les livres déjà copiés resteront en place.')}</small>`:'';
-    return `<div class="acLibrary">
-      <div class="acPath">
-        <div><span class="serviceLogo"><img src="/assets/mark.svg" alt="" width="24" height="24"></span>
-          <div><strong>Lectivane</strong><small>${tr('Catalogue partagé')}</small></div></div>
-        <span class="acPathArrow" aria-hidden="true">${icon('ArrowRight',20)}</span>
-        <div>${serviceLogo(lib.provider)}<div><strong>${esc(lib.label)}</strong>
-          <small>${esc(tr('Bibliothèque de {nom}').replace('{nom}',()=>name))}</small></div></div>
-      </div>
-      ${canReceive(s,lib)?check('receive-'+lib.id,label,lib.receive)+warning:
-        `<small>${lib.approved?tr('Import indisponible'):tr('En attente de validation')}</small>`}</div>`;
-  }).join('');
-  return `<p>${esc(intro)}</p>${routes}
-    ${libraries.some(lib=>canReceive(s,lib))?`<div class="acCopyHelp">
-      <strong>${tr('Que se passe-t-il après votre accord ?')}</strong>
-      <p>${tr('Cocher cette case ne lance aucun transfert.')}</p>
-      <p>${esc(tr('Dans son espace, {nom} ouvre « Bibliothèques » puis « Configurer les imports » pour choisir les catégories de livres, les dossiers et le mode d’import.').replace('{nom}',()=>name))}</p>
-      <p>${tr('Par exemple, avec « Me demander » pour les BD, chaque nouvelle BD proposée apparaît dans « À importer ». L’administrateur peut l’importer ou l’ignorer. Avec « Automatique », Lectivane la copie directement.')}</p>
-    </div>`:''}
-    ${grant?`<div class="acReverse"><small>${tr('Pour ajouter des fichiers dans l’autre sens, depuis son ordinateur vers Lectivane, ce compte a besoin d’un droit de dépôt.')}</small>${link('deposit')}</div>`:''}`;
-}
-
-function adminPanel({admin:a}) {
-  if (!a.enabled) return `<p>${tr('Réactivez ce compte pour modifier ses droits d’administration.')}</p>`+link('profile');
-  return `<form data-form="account-admin">${quota(a.quota)}<small>${tr('Connexions utilisées')} · ${a.used}</small>
-    ${libraryPermission(!!a.directLibraryAdd)}
-    ${check('localIssues',tr('Gérer aussi les signalements des comptes locaux'),a.localIssues)}</form>`;
-}
-
-function panes(ctx) {
-  const {s,u,id,sections,scoped,grant}=ctx;
+function panes(ctx,fields) {
+  const {s,id,sections,scoped,grant}=ctx;
   const body={
-    profile:()=>profile(ctx), requests:()=>policyForm(u,s.community,s.destinations,true),
-    deposit:()=>grantForm(u,s.deposits), libraries:()=>libraryPanel(ctx), admin:()=>adminPanel(ctx),
+    profile:()=>fields.profile, requests:()=>fields.html,
+    deposit:()=>fields.deposit, libraries:()=>fields.libraries, admin:()=>fields.administration,
   };
   const scenarios=Object.fromEntries(Object.entries(categories).map(([k,label])=>[k,tr('Demande')+' · '+label]));
   scenarios.shelf=labels.shelf;
@@ -235,13 +179,19 @@ export function previewRight(d,scenario) {
   return [mode!=='deny',modes[mode],'requests'];
 }
 
-export function openAccountCenter(state,id,initial,{api,openDialog,modal,refresh,toast,report}) {
+export function openAccountCenter(state,id,initial,fields,{api,openDialog,modal,refresh,toast,report}) {
   const ctx=accountContext(state,id);
-  if (!ctx) return;
+  if (!ctx || !!ctx.u.requestOnly!==fields.requestOnly ||
+      !!ctx.admin!==!!fields.administration || ctx.grant!==!!fields.deposit) {
+    modal.close();
+    return refresh();
+  }
+  if(fields.libraryRows) ctx.libraries=fields.libraryRows;
   const {u,role,origin}=ctx;
-  openDialog(u.libraryLogin||u.name,panes(ctx),true);
+  openDialog(u.libraryLogin||u.name,panes(ctx,fields),true);
   modal.classList.add('accountCenter');
   const root=modal.querySelector('.acBody');
+  for(const slot of root.querySelectorAll('[data-provider-logo]')) slot.outerHTML=serviceLogo(slot.dataset.providerLogo);
   const find=s=>modal.querySelector(s);
   const title=find('#modalHeading');
   title.insertAdjacentHTML('beforebegin',avatar(u));
@@ -253,6 +203,7 @@ export function openAccountCenter(state,id,initial,{api,openDialog,modal,refresh
   identity.insertAdjacentHTML('beforeend',`<small>${role} · ${esc(origin)} <span class="acStatus"></span></small>`);
   const form=find('[data-form=policy]');
   form.id='acPolicy';
+  updatePolicy(form);
   const shelf=form.elements.shelf;
   shelf.setAttribute('form',form.id);
   const label=shelf.closest('label');
@@ -351,7 +302,7 @@ export function openAccountCenter(state,id,initial,{api,openDialog,modal,refresh
     close,
     checkAccess(s) {
       const fresh=accountContext(s,id);
-      if (!fresh || fresh.scoped!==ctx.scoped || fresh.role!==role || fresh.u.privateMail!==u.privateMail)
+      if (!fresh || fresh.scoped!==ctx.scoped || fresh.role!==role || fresh.u.privateMail!==u.privateMail || fresh.u.roleAction!==u.roleAction || fresh.u.requestOnly!==u.requestOnly)
         modal.close();
     },
     dispose() {

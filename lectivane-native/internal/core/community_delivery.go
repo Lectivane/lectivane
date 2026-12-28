@@ -10,6 +10,13 @@ import (
 // directory is also scoped by server ID, never by the application's name.
 func (a *App) receiveConfig(ctx context.Context, u user, s, b M) (any, error) {
 	id := str(s, "id")
+	if b["fields"] != nil {
+		var err error
+		b, err = receiveSelection(s, a.config("send"+id), b)
+		if err != nil {
+			return nil, err
+		}
+	}
 	decisions, formats := M{}, []string{}
 	for _, k := range []string{"book", "audio", "manga", "bd"} {
 		v := first(str(obj(b["decisions"]), k), "off")

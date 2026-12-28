@@ -1,19 +1,13 @@
 import { localize, tr } from './locale.js';
 import {field,select,esc,icon} from './ui.js';
 
-export function kindleAddress(address) {
-  return /@(?:[\w.-]+\.)?kindle\.com$|@kindle\.cn$/i.test(address||'');
-}
-
-export function canMailLink(mail,recipient=mail) {
-  return !!(mail?.links && recipient?.address && recipient.address!==recipient.device && !kindleAddress(recipient.address));
-}
-
-export function deviceWarning(address,ext,size) {
-  if (!kindleAddress(address)) return '';
-  if (ext && !['original','epub','pdf','txt'].includes(ext.toLowerCase()))
+export function deviceWarning(mail,ext,size) {
+  const limits=mail?.devicePolicy;
+  if (!limits) return '';
+  const format=ext?.toLowerCase();
+  if (format && format!=='original' && !limits.formats.includes(format))
     return tr('Ce format est incompatible avec Kindle. Choisissez un EPUB, PDF ou TXT.');
-  if (Number(size)>50000000) return tr('La pièce jointe dépasse les 50 Mo autorisés par e-mail sur Kindle.');
+  if (size>limits.maxBytes) return tr('La pièce jointe dépasse les 50 Mo autorisés par e-mail sur Kindle.');
   return '';
 }
 
@@ -35,7 +29,7 @@ export function addressFields(mail={}) {
 export function deliveryAddresses(mail,format,ext,size) {
   const options={};
   if (mail?.address) options[mail.address]=tr('Boîte mail · ')+mail.address;
-  if (mail?.device && format==='book' && !deviceWarning(mail.device,ext,size))
+  if (mail?.device && format==='book' && !deviceWarning(mail,ext,size))
     options[mail.device]='Liseuse · '+mail.device;
   return options;
 }

@@ -37,6 +37,17 @@ func (a *App) mcpAccess(ctx context.Context, u user, b M) (any, error) {
 		return nil, invalid
 	}
 	out := M{}
+	online, _ := b["online"].(bool)
+	if mode != "off" && yes(b["setup"]) {
+		// Prepare the response before replacing a working credential.
+		view := mcpSetupView{Lang: a.interfaceLanguage(ctx, u), Enabled: true, Created: true,
+			Online: online, Offline: a.cfg.Offline, Proposals: mode == "propose"}
+		panel, err := view.render()
+		if err != nil {
+			return nil, err
+		}
+		out = panel
+	}
 	a.reviews.Lock()
 	defer a.reviews.Unlock()
 	err := a.write(ctx, func(tx *sql.Tx) error {
@@ -48,7 +59,6 @@ func (a *App) mcpAccess(ctx context.Context, u user, b M) (any, error) {
 		}
 		if mode != "off" {
 			key := "lv_mcp_" + random()
-			online, _ := b["online"].(bool)
 			if _, err := tx.Exec("INSERT INTO mcp_access(singleton,token_hash,proposals,online) VALUES(1,?,?,?)", digest(key), mode == "propose", online); err != nil {
 				return err
 			}
@@ -120,14 +130,7 @@ const proposalFields = `SELECT a.id,a.origin,a.book_id,a.format,a.changes,a.appr
  EXISTS(SELECT 1 FROM mcp_annotations prev WHERE (prev.origin,prev.book_id,prev.format)=(a.origin,a.book_id,a.format) AND prev.approved=1) AS replaces,
  coalesce(b.data,'{}') AS current,coalesce(e.revision,'') AS revision` + mcpInbox
 
-func (a *App) reviewInbox(ctx context.Context, u user) (any, error) {
-	if !a.canManageInstance(u) {
-		return nil, forbidden
-	}
-	rows, err := a.query(ctx, proposalFields+"ORDER BY a.approved,a.confidence DESC,a.id DESC")
-	if err != nil {
-		return nil, err
-	}
+func prepareProposals(rows []M) {
 	for _, r := range rows {
 		r["valid"] = validProposal(r)
 		if placeholderVote(r) {
@@ -145,6 +148,18 @@ func (a *App) reviewInbox(ctx context.Context, u user) (any, error) {
 			delete(r, k)
 		}
 	}
+}
+
+// Existing GET clients receive both tabs. The UI uses the paginated POST.
+func (a *App) reviewInbox(ctx context.Context, u user) (any, error) {
+	if !a.canManageInstance(u) {
+		return nil, forbidden
+	}
+	rows, err := a.query(ctx, proposalFields+"ORDER BY a.approved,a.confidence DESC,a.id DESC")
+	if err != nil {
+		return nil, err
+	}
+	prepareProposals(rows)
 	var last string
 	if err := a.db.QueryRowContext(ctx, "SELECT coalesce((SELECT data FROM analysis_summary WHERE singleton=1),'{}')").Scan(&last); err != nil {
 		return nil, err

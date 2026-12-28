@@ -79,16 +79,23 @@ func (a *App) packSources(ctx context.Context, series string, p downloadScope) (
 	return tags, nil
 }
 
+func packBook(book M) bool {
+	setSeries(book)
+	return str(book, "seriesName") != "" && str(book, "seriesNumber") != "" && !yes(book["provisional"])
+}
+
 func (a *App) packCandidates(ctx context.Context, r M) (torrentSelection, error) {
 	var s torrentSelection
 	if r["format"] != "book" || requestKind(r) == "review" {
 		return s, nil
 	}
 	book := decode(r["data"])
-	setSeries(book)
+	if !packBook(book) {
+		return s, nil
+	}
 	series, volume := canonical(str(book, "seriesName")), str(book, "seriesNumber")
 	p := a.access(ctx, number(r["user_id"]))
-	if series == "" || volume == "" || yes(book["provisional"]) || !p.matches(r) || !p.on("torrent") {
+	if !p.matches(r) || !p.on("torrent") {
 		return s, nil
 	}
 	rules := obj(a.policy(number(r["user_id"]))["rules"])

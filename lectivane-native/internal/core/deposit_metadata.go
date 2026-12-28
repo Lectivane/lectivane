@@ -219,6 +219,10 @@ func (a *App) listDeposits(ctx context.Context, u user) ([]M, error) {
 	if e != nil {
 		return nil, e
 	}
+	return a.draftsFor(ctx, u, rights)
+}
+
+func (a *App) draftsFor(ctx context.Context, u user, rights map[string][]string) ([]M, error) {
 	if len(rights) == 0 {
 		return nil, forbidden
 	}

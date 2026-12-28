@@ -186,7 +186,7 @@ func (d *coverDisk) stats(ctx context.Context) (M, error) {
 	return M{"count": count, "bytes": size, "disk": f.Size(), "through": last, "days": d.days, "limit": d.budget}, nil
 }
 
-func (a *App) coverSettings(ctx context.Context, u user, b M) (any, error) {
+func (a *App) coverSettings(ctx context.Context, u user, b M) (M, error) {
 	if !a.depositOwner(u) {
 		return nil, forbidden
 	}

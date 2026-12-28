@@ -6,7 +6,6 @@ import (
 	"io/fs"
 	"net/http"
 	"os"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -242,17 +241,24 @@ func (a *App) run(offline bool) {
 func folder(id string) string {
 	return os.Getenv(strings.ReplaceAll(strings.ToUpper(id), "-", "_") + "_DROP_DIR")
 }
-func (a *App) requests(ctx context.Context, u user) ([]M, error) {
+func (a *App) requestList(ctx context.Context, u user, configs map[string]M, id int64) ([]M, error) {
 	managerID := int64(-2)
 	if u.Role == "manager" {
 		managerID = u.ID
 	}
-	deliveries, err := a.query(ctx, `SELECT i.request_id,i.target,i.status,i.error,i.updated FROM imports i JOIN requests r ON i.request_id=r.id WHERE r.source IS NOT 'deposit' AND ((?=1 AND r.responsible<=0) OR r.user_id=? OR r.responsible=?) ORDER BY i.target`, u.Admin, u.ID, managerID)
+	// Both queries use the same scope. Dialogs never load the whole history.
+	scope := " WHERE r.source IS NOT 'deposit' AND ((?=1 AND r.responsible<=0) OR r.user_id=? OR r.responsible=?)"
+	args := []any{u.Admin, u.ID, managerID}
+	if id > 0 {
+		scope += " AND r.id=?"
+		args = append(args, id)
+	}
+	deliveries, err := a.query(ctx, `SELECT i.request_id,i.target,i.status,i.error,i.updated FROM imports i JOIN requests r ON i.request_id=r.id`+scope+" ORDER BY i.target", args...)
 	if err != nil {
 		return nil, err
 	}
 	byID := map[int64][]M{}
-	directTorrent := str(a.torrentProfile("qbittorrent"), "retrieval") != "folder"
+	controls := a.requestControls(ctx, u, configs)
 	for _, d := range deliveries {
 		id := number(d["request_id"])
 		if d["status"] == "accepted" && d["error"] != nil {
@@ -262,7 +268,9 @@ func (a *App) requests(ctx context.Context, u user) ([]M, error) {
 		delete(d, "request_id")
 		byID[id] = append(byID[id], d)
 	}
-	list, err := a.query(ctx, `SELECT r.id,r.responsible,EXISTS(SELECT 1 FROM manager_resources WHERE manager=r.responsible AND state='active') AS activeGroup,u.name,r.user_id,r.format,r.category,r.classified_by AS classifiedBy,r.status,r.note,r.reason,r.source,r.progress,r.bytes,r.error,
+	list, err := a.query(ctx, `SELECT r.id,r.responsible,r.resource_revision,r.remote,p.rules AS requestRules,u.enabled AS readerEnabled,
+ (coalesce(rec.address,'')<>'' OR (r.format='book' AND coalesce(rec.device,'')<>'')) AS hasRecipient,
+ EXISTS(SELECT 1 FROM manager_resources WHERE manager=r.responsible AND state='active') AS activeGroup,u.name,r.user_id,r.format,r.category,r.classified_by AS classifiedBy,r.status,r.note,r.reason,r.source,r.progress,r.bytes,r.error,
  CASE WHEN r.source='torrent' AND r.status IN ('running','done','failed') THEN coalesce(json_extract(r.options,'$.torrentClient'),'qbittorrent') END AS torrentClient,
  CASE WHEN r.source='torrent' AND r.remote IS NOT NULL THEN 1 ELSE 0 END AS tracked,
  (SELECT wanted FROM request_mail WHERE request_id=r.id) AS mailWanted,
@@ -270,14 +278,16 @@ func (a *App) requests(ctx context.Context, u user) ([]M, error) {
  (SELECT label FROM proposals WHERE request_id=r.id AND r.status IN ('pending','waiting') AND expires>?) AS proposal,
  (SELECT json_extract(data,'$.distant') FROM proposals WHERE request_id=r.id) AS distantProposal,
  (SELECT language FROM request_languages WHERE request_id=r.id) AS language,r.filename,r.created,r.updated,b.data,d.data AS edition,d.revision AS edition_revision FROM requests r JOIN users u ON u.id=r.user_id JOIN books b ON b.id=r.book_id
+ LEFT JOIN policies p ON p.user_id=u.id LEFT JOIN recipients rec ON rec.user_id=u.id
  LEFT JOIN library_editions d ON d.origin='local' AND d.book_id=b.id AND d.format=r.format AND r.status='done' AND r.filename<>''
- LEFT JOIN autoselect a ON a.request_id=r.id WHERE r.source IS NOT 'deposit' AND ((?=1 AND r.responsible<=0) OR r.user_id=? OR r.responsible=?) ORDER BY r.updated DESC,r.id DESC`, now(), u.Admin, u.ID, managerID)
-	var choiceRules M
+ LEFT JOIN autoselect a ON a.request_id=r.id`+scope+` ORDER BY r.updated DESC,r.id DESC`, append([]any{now()}, args...)...)
+	if err != nil {
+		return nil, err
+	}
 	for _, r := range list {
 		r["managerReview"] = u.Role == "manager" && number(r["responsible"]) == u.ID
 		r["unassigned"] = number(r["responsible"]) < 0 || r["status"] == "pending" && number(r["responsible"]) > 0 && !yes(r["activeGroup"])
 		delete(r, "activeGroup")
-		delete(r, "responsible")
 		if u.ID == a.ownerID && number(r["user_id"]) != u.ID && strings.Contains(str(r, "name"), "@") {
 			r["name"] = maskedAddress(str(r, "name"))
 		}
@@ -299,30 +309,30 @@ func (a *App) requests(ctx context.Context, u user) ([]M, error) {
 		if r["selectionLabel"] == packReview {
 			r["packReview"] = true
 		}
-		if r["torrentClient"] == "qbittorrent" && directTorrent {
+		progress := controls.apply(r, decode(r["requestRules"]), byID[number(r["id"])], yes(r["readerEnabled"]), yes(r["hasRecipient"]))
+		delete(r, "readerEnabled")
+		delete(r, "requestRules")
+		delete(r, "hasRecipient")
+		delete(r, "responsible")
+		delete(r, "resource_revision")
+		delete(r, "remote")
+		if r["torrentClient"] == "qbittorrent" && controls.review.direct {
 			for _, d := range byID[number(r["id"])] {
 				if d["status"] == "failed" && strings.HasPrefix(str(d, "error"), "Dossier de réception non configuré.") {
 					d["error"] = "Échec précédent sans dossier partagé. Avec qBittorrent 5.3 ou ultérieur, relancez cette livraison pour utiliser l’API."
 				}
 			}
 		}
-		if u.Admin != 1 && r["selectionLabel"] != packReview && r["status"] == "waiting" && r["selection"] == "review" && number(r["user_id"]) == u.ID {
-			if choiceRules == nil {
-				choiceRules = obj(a.policy(u.ID)["rules"])
-			}
-			r["canChoose"] = canLaunch(u, choiceRules, requestKind(r))
-		}
 		if a.ownerID > 0 && u.ID != a.ownerID && !yes(r["managerReview"]) {
 			for _, k := range []string{"proposal", "distantProposal", "chosenLabel", "selectionLabel", "packReview", "torrentClient", "canChoose", "tracked", "source"} {
 				delete(r, k)
 			}
 		}
-		r["canDelete"] = mayRemoveRequest(u, number(r["user_id"]), str(r, "status")) &&
-			(r["status"] != "waiting" || r["selection"] != "searching") && !slices.ContainsFunc(byID[number(r["id"])], func(d M) bool {
-			return among(str(d, "status"), "queued", "running", "deferred")
-		})
+		progress.project(r, u.Admin == 1)
+		planRequestActions(u, r)
 	}
-	return list, err
+	markBookNotices(list)
+	return list, nil
 }
 func redact(m M, keys ...string) M {
 	c := combine(m)
@@ -409,12 +419,19 @@ func (a *App) snapshot(ctx context.Context, u user, lang string) (M, error) {
 	m["inventories"] = inventories
 	m["user"] = u
 	m["favorites"] = favorites
-	if m["requests"], err = a.requests(ctx, u); err != nil {
+	requests, err := a.requestList(ctx, u, configs, 0)
+	if err != nil {
 		return nil, err
 	}
-	if m["issues"], err = a.issues(ctx, u); err != nil {
+	m["requests"] = requests
+	m["requestTotals"] = requestTotals(requests, u.Admin == 1)
+	issues, err := a.issues(ctx, u)
+	if err != nil {
 		return nil, err
 	}
+	m["issues"] = issues
+	community, _ := m["community"].(M)
+	m["navigationTotals"] = navigationTotals(u, issues, community)
 	if m["pending"], err = a.query(ctx, `SELECT r.id AS request,b.id,b.work,b.isbn,r.format,json_extract(b.data,'$.title') AS title,json_extract(b.data,'$.author') AS author,json_extract(b.data,'$.seriesNumber') AS seriesNumber FROM requests r JOIN books b ON r.book_id=b.id WHERE r.status IN ('pending','waiting','queued','running','failed')`); err != nil {
 		return nil, err
 	}
@@ -460,6 +477,7 @@ func (a *App) snapshot(ctx context.Context, u user, lang string) (M, error) {
 		obj(m["mail"])["sender"] = mail["from"]
 	}
 	if u.Admin != 1 {
+		mailCapabilities(obj(m["mail"]), str(mail, "linkBase"))
 		return m, nil
 	}
 	if m["requireLogin"], err = a.loginRequired(ctx); err != nil {
@@ -470,6 +488,7 @@ func (a *App) snapshot(ctx context.Context, u user, lang string) (M, error) {
 	}
 	m["oidc"] = redact(oidc, "secret")
 	m["mail"] = redact(mail, "password")
+	mailCapabilities(obj(m["mail"]), str(mail, "linkBase"))
 	m["mailTemplate"] = M{"values": combine(defaultMailText, configs["mailTemplate"]), "defaults": defaultMailText}
 	m["incomingConfigured"] = os.Getenv("INCOMING_DIR") != ""
 	m["sourceNames"] = defs.SourceNames
@@ -478,15 +497,7 @@ func (a *App) snapshot(ctx context.Context, u user, lang string) (M, error) {
 	hook["configured"] = str(hook, "url") != ""
 	delete(hook, "url")
 	m["webhook"] = hook
-	users, err := a.query(ctx, `SELECT u.id,u.name,u.admin,u.enabled,i.managed AS oidcManaged,
- (SELECT avatar FROM profile_avatars WHERE user_id=u.id) AS avatar,
- l.provider AS libraryProvider,l.login_name AS libraryLogin,l.server AS libraryServer,
- (EXISTS(SELECT 1 FROM community_servers s WHERE s.id=l.provider AND s.manager<>?) OR EXISTS(SELECT 1 FROM community_managers WHERE user_id=u.id)) AS privateMail,
- p.rules,coalesce(p.daily,0) AS daily,coalesce(r.address,'') AS address,
- coalesce(r.device,'') AS device,coalesce(r.automatic,0) AS automatic
- FROM users u LEFT JOIN oidc_identities i ON i.user_id=u.id
- LEFT JOIN library_accounts l ON l.user_id=u.id LEFT JOIN policies p ON p.user_id=u.id
- LEFT JOIN recipients r ON r.user_id=u.id WHERE u.id>0 ORDER BY u.id`, u.ID)
+	users, err := a.query(ctx, directoryUsers+" ORDER BY u.id", u.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -494,11 +505,9 @@ func (a *App) snapshot(ctx context.Context, u user, lang string) (M, error) {
 		v["rules"] = decode(v["rules"])
 		v["automatic"] = yes(v["automatic"])
 		if u.ID == a.ownerID && yes(v["privateMail"]) {
-			for _, k := range []string{"name", "libraryLogin", "address", "device"} {
-				if value := str(v, k); strings.Contains(value, "@") {
-					v[k] = maskedAddress(value)
-				}
-			}
+			hidePrivateMail(v)
+		} else {
+			mailCapabilities(v, str(mail, "linkBase"))
 		}
 	}
 	m["users"] = users
@@ -508,6 +517,10 @@ func (a *App) snapshot(ctx context.Context, u user, lang string) (M, error) {
 		dest = append(dest, redact(combine(d, configs["send"+id], M{"folder": folder(id)}), "password"))
 	}
 	m["destinations"] = dest
+	counts, err := a.inventoryCounts(ctx)
+	if err != nil {
+		return nil, err
+	}
 	services := []M{}
 	for _, d := range defs.Services {
 		id := str(d, "id")
@@ -528,13 +541,12 @@ func (a *App) snapshot(ctx context.Context, u user, lang string) (M, error) {
 			srv["failedAt"] = srv["sync_failed"]
 			delete(srv, "sync_minutes")
 			delete(srv, "sync_failed")
-			var n int
-			_ = a.db.QueryRowContext(ctx, "SELECT count(DISTINCT book_id) FROM library WHERE origin=?", id).Scan(&n)
-			srv["inventory"] = n
+			srv["inventory"] = counts[id]
 		}
 		services = append(services, srv)
 	}
 	m["services"] = services
+	m["dashboard"] = adminOverview(services, users, dest)
 	return m, nil
 }
 

@@ -158,6 +158,8 @@ func (a *App) routes(assets fs.FS) http.Handler {
 		}
 		send(w, 200, map[string]any{"ok": true, "version": cfg.Version, "engine": "go"})
 	})
+	router.Get(peerPath+"catalog", a.servePeer)
+	router.Get(peerPath+"{kind}/{ref}", a.servePeer)
 	router.Get("/api/state", func(w http.ResponseWriter, r *http.Request) {
 		if err := a.state(w, r); err != nil {
 			problem(w, err)
@@ -264,6 +266,36 @@ func (a *App) state(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	root["profile"] = pfs
+	a.accountActions(u, root)
+	requests, _ := root["requests"].([]M)
+	issues, _ := root["issues"].([]M)
+	deliveries, _ := obj(root["community"])["deliveries"].([]M)
+	root["requestActivity"] = requestActivity(requests, pfs.Seen)
+	root["inboxActivity"] = inboxActivity(issues, deliveries, pfs.Seen)
+	query := r.URL.Query()
+	if query.Get("forms") == "lazy" {
+		deferFormFields(root)
+	}
+	if query.Has("guideVersion") || query.Has("overviewVersion") || query.Has("connectorVersion") || query.Has("communityVersion") {
+		lang := str(root, "defaultInterfaceLanguage")
+		if pfs.InterfaceLanguage != nil && *pfs.InterfaceLanguage != "" {
+			lang = *pfs.InterfaceLanguage
+		}
+		if query.Has("guideVersion") {
+			if err := addConnectionGuides(root, u, lang, query.Get("guideVersion")); err != nil {
+				return err
+			}
+		}
+		if query.Has("overviewVersion") {
+			addOwnerOverview(root, u, lang, query.Get("overviewVersion"))
+		}
+		if query.Has("communityVersion") && query.Get("forms") == "lazy" {
+			addCommunityView(root, u, lang, query.Get("communityVersion"))
+		}
+		if query.Has("connectorVersion") && query.Get("forms") == "lazy" {
+			addConnectorView(root, u, lang, query.Get("connectorVersion"))
+		}
+	}
 	root["libraryVersion"] = version
 	// Physical copies can change even when the catalogue is cached.
 	root["localCopies"], err = a.localCopies(r.Context())

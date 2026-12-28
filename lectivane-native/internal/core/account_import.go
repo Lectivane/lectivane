@@ -143,6 +143,10 @@ func (a *App) previewDirectory(ctx context.Context, u user, b M) (M, error) {
 	a.lock.Lock()
 	a.directories[u.ID] = snap
 	a.lock.Unlock()
+	if yes(b["render"]) {
+		p := panel{lang: a.interfaceLanguage(ctx, u)}
+		return p.directorySelection(id, c, snap.token, entries, skipped), nil
+	}
 	return M{"token": snap.token, "entries": entries, "skipped": skipped}, nil
 }
 

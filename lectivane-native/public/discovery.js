@@ -2,7 +2,7 @@ import { localize, tr, uiLocale } from './locale.js';
 import { button, ib, icon, dataId, esc, select, submit, date } from './ui.js';
 import { languages, languageNames, inLanguage } from './languages.js';
 import { matchesFormat, transportFormat } from './media.js';
-import { highlightSettings, highlightPreferences } from './highlights.js';
+import { highlightPreferences } from './highlights.js';
 import { recentBooks, recentCaption, recentPicker, recentPreference } from './recent.js';
 
 const labels = {
@@ -230,25 +230,11 @@ function sourcePicker(state, defaults, id, source) {
    </label>`;
 }
 
-export function discoveryForm(state, defaults) {
+export function discoveryForm(state, defaults, controls='') {
   const d = state.discovery;
   const rows = layoutFor(state, defaults);
   return localize`<form data-form="discovery" data-scope="${defaults ? 'defaults' : 'preferences'}">
-    ${
-      defaults
-        ? localize`<div class="accessSetting">
-             <div class="accessHeading">${icon('Lock', 18)}<strong>Accès au site</strong>
-               <a href="/connexion?apercu=1" target="_blank" rel="noopener">Aperçu ${icon('ExternalLink', 14)}</a>
-             </div>
-             <label><span>Exiger une connexion
-               <small id="accessHelp">Seuls les lecteurs connectés pourront voir l’accueil et effectuer des recherches.</small>
-             </span><input type="checkbox" role="switch" name="requireLogin" aria-label="Exiger une connexion" aria-describedby="accessHelp" ${state.requireLogin ? 'checked' : ''}></label>
-           </div>${highlightSettings(state.highlights,state.catalogue)}`
-        : `<div class="languageField">${languageSelect(d.language)}${languageHelp}</div>`
-    }
-    ${defaults ? localize`<div class="languageField">${select('summaryLanguage',tr('Langue des résumés'),
-      {fr:tr('Français en priorité'),edition:tr('Langue de l’édition')},state.summaryLanguage||'fr')}
-      <small>Sur les fiches, Lectivane cherche une présentation en français dans les sources actives. Si elle manque, le texte d’origine reste disponible. La langue des livres et les téléchargements ne changent pas.</small></div>` : ''}
+    ${defaults ? controls : `<div class="languageField">${languageSelect(d.language)}${languageHelp}</div>`}
     <div><h3>Rubriques de l’accueil</h3>
     <small>${!state.user ? tr('Réglages conservés sur ce navigateur. Choisissez les rubriques, leur ordre et le nombre de titres.') : tr('Choisissez une source par rubrique ou laissez Lectivane choisir parmi les sources actives. Si une source est indisponible, une autre prend le relais dans la langue choisie. Les rubriques sans source active sont masquées.')}</small></div>
     <div class="layoutRows">${rows

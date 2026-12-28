@@ -188,7 +188,7 @@ func (a *App) registerServer(ctx context.Context, u user, b M) (M, error) {
 			}
 		}
 		var used bool
-		if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM community_servers WHERE retired=0 AND (label=? OR lower(url)=lower(?))) OR EXISTS(SELECT 1 FROM services WHERE id IN ('calibre','grimmory','kavita','komga','bookorbit','audiobookshelf','jellyfin','opds','calibreserver') AND lower(json_extract(config,'$.url'))=lower(?))`, label, base, base).Scan(&used); err != nil {
+		if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM community_servers WHERE retired=0 AND (label=? OR lower(url)=lower(?))) OR EXISTS(SELECT 1 FROM services WHERE id IN (SELECT value FROM json_each(?)) AND lower(json_extract(config,'$.url'))=lower(?))`, label, base, encoded(defs.Libraries), base).Scan(&used); err != nil {
 			return err
 		}
 		if used {
@@ -335,7 +335,7 @@ func (a *App) communityState(ctx context.Context, u user, m M, configs map[strin
 		return e
 	}
 	view["admins"] = admins
-	if view["successors"], e = a.query(ctx, "SELECT id,name FROM users WHERE enabled=1 AND id<>? AND (id=? OR id IN(SELECT user_id FROM community_managers)) ORDER BY name", u.ID, a.ownerID); e != nil {
+	if view["successors"], e = a.query(ctx, successorsQuery, u.ID, a.ownerID); e != nil {
 		return e
 	}
 	if e = a.spaceState(ctx, u, view); e != nil {

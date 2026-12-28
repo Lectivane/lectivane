@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"crypto/hmac"
 	"database/sql"
 	"errors"
 	"io"
@@ -166,7 +167,7 @@ func (a *App) route(ctx context.Context, r M, target string, auto bool) (M, stri
 
 func (a *App) routeWithConfig(ctx context.Context, r M, target string, auto bool, c M) (M, string, error) {
 	uid := number(r["user_id"])
-	if requestKind(r) == "review" || permission(obj(a.policy(uid)["rules"]), requestKind(r)) == "deny" {
+	if !requestDeliveryAllowed(r, obj(a.policy(uid)["rules"])) {
 		return nil, "", forbidden
 	}
 	var active bool
@@ -180,7 +181,7 @@ func (a *App) routeWithConfig(ctx context.Context, r M, target string, auto bool
 	if target == "email" {
 		category = str(r, "format")
 	}
-	if !yes(c["enabled"]) || !slices.Contains(stringsOf(c["formats"]), category) {
+	if !acceptsDelivery(c, category) {
 		return nil, "", errDestinationDisabled
 	}
 	prefix := "manual:"
@@ -364,15 +365,37 @@ func (a *App) enqueue(ctx context.Context, id int64, target string, u user, b M)
 	if e != nil || r["status"] != "done" || str(r, "filename") == "" && r["client"] == nil || !auto && u.Admin != 1 && u.ID != number(r["user_id"]) {
 		return missing
 	}
-	if !auto && target == "email" && str(b, "address") != "" {
-		r["sendToDevice"] = str(b, "address") == str(a.recipient(number(r["user_id"])), "device")
+	recipient := str(b, "recipientType")
+	kind, _, _ := strings.Cut(recipient, ":")
+	if !auto && target == "email" {
+		// Recent clients select a registered destination without round-tripping
+		// a private address. Older clients still send the address itself.
+		switch kind {
+		case "device":
+			r["sendToDevice"] = true
+		case "personal":
+			r["sendToDevice"] = false
+		case "":
+			if address := str(b, "address"); address != "" {
+				r["sendToDevice"] = address == str(a.recipient(number(r["user_id"])), "device")
+			}
+		default:
+			return invalid
+		}
 	}
 	c, key, e := a.route(ctx, r, target, auto)
 	if e != nil {
 		return e
 	}
-	if !auto && target == "email" && str(b, "address") != str(c, "address") {
-		return conflict("L’adresse a changé. Vérifiez le destinataire.")
+	if !auto && target == "email" {
+		address := str(c, "address")
+		if recipient != "" {
+			if !hmac.Equal([]byte(recipient), []byte(recipientRef(id, kind, address))) {
+				return conflict("L’adresse a changé. Vérifiez le destinataire.")
+			}
+		} else if str(b, "address") != address {
+			return conflict("L’adresse a changé. Vérifiez le destinataire.")
+		}
 	}
 	file := ""
 	if u.Admin == 1 && r["client"] != nil {

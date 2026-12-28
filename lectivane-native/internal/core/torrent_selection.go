@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode/utf8"
 )
 
 // References bind the requested edition to one authenticated client and file.
@@ -49,10 +50,76 @@ func selectableParts(files []torrentPart) ([]torrentPart, error) {
 	return parts, nil
 }
 
+// This prefix also identifies failures persisted by earlier releases.
+const qbMissing = "Torrent introuvable dans qBittorrent."
+
+func canReviewPack(r M, phase string) bool {
+	return r["status"] == "pending" || r["status"] == "waiting" && phase != "searching" ||
+		r["status"] == "failed" && r["source"] == "torrent" && strings.HasPrefix(str(r, "error"), qbMissing)
+}
+
+// Resolve the reviewer's own client once per list, never once per request.
+// A retained qBittorrent profile can only repair its own completed transfers.
+type torrentReview struct {
+	scope           downloadScope
+	primary, direct bool
+}
+
+func (a *App) torrentReviewFor(ctx context.Context, u user, configs map[string]M) torrentReview {
+	if u.Admin != 1 && u.Role != "manager" {
+		return torrentReview{}
+	}
+	p := a.access(ctx, u.ID)
+	if !p.active || u.Role == "manager" && p.manager != u.ID {
+		return torrentReview{}
+	}
+	c := p.clientConfig
+	if p.manager == 0 {
+		c = configs["torrent"]
+	}
+	if !yes(c["enabled"]) {
+		return torrentReview{}
+	}
+	main := torrentClient(c) == "qbittorrent"
+	if !main && p.manager == 0 {
+		c = configs["torrent_alt"]
+	}
+	return torrentReview{scope: p, primary: main, direct: yes(c["enabled"]) && torrentClient(c) == "qbittorrent" && c["retrieval"] != "folder"}
+}
+
+func (v torrentReview) allows(u user, r, book M, sending bool) bool {
+	if !v.direct || !canHandle(u, r) || !v.scope.matches(r) || sending || yes(r["unassigned"]) ||
+		str(r, "filename") != "" || r["releasedAt"] != nil || r["format"] != "book" || requestKind(r) == "review" {
+		return false
+	}
+	if r["status"] == "done" {
+		return yes(r["external"]) && r["source"] == "torrent" && r["torrentClient"] == "qbittorrent" && qbTracked(str(r, "remote"))
+	}
+	if !v.primary || !canReviewPack(r, str(r, "selection")) {
+		return false
+	}
+	return packBook(combine(book))
+}
+
+// A hint is for manual review only. Never use a partial match to auto-select a file.
+func torrentRank(title, volume, name string, exact bool) int {
+	if exact {
+		return 3
+	}
+	var rank int
+	if n, _ := packPosition(name); n != "" && n == volume {
+		rank++
+	}
+	if utf8.RuneCountInString(title) >= 4 && strings.Contains(" "+canonical(name)+" ", " "+title+" ") {
+		rank += 2
+	}
+	return rank
+}
+
 func (a *App) selectTorrentParts(ctx context.Context, id int64) (torrentSelection, error) {
 	var s torrentSelection
 	r, err := a.requestRow(ctx, id)
-	if err == nil && (r["status"] == "pending" || r["status"] == "waiting" && r["phase"] != "searching" || r["status"] == "failed" && r["source"] == "torrent" && strings.HasPrefix(str(r, "error"), "Torrent introuvable dans qBittorrent.")) {
+	if err == nil && canReviewPack(r, str(r, "phase")) {
 		return a.packCandidates(ctx, r)
 	}
 	if err != nil || r["status"] != "done" || r["source"] != "torrent" || r["format"] != "book" || r["client"] == nil ||
@@ -91,15 +158,32 @@ func (a *App) selectTorrentParts(ctx context.Context, id int64) (torrentSelectio
 	return s, nil
 }
 
-func (a *App) torrentChoices(ctx context.Context, id int64) (M, error) {
+func (a *App) torrentChoices(ctx context.Context, u user, id int64, view string) (M, error) {
 	s, err := a.selectTorrentParts(ctx, id)
 	if err != nil {
 		return nil, err
 	}
+	if !canHandle(u, s.job) {
+		return nil, forbidden
+	}
+	if view == "available" {
+		return M{"available": len(s.choices) > 0}, nil
+	}
+	book := decode(s.job["data"])
+	setSeries(book)
+	title := str(book, "title")
+	title = canonical(title[strings.LastIndex(title, ":")+1:])
+	volume := str(book, "seriesNumber")
 	files := make([]M, 0, len(s.choices))
 	for _, item := range s.choices {
 		p := item.part
-		files = append(files, M{"ref": item.ref, "name": partName(p.Name), "bytes": p.Size, "pack": partName(item.pack), "exact": item.exact})
+		name := partName(p.Name)
+		files = append(files, M{"ref": item.ref, "name": name, "bytes": p.Size, "pack": partName(item.pack), "exact": item.exact, "rank": torrentRank(title, volume, name, item.exact)})
+	}
+	if view == "choice" {
+		p := panel{lang: a.interfaceLanguage(ctx, u)}
+		p.torrentSelection(s.job, book, files)
+		return M{"html": p.String()}, nil
 	}
 	return M{"files": files}, nil
 }

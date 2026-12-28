@@ -1,7 +1,7 @@
-import { cachePanel, cachePreview, cacheResult } from './cover-cache.js';
+import { showFileSizes, showCoverCache } from './cover-cache.js';
 import {openAccountCenter} from './account-center.js';
 import { localeNames, localizeServices, interfaceLanguage, localize, tr, uiLocale } from './locale.js';
-import { referenceForm, referenceResults, editableCopies, editionActions, editionEditor, editionConfirm } from './collections.js';
+import { editableCopies, editionActions, editionCard, editionConfirm } from './collections.js';
 import {
   $,
   esc,
@@ -11,14 +11,12 @@ import {
   dataId,
   avatar,
   field,
-  libraryField,
   select,
   submit,
   formatName,
-  printNames, permission, bookKind, formatEdition, detailHeading, resetByMailForm, classificationForm, categoryField,
+  printNames, permission, bookKind, detailHeading, resetByMailForm, categoryField,
   modeSummary,
   formatIcon,
-  statusLabel,
   sourceLabel,
   norm,
   sameWork,
@@ -29,44 +27,38 @@ import {
   titleLine,
   pageTitle,
   segments,
-  approvalFields,
   serviceLogo,
   serviceLogoPath,
   torrentLogoId,
-  targets,
-  canSend,
-  destinationForm,
   updatePolicy,
-  webhookForm,
 } from './ui.js';
-import { seriesForm, seriesResults, seriesView, seriesRequestForm, checkVolumes, batchInfo, mergeSeriesForm, previewMerge } from './collections.js';
-import { requestCounts, requestsView, canKeepTorrentFile, torrentChoiceForm, filterTorrentChoices } from './requests.js';
-import { issueLink, issueOptions, reportForm, issuesView, threadForm, threadHistory, threadCommands, issueArchiveForm } from './issues.js';
-import { connectionGuide } from './guides.js';
+import { seriesResults, seriesView, checkVolumes, batchInfo, previewMerge } from './collections.js';
+import { requestsView, filterTorrentChoices } from './requests.js';
+import { issueLink, issueOptions, reportForm, issuesView, threadForm, updateIssueView, issueArchiveForm } from './issues.js';
+import { connectionGuide, setConnectionGuides } from './guides.js';
 import { connectionsView } from './connections.js';
 import { displayRecord, collections, collectionSelect, showMCP, reviewAction } from './mcp.js';
 import { showConnector } from './mcp-setup.js';
-import { spacePreview, spaceTotal, removeCopies } from './storage.js';
+import { spaceTotal, removeCopies } from './storage.js';
 import {catalogueRank,localSearch,catalogueSelection,searchResults} from './catalogue-search.js';
 import {openRequestSearch,editionSummary} from './request-search.js';
 import {pageLink,readPage} from './navigation.js';
-import {overview,simulationForm,simulationExample,previewResult,draftSimulation} from './admin.js';
-import {classificationData,destinationData,initializeRouting,inventoryOptions,invalidateSimulation,redrawRoutes,routingPayload,simulationData,updateRouting} from './routing.js';
-import { syncFields, changeSyncInterval } from './sync.js';
-import { mailEditor, previewEditor } from './mail-editor.js';
+import {classificationData,destinationData,initializeRouting,initializeSimulation,simulationExample,invalidateSimulation,redrawRoutes,routingPayload,simulationData,updateRouting} from './routing.js';
+import { changeSyncInterval } from './sync.js';
+import { previewEditor } from './mail-editor.js';
 import { showSuggestions } from './suggestions.js';
-import { highlights, slideBackground, framing, artworkForm, previewArtwork, updateArtwork, artworkPayload, slideIndicators, highlightHelp, renderSelection, chartFields, highlightPreferences, searchArtwork, selectArtwork, stepArtwork, clearArtwork } from './highlights.js';
+import { highlights, slideBackground, framing, prepareArtwork, previewArtwork, updateArtwork, artworkPayload, slideIndicators, highlightHelp, renderSelection, prepareHighlights, chartFields, highlightPreferences, searchArtwork, selectArtwork, stepArtwork, clearArtwork } from './highlights.js';
 import { buildHoldings, availabilityBadge, libraryOrigins, libraryLogo, originLabel } from './holdings.js';
 import { closeReading, renderReadings } from './reading.js';
 import { koboClick, renderKobo } from './kobo.js';
 import { readerActions, shelfBooks, shelfFilters } from './shelf.js';
-import { userDirectory, importSources, credentialsForm, selectionForm, bindSelection } from './account-import.js';
+import { userDirectory, directoryLogos, bindSelection } from './account-import.js';
 import { importInbox } from './imports.js';
 import {showDeposits} from './deposits.js';
 import { updateServicesForm } from './spaces.js';
-import { communityView, followingView, communityClick, communitySubmit, changeServerProvider, accountRoleFields, accountPayload, directoryServer, roleName, setServerLabels } from './community.js';
+import { communityView, hydrateCommunity, followingView, communityClick, communitySubmit, changeServerProvider, accountPayload, directoryServer, roleName, setServerLabels } from './community.js';
 import { detailByline, localSummary, showSummary } from './summary.js';
-import { displayKind, transportFormat, matchesFormat, archiveForm, applyArchiveLabels, archiveEvidence } from './media.js';
+import { displayKind, transportFormat, matchesFormat, applyArchiveLabels, archiveEvidence } from './media.js';
 import { followChanges } from './live.js';
 import { libraryActions, mailPreference } from './book-delivery.js';
 import { sourceLayout, reviewFile, distantCheck } from './selection.js';
@@ -84,9 +76,9 @@ import {
   languageSelect,
   languageHelp,
 } from './discovery.js';
-import { torrentForm, changeTorrentClient, mailForm, oidcForm, smtpForm, settingsPayload, externalFileField, readerLogin, updateReaderLogin, libraryPicker, refreshLibraryPicker, shelfFields, shelfValues } from './settings.js';
+import { torrentForm, changeTorrentClient, settingsPayload, updateReaderLogin, refreshLibraryPicker, shelfFields, shelfValues } from './settings.js';
 import { smtpHostError, updateSender } from './smtp.js';
-import { profileHead, personalForm, preview, preparePhoto, profilePayload, unread, lastUpdate, activityView, accountRemoval, removalForm } from './personal.js';
+import { profileHead, preview, preparePhoto, profilePayload, unread, activityView, accountRemoval } from './personal.js';
 
 const modal = $('#modal'),
   box = $('#content'),
@@ -201,14 +193,18 @@ function connect() {
     sync: () => communityPage(route) || (route === 'services' || route === 'admin') && state.user?.admin,
     fullActivity: () => communityPage(route) || (route === 'requests' && state.following?.length) || state.community?.reception?.length,
     activity: () => api('activity'),
-    onActivity({requests}) {
+    onActivity({requests,requestTotals,requestActivity}) {
+      if (requestActivity.seen !== state.profile?.seen) return refresh().catch(report);
+      state.requestActivity = requestActivity;
+      state.requestTotals = requestTotals;
       state.requests = requests;
-      for (const [section, count] of Object.entries(requestCounts(requests))) {
+      for (const section of ['requests','queue']) {
+        const count=requestTotals[section];
         const badge = $(`#side .navItem[data-id="${section}"] .count`);
         if (badge) badge.textContent = count || '';
       }
       updateActivity();
-      if (route === 'queue' || route === 'requests') render();
+      if (['queue','requests','admin','services'].includes(route)) render();
     },
   });
 }
@@ -220,7 +216,11 @@ async function refreshState(no) {
   const previous = state.libraryVersion;
   const data = await api(
     'state?lang=' + guestLanguage() + (previous ? '&libraryVersion=' + encodeURIComponent(previous) : '') +
-      (state.volumeVersion ? '&volumeVersion='+encodeURIComponent(state.volumeVersion) : '')
+      (state.volumeVersion ? '&volumeVersion='+encodeURIComponent(state.volumeVersion) : '') +
+      '&forms=lazy&guideVersion=' + encodeURIComponent(state.guideVersion || '') +
+      '&overviewVersion=' + encodeURIComponent(state.overviewVersion || '') +
+      '&connectorVersion=' + encodeURIComponent(state.connectorVersion || '') +
+      '&communityVersion=' + (route==='community'?encodeURIComponent(state.communityVersion||''):'brief')
   );
   // A live update can supersede the reload after a save. Its caller still
   // needs to wait for the newest state before reopening a settings form.
@@ -230,8 +230,17 @@ async function refreshState(no) {
     return;
   }
   localizeServices(data.services);
+  if (data.connectionGuides || !data.guideVersion) setConnectionGuides(data.connectionGuides);
   updates?.invalidate();
   const changed = state.user?.id !== data.user?.id;
+  if(!changed && data.connectorVersion && state.connectorVersion===data.connectorVersion && !data.services){
+    data.services=state.services;
+    data.destinations=state.destinations;
+  }
+  if (!changed && data.overviewVersion && data.overviewVersion===state.overviewVersion)
+    data.overviewHTML=state.overviewHTML;
+  if(!changed && data.communityVersion && data.communityVersion===state.communityVersion)
+    data.communityHTML=state.communityHTML;
   if (changed) closeReading();
   const permissionsChanged = JSON.stringify(state.policy?.rules) !== JSON.stringify(data.policy?.rules) || state.user?.admin !== data.user?.admin;
   if (changed) {
@@ -242,7 +251,10 @@ async function refreshState(no) {
   const reuseLibrary = !changed && !!previous && data.libraryVersion === previous && !data.library;
   if (reuseLibrary) data.library = state.library;
   const reuseVolumes=reuseLibrary && data.volumeVersion===state.volumeVersion && !data.libraryVolumes;
-  if (reuseVolumes) data.libraryVolumes=state.libraryVolumes;
+  if (reuseVolumes) {
+    data.libraryVolumes=state.libraryVolumes;
+    data.requestCopies=state.requestCopies;
+  }
   const languageChanged = state.discovery && readingLanguage() !== data.discovery?.language;
   if (changed || languageChanged || permissionsChanged) stopFileSearch();
   if (!reuseVolumes || languageChanged) seriesList=[];
@@ -355,11 +367,7 @@ function shell() {
   const user = state.user;
   $('#vineCredit').hidden = !state.providers?.includes('comicvine') && ![...books.keys()].some(id=>String(id).startsWith('cv:'));
   document.body.classList.toggle('adminView', !!manage[route] && (!!user?.admin || !!state.community));
-  const counts = requestCounts(state.requests);
-  if (state.community) counts.imports=state.community.deliveries.filter(x=>x.status==='offered').length;
-  if (state.community) counts.community=[...state.community.servers,...(state.community.identities||[])].filter(x=>!x.approved && user.role==='owner').length+(state.community.plexRequests?.length||0)+(state.community.reviews?.length||0)+(state.community.fileReviews?.filter(x=>x.state==='pending').length||0);
-  if(user && !user.admin) counts.requests+=counts.queue;
-  counts.issues = state.issues.filter(i => i.status !== 'resolved').length;
+  const counts = {...state.requestTotals, ...state.navigationTotals};
   const item = ([k, [name, glyph]]) =>
     `<button data-action="nav" data-id="${k}" class="navItem ${k === route ? 'active' : ''}">${icon(glyph, 21)}${esc(name)}${Object.hasOwn(counts, k) ? `<span class="count">${counts[k] || ''}</span>` : ''}</button>`;
   // Opening the live stream can refresh the sidebar while a reader is tabbing to the source offer.
@@ -606,6 +614,7 @@ function restorePage() {
   render();
 }
 window.addEventListener('popstate',restorePage);
+let communityPending;
 function render() {
   searchObserver?.disconnect();
   searchObserver=undefined;
@@ -619,7 +628,7 @@ function render() {
   }
   if (route==='favorites' && shelfTab==='kobo' && state.kobo?.linked) {
     box.innerHTML=pageTitle(tr('Mon étagère'))+shelfFilters(state,shelfTab)+'<section class="koboShelf"></section>';
-    renderKobo(box.querySelector('.koboShelf'),{api,books,device:state.kobo,owner:state.canSetInterfaceDefault}).catch(report);
+    renderKobo(box.querySelector('.koboShelf'),{api,books,device:state.kobo}).catch(report);
     return;
   }
   if (route === 'browse' && fileView) {
@@ -637,9 +646,21 @@ function render() {
   else if (['requests', 'queue'].includes(route)) renderRequests();
   else if (route === 'issues') box.innerHTML = issuesView(state, tab);
   else if (route === 'series') loadSeries().catch(report);
-  else if (route === 'admin') box.innerHTML=overview(state);
+  else if (route === 'admin') {
+    box.innerHTML=state.overviewHTML || '';
+    const next=box.querySelector('time[data-next]');
+    if(next) next.textContent=date(Number(next.dataset.next));
+  }
   else if (route === 'imports') inbox.render(box,state,tab);
-  else if (route === 'community') box.innerHTML=communityView(state,tab);
+  else if (route === 'community') {
+    if (!state.communityHTML) {
+      box.innerHTML=localize('<p role="status">Chargement…</p>');
+      communityPending??=refresh().catch(report).finally(()=>{communityPending=null});
+      return;
+    }
+    box.innerHTML=communityView(state,tab);
+    hydrateCommunity(box,tab);
+  }
   else if (route === 'users') userDirectory(box,state);
   else if (route === 'services') connectionsView(box, state, tab);
 }
@@ -749,20 +770,6 @@ function renderRequests() {
   const taskId = open?.closest('[data-task]').dataset.task;
   const focused = open?.contains(document.activeElement);
   const current = focused && document.activeElement.dataset.action;
-  const candidates=state.requests.filter(r=>r.book.seriesId && ['waiting','pending','failed'].includes(r.status));
-  if (candidates.length && !seriesList.length && !state.checkedSeries) {
-    const currentState=state;
-    state.checkedSeries=true;
-    void ensureSeries().then(()=>{
-      if(state===currentState && ['queue','requests'].includes(route) && seriesList.length) renderRequests();
-    }).catch(report);
-  }
-  for (const r of candidates) {
-    const series=seriesById(r.book.seriesId);
-    const alias=series?.aliases?.find(a=>a.id===r.book.seriesId);
-    const pos=Number(r.book.seriesNumber)+(alias?.shift||0);
-    r.existingCopy=(r.book.seriesNumber && !alias?.partial && series?.volumes.find(v=>Number(v.number)===pos)?.copies?.[r.format])||null;
-  }
   box.innerHTML = requestsView(state, route === 'queue', tab) + (route==='requests'&&tab==='all'?followingView(state):'');
   if (!taskId) return;
   const menu = box.querySelector(`[data-task="${taskId}"] .taskMore`);
@@ -878,15 +885,17 @@ async function runSearch(restore=false) {
     if (!fileView) render();
   }
 }
-let cancelSuggestions, cancelSummary;
+let cancelSuggestions, cancelSummary, copyLookup;
 function stopSuggestions() {
+  copyLookup?.abort();
+  copyLookup = null;
   cancelSummary?.();
   cancelSummary = null;
   cancelSuggestions?.();
   cancelSuggestions = null;
 }
 modal.addEventListener('close', () => {
-  if (!modal.open && modal.querySelector('.accountSelection, [data-form="previewReaders"], [data-mcp-key], [data-kobo-key]')) modal.replaceChildren();
+  if (!modal.open && modal.querySelector('.accountSelection, [data-form="previewReaders"], [data-mcp-key], [data-kobo-key], [name="peerKey"]')) modal.replaceChildren();
   if (!modal.open) {
     stopSuggestions();
     if (modal.account) { modal.account.dispose(); modal.replaceChildren(); }
@@ -973,9 +982,9 @@ function details(b, f) {
     requested = pending(b, f);
   const differentEdition = have && b.isbn && have.book.isbn && !copies(b,f).some(c=>c.book.isbn===b.isbn);
   const mode=ruleFor(f,b);
-  const transfer = state.requests?.find(r=>r.book.id===b.id && r.format===f && r.status==='done' && r.external && !r.filename);
-  const recover = !have && transfer && mode!=='deny' && canKeepTorrentFile(state,transfer);
-  const pack = !have && state.requests?.find(r=>r.book.id===b.id && r.format===f && r.status==='waiting' && r.packReview);
+  const transfer = !have && state.requests?.find(r=>r.bookNotice && r.book.id===b.id && r.format===f);
+  const recover = transfer?.canPickTorrent && mode!=='deny';
+  const pack = transfer?.bookNotice==='pack';
   const suggest = state.user && state.prowlarr && !b.provisional && !recover && !have && !requested && mode !== 'deny';
   const ownMark = ownCopy(b, f);
   const d = dataId(b.id) + ` data-format="${f}"`;
@@ -1027,10 +1036,10 @@ function details(b, f) {
         return `<small class="inventoryNote ${stale?'danger':''}">${esc(originName(id))} · ${esc(last)}${sync.failed?tr(' · Échec de la dernière synchronisation'):sync.syncing?tr(' · Mise à jour en cours'):stale?tr(' · À actualiser'):''}</small>`;
       }).join('')}
     </div>` : ''}
-    ${!have && (transfer || pack) ? `<section class="packNote">
+    ${transfer ? `<section class="packNote">
       <strong>${pack?tr('Tome repéré dans une intégrale'):tr('Transfert terminé · Copie en bibliothèque à vérifier')}</strong>
       <small>${pack?tr('Plusieurs éditions sont possibles. Un administrateur doit confirmer le fichier.'):tr('Aucun fichier disponible ici pour le moment. ')+(transfer.imports.some(i=>i.status==='failed')?tr('Une livraison a échoué. '):'')+(recover?tr('Récupérez le fichier depuis qBittorrent sans relancer le torrent.'):tr('Un administrateur peut vérifier le transfert.'))}</small>
-      ${recover || pack && canKeepTorrentFile(state,pack) ? button('pickTorrent',tr('Choisir le fichier du tome'),'Download','primary',dataId((pack||transfer).id)):''}
+      ${recover ? button('pickTorrent',tr('Choisir le fichier du tome'),'Download','primary',dataId(transfer.id)):''}
     </section>`:''}
     ${bookSeries(b,f)}
     ${b.provisional && b.seriesId && b.seriesNumber ? localize`<div class="packNote"><strong>Fiche provisoire · Tome ${esc(b.seriesNumber)}</strong>
@@ -1093,9 +1102,13 @@ function details(b, f) {
       if(seriesBox.isConnected && seriesList.length) seriesBox.outerHTML=bookSeries(b,f);
     }).catch(report);
   }
-  if (delivery) void libraryActions(delivery, b, f, {
-    copies:copies(b,f), getState:()=>state, modal, api, openDialog, mutate, ruleFor, languageLabel, report, toast
-  }).catch(report);
+  if (delivery) {
+    copyLookup = new AbortController();
+    void libraryActions(delivery, b, f, {
+      copies:copies(b,f), getState:()=>state, modal, api, openDialog, mutate, ruleFor, languageLabel, report, toast,
+      signal:copyLookup.signal
+    }).catch(report);
+  }
   if (suggest) {
     modal.classList.add('withMatches');
     cancelSuggestions = showSuggestions(modal.querySelector('.bookMatches'), b, f, {
@@ -1155,19 +1168,14 @@ async function updateThread() {
   if (!form) return;
   const item = issueById(form.dataset.id);
   if (!item) return modal.close();
-  if (Number(form.dataset.updated) === item.updated) return;
-  const { events } = await api('issues/' + item.id);
-  if (!form.isConnected || !modal.open || issueById(item.id)?.updated !== item.updated) return;
-  // Keep the draft and keyboard focus while another person replies.
-  form.querySelector('#issueHistory').innerHTML = threadHistory(events, state.user);
-  const list = form.querySelector('.issueThread');
-  list.scrollTop = list.scrollHeight;
-  const stage=item.purgeAt?'archived':item.status;
-  if (form.dataset.status !== stage) {
-    form.querySelector('.issueCommands').innerHTML = threadCommands(item, state.user);
-    form.dataset.status = stage;
-  }
-  form.dataset.updated = item.updated;
+  if (Number(form.dataset.updated) === item.updated && form.delegated === item.delegated) return;
+  const token=Symbol();
+  form.threadRequest=token;
+  const query=new URLSearchParams({view:'thread',seen:form.threadCount||0,cursor:form.threadCursor||''});
+  const result=await api('issues/'+item.id+'?'+query);
+  if (!form.isConnected || !modal.open || form.threadRequest!==token ||
+    issueById(item.id)!==item || result.updated<Number(form.dataset.updated)) return;
+  updateIssueView(form,item,result);
 }
 let activityFilter = 'all',
   activityLimit = 12;
@@ -1184,6 +1192,11 @@ function updateActivity() {
       .find((el) => el.dataset.action === focus.action && el.dataset.id === focus.id)
       ?.focus({ preventScroll: true });
   modal.scrollTop = scroll;
+}
+function selfForm(kind,title,focusMail=false) {
+  return adminForm('self',title,kind==='profile',null,{service:'',params:[kind],setup:form=>{
+    if (focusMail) form.elements.address.focus();
+  }});
 }
 function profile() {
   if (!state.user) return login();
@@ -1272,98 +1285,79 @@ function filters() {
     <div class="actions">${button('clear', tr('Réinitialiser'))}${submit(tr('Appliquer les filtres'), 'Check')}</div></form>`
   );
 }
-function editService(id) {
+async function adminForm(id, title, wide = true, wrap = null, options = {}) {
+  const account = state.user.id, importing = id === 'destination';
+  const display = (html) => openDialog(title, html, wide, options.service ?? (wrap || id === 'mailTemplate' ? '' : id), importing);
+  display(localize('<p role="status">Chargement…</p>'));
+  const version = dialogVersion;
+  const parts = importing ? [id,options.service] : [id,...(options.params || [])];
+  const path = 'forms/' + parts.map(encodeURIComponent).join('/') + (options.query?'?'+new URLSearchParams(options.query):'');
+  const current = () => modal.open && version === dialogVersion && state.user?.id === account;
+  let result;
+  try {
+    result = await api(path);
+  } catch (error) {
+    if (!current()) return;
+    display('');
+    throw error;
+  }
+  if (!current()) return;
+  if (options.open) return options.open(result);
+  if(result.title) title=result.title;
+  display(wrap ? wrap(result.html) : result.html);
+  const form = modal.querySelector('form');
+  if (options.setup) options.setup(form,result);
+  refreshLibraryPicker(form);
+  if (id === 'mailTemplate') {
+    modal.classList.add('mailEditor');
+    form.mailDefaults = result.defaults;
+    previewEditor(form,api);
+  }
+  if (id === 'smtp') updateSender(form);
+  if (id === 'simulate') initializeSimulation(form,state,options.user);
+  if (importing) {
+    initializeRouting(form,state,result);
+    if(options.help) form.querySelector('.importSettings').open=true;
+  }
+  if (id === 'oidc' && !form.elements.base.value) {
+    form.elements.base.value = location.origin;
+    form.querySelector('#callbackUrl').textContent = location.origin + '/api/oidc/callback';
+  }
+  const time = modal.querySelector('time[data-synced]');
+  if (time) time.textContent = date(Number(time.dataset.synced));
+}
+async function editService(id) {
   const item = state.services.find((s) => s.id === id);
   const library = item.group === 'Bibliothèques';
-  if (id === 'torrent') return openDialog(item.name, torrentForm(item.config, state.incomingConfigured, item.alternative), true, torrentLogoId(item.config.client));
-  openDialog(
-    item.name,
-    localize`${library?'':`<p>${esc(item.help)}</p>`}<form data-form="service" ${dataId(id)}>
-    <label class="check"><input type="checkbox" name="enabled" ${item.config.enabled ? 'checked' : ''}> ${library ? tr('Synchroniser le catalogue') : tr('Activer cette connexion')}</label>
-    ${id === 'prowlarr' ? localize`<label class="check"><input type="checkbox" name="distantResults" ${item.config.distantResults ? 'checked' : ''}> Autoriser les lecteurs à afficher les résultats écartés</label>
-      <small>En cas de doute sur le titre, le tome ou l’auteur, la validation reste obligatoire par défaut. Pour permettre à un lecteur de confirmer lui-même le fichier, ouvrez Utilisateurs → Autorisations. La langue, le format et les sources autorisées restent respectés.</small>` : ''}
-    ${id === 'hardcover' ? localize`<label class="check"><input type="checkbox" name="series" ${item.config.series !== false ? 'checked' : ''}> Compléter les séries à l’ouverture</label>
-      <small>Lectivane recherche la série, l’auteur ou l’ISBN sur Hardcover. Les résultats par langue sont conservés pendant 24 h.</small>` : ''}
-    ${library ? localize`<label class="check"><input type="checkbox" name="shareFiles" ${item.config.shareFiles ? 'checked' : ''}> Autoriser les lecteurs à récupérer les fichiers</label>
-      <small>Téléchargement et envoi à l’adresse du profil, selon les formats autorisés. Les administrateurs ont déjà accès aux fichiers.</small>` : ''}
-    ${item.fields
-      .map(([k, label, type]) => {
-        const secret = type === 'password';
-        if (library && type === 'url') return libraryField(k, label, item.config[k]);
-        if (['komga','audiobookshelf','kavita','jellyfin'].includes(id) && k === 'libraryId')
-          return libraryPicker(id,item.config.libraryId);
-        if (library && ['grimmory','bookorbit'].includes(id) && ['username', 'password'].includes(k))
-          label += ' OPDS';
-        return field(
-          k,
-          label,
-          type,
-          secret ? '' : item.config[k],
-          secret
-            ? 'autocomplete="new-password" placeholder="' +
-                (item.config[k] ? tr('Déjà renseigné · vide pour conserver') : '') +
-                '"'
-            : 'autocomplete="off"'
-        );
-      })
-      .join('')}
-    ${library ? readerLogin(item) + syncFields(item.config) + `<div id="testResult" role="status"></div><div class="actions">${button('testLibrary', tr('Tester la connexion'), 'Radio', '', dataId(id))}${submit(tr('Enregistrer'), 'Check')}</div>` : id==='comicvine' ? `<div id="testResult" role="status"></div><div class="actions">${button('testConnection',tr('Tester la clé'),'Radio')}${submit(tr('Enregistrer'),'Check')}</div>` : submit(tr('Enregistrer'), 'Check')}</form>`,
-    library || ['hardcover', 'google', 'comicvine'].includes(id),
-    id
-  );
+  if (id === 'torrent') {
+    openDialog(item.name,localize('<p role="status">Chargement…</p>'),true,torrentLogoId(item.config.client));
+    const version=dialogVersion;
+    const profiles=await api('torrent/setup');
+    if(modal.open && version===dialogVersion) openDialog(item.name,torrentForm(profiles),true,torrentLogoId(profiles.client));
+    return;
+  }
+  return adminForm(id,item.name,library || ['hardcover','google','comicvine'].includes(id));
 }
 function completeAddresses(form) {
   for (const field of form.querySelectorAll('[data-library-address]'))
     field.value = completeLibraryURL(field.value);
 }
-const extSelect = (f) =>
-  select('ext', tr('Type de fichier'), {
-    '': tr('Détection automatique'),
-    ...Object.fromEntries(
-      (f === 'book'
-        ? ['epub', 'pdf', 'mobi', 'azw3', 'fb2', 'txt', 'cbz', 'cbr', 'zip']
-        : ['mp3', 'm4b', 'm4a', 'flac', 'ogg', 'opus', 'wav', 'zip']
-      ).map((e) => [e, e.toUpperCase()])
-    ),
-  });
-function manualSource(source, r) {
-  const target = $('#manualSource');
-  const config = state.services.find((s) => s.id === source);
-  if (config && !config.config.enabled) {
-    target.innerHTML = button('service', tr('Configurer ') + config.name, 'Settings', '', dataId(source));
-    return;
-  }
-  target.innerHTML =
-    {
-      web:
-        field('url', tr('Adresse directe du fichier'), 'url', '', 'required placeholder="https://…"') +
-        extSelect(r.format),
-      torrent: field('url', tr('Lien magnet ou URL du torrent'), 'text', '', 'required'),
-      usenet: field('url', tr('URL du fichier NZB'), 'url', '', 'required'),
-      webshare:
-        field('ident', tr('Identifiant du fichier Webshare'), 'text', '', 'required') + extSelect(r.format),
-      irc: field('pack', tr('Numéro de pack XDCC'), 'number', '', 'required min="1"'),
-      soulseek:
-        field('username', tr('Utilisateur Soulseek'), 'text', '', 'required') +
-        field('filename', tr('Chemin partagé exact'), 'text', '', 'required') +
-        field('size', tr('Taille en octets'), 'number', '', 'required min="1"'),
-    }[source] + submit(r.status === 'pending' ? tr('Approuver et lancer') : tr('Lancer le transfert'), 'Download');
+function manualSource(source) {
+  const box = $('#manualSource');
+  const template = [...box.parentElement.querySelectorAll('template[data-manual]')].find(t => t.dataset.manual === source);
+  box.replaceChildren(...(template ? [template.content.cloneNode(true)] : []));
 }
-const requestTitle = r => formatEdition(r.book,r.format).title;
 function choose(r) {
-  const panel = localize`${r.proposal ? localize`<div class="service"><strong>Fichier proposé · ${sourceLabel[r.source]}</strong>${r.distantProposal ? localize('<small class="authorCaution">Correspondance éloignée · Vérifiez le titre, l’auteur et le tome.</small>') : ''}<small>${esc(r.proposal)}</small>${button('acceptOffer', tr('Examiner ce fichier'), 'ChevronRight', 'primary', dataId(r.id))}</div>` : ''}
-    <form data-form="releases" class="line" ${dataId(r.id)}>
-      <input type="search" name="q" value="${esc(requestTitle(r))}" aria-label="Recherche de fichiers" maxlength="160" required>
-      ${submit(tr('Rechercher'), 'Search')}
-    </form>
-    <div id="results"></div>
-    ${state.user.admin?localize`<details><summary>Indiquer une source manuellement</summary><form data-form="start" ${dataId(r.id)}>
-      ${select('source', tr('Source'), sourceLabel, 'web')}<div id="manualSource"></div></form></details>
-    <div class="actions">${r.status === 'pending' ? button('approve', tr('Approuver sans lancer'), 'Check', '', dataId(r.id)) : ''}${button('complete', tr('Déjà obtenu'), 'BookMarked', '', dataId(r.id))}</div>`:''}`;
-  openDialog(tr('Choisir une source'), sourceLayout(panel, r.book, r.format, r.language, r.note), true);
-  if (state.user.admin) manualSource('web', r);
-  if (canKeepTorrentFile(state,r)) checkPacks(r).catch(report);
-  else if (!r.proposal) loadReleases(r.id, requestTitle(r)).catch(report);
+  if (!r) return refresh();
+  return adminForm('request',tr('Choisir une source'),true,
+    html => sourceLayout(html,r.book,r.format,r.language,r.note), {
+      params:['choose',r.id],
+      setup(form,result) {
+        if ($('#manualSource')) manualSource('web');
+        if (result.pack) checkPacks(r.id,result.proposed).catch(report);
+        else if (!result.proposed) loadReleases(r.id,form.elements.q.value).catch(report);
+      },
+    });
 }
 let currentSearch = 0;
 
@@ -1403,8 +1397,8 @@ async function simulateRouting(form) {
   out.textContent=tr('Vérification des règles…');
   try {
     if(!data.filename.trim()) throw new Error(tr('Indiquez un nom de fichier ou choisissez un exemple.'));
-    const result=await api('routing/preview',data);
-    if(form.isConnected && current===form.simulation) out.innerHTML=previewResult(result,data.user,!!data.draft);
+    const result=await api('routing/preview',{...data,render:true});
+    if(form.isConnected && current===form.simulation) out.innerHTML=result.html;
   } catch(e) {
     if(form.isConnected && current===form.simulation) out.innerHTML=`<p class="danger">${esc(e.message)}</p>`;
   }
@@ -1527,14 +1521,14 @@ function backToFiles() {
   previousResult.trigger?.focus({ preventScroll: true });
   previousResult = null;
 }
-async function checkPacks(r) {
+async function checkPacks(id,proposed) {
   const box=$('#results');
   box.innerHTML=localize`<div class="loading">${icon('LoaderCircle',17)} Vérification des intégrales dans qBittorrent…</div>`;
   const no=++currentSearch;
   let found;
   try {
-    const {files}=await api('torrent/files?request='+r.id);
-    found=files.length>0;
+    const result=await api('torrent/files?view=available&request='+id);
+    found=result.available;
   } catch(e) {
     if(no===currentSearch && box.isConnected && modal.open) box.textContent=e.message;
     return;
@@ -1542,8 +1536,8 @@ async function checkPacks(r) {
   if(no!==currentSearch || !box.isConnected || !modal.open) return;
   if(found) box.innerHTML=localize`<section class="packNote"><strong>Intégrale déjà téléchargée</strong>
     <small>Vérifiez l’édition proposée ou recherchez une autre source ci-dessus.</small>
-    ${button('pickTorrent',tr('Vérifier le tome'),'BookOpen','primary',dataId(r.id))}</section>`;
-  else if(!r.proposal) await loadReleases(r.id,requestTitle(r));
+    ${button('pickTorrent',tr('Vérifier le tome'),'BookOpen','primary',dataId(id))}</section>`;
+  else if(!proposed) await loadReleases(id,$('#modal [data-form=releases] input[name=q]').value);
   else box.textContent=tr('Aucun tome correspondant dans les intégrales.');
 }
 
@@ -1611,11 +1605,12 @@ async function lookupVolume(form,refresh=false) {
   form.items=[];
   panel.innerHTML=localize`<p>${icon('LoaderCircle',17)} Recherche des éditions${number?tr(' du tome ')+esc(number):''}…</p>`;
   try {
-    const data=await api(origin?'library/editions':'series/references',{id,format,number,origin,revision,...query,...(!origin&&refresh?{refresh:true}:{})},controller.signal);
+    const data=await api(origin?'library/editions':'series/references',{id,format,number,origin,revision,render:true,...query,...(!origin&&refresh?{refresh:true}:{})},controller.signal);
     if(!form.isConnected || controller.signal.aborted) return;
     form.items=data.books;
     form.lookupID=data.lookup;
-    panel.innerHTML=(data.cached?'<small>'+esc(tr('Fiches déjà connues de Lectivane. Relancez la recherche pour interroger les sources.'))+'</small>':'')+referenceResults(data.books,data.errors,!!origin || !!state.user.admin,format,!!origin);
+    panel.innerHTML=data.html;
+    panel.querySelectorAll('.volumeArt').forEach((slot,i)=>{slot.innerHTML=cover(data.books[i],format);});
   } catch(e) {
     if(!controller.signal.aborted && form.isConnected) panel.textContent=e.message;
   }
@@ -1623,20 +1618,26 @@ async function lookupVolume(form,refresh=false) {
 async function click(el) {
   const { action: a, id, format: f, ticket } = el.dataset;
   const b = books.get(id);
-  if(a.startsWith('kobo-'))return koboClick(el,state,{api,openDialog,modal,refresh,mutate,showShelf:()=>{
+  if(a.startsWith('kobo-'))return koboClick(el,state,{api,adminForm,openDialog,modal,refresh,mutate,showShelf:()=>{
     shelfTab='kobo';
     navigate('favorites');
   }});
   if(a.startsWith('inbox-') && route==='imports')return inbox.click(el,box,state,tab,{openDialog,navigate});
-  if(a.startsWith('cm-'))return communityClick(el,state,{api,openDialog,mutate,navigate,toast,refresh,modal});
+  if(a.startsWith('cm-'))return communityClick(el,state,{api,openDialog,adminForm,mutate,navigate,toast,refresh,modal});
   if(a.startsWith('mcp-')&&a!=='mcp-off')return reviewAction(el,state,{api,modal,refresh,toast});
   switch (a) {
     case 'source-check':
       updatePolicy(el.form,el.dataset.check);
       el.form.dispatchEvent(new Event('input',{bubbles:true}));
       return;
-    case 'deposits':return showDeposits(state,{api,openDialog,modal,refresh});
-    case 'mcp': return route==='library'?showMCP(state,{api,openDialog,modal}):showConnector(state.mcp,{modal,openDialog});
+    case 'deposits':return adminForm('deposits',tr('Importer dans Lectivane'),true,null,{service:'',setup:(_,data)=>showDeposits(data,{api,modal,refresh})});
+    case 'mcp': {
+      if(route==='library')return showMCP(state,{api,openDialog,modal});
+      const version=dialogVersion, account=state.user.id, page=route;
+      const setup=await api('mcp/setup');
+      if(version===dialogVersion && page===route && account===state.user?.id && state.mcp) showConnector(setup,{modal,openDialog});
+      return;
+    }
     case 'openAnalysis': return showMCP(state,{api,openDialog,modal});
     case 'mcp-off': return mutate('mcp/access',{mode:'off'},tr('Accès MCP désactivé'));
     case 'menu':
@@ -1694,15 +1695,15 @@ async function click(el) {
       toast(tr('Rapprochement automatique réactivé'));
       break;
     case 'seriesMerge':
-      openDialog(tr('Fusionner deux séries'),mergeSeriesForm(seriesList,seriesById(id)));
-      break;
     case 'seriesUndo':
-      openDialog(tr('Dissocier cette série ?'),localize`<form data-form="seriesUndo" ${dataId(seriesOptions.id)}><input type="hidden" name="source" value="${esc(id)}"><p>Les deux séries retrouveront leur numérotation d’origine. Les demandes sont conservées.</p>${submit(tr('Dissocier'),'Link2')}</form>`);
-      break;
+      return adminForm('series',tr('Séries'),false,null,{service:'',query:a==='seriesUndo'?
+        {action:'undo',id:seriesOptions.id,source:id}:{action:'merge',id}});
     case 'editEdition': {
       const copy=editableCopy(el.dataset);
-      openDialog(tr('Corriger l’édition'),editionEditor(state,copy,originName(copy.origin)),true);
-      await lookupVolume(modal.querySelector('[data-form="volumeLookup"]'));
+      await adminForm('references',tr('Corriger l’édition'),true,null,{service:'',query:{id,format:f,origin:copy.origin,revision:copy.book.editionRevision||''},setup:()=>{
+        modal.querySelector('[data-current-edition]').outerHTML=editionCard(copy.book,f,tr('Édition actuelle · ')+originName(copy.origin));
+        void lookupVolume(modal.querySelector('[data-form="volumeLookup"]'));
+      }});
       break;
     }
     case 'compareEdition':
@@ -1721,8 +1722,7 @@ async function click(el) {
       if(version!==dialogVersion) return;
       const s=seriesById(id);
       if(!s) throw new Error(tr('Actualisez la liste des séries.'));
-      openDialog(tr('Rechercher la fiche du tome'),referenceForm(state,s,el.dataset.number,f||'book'),true);
-      await lookupVolume(modal.querySelector('form'));
+      await adminForm('references',tr('Rechercher la fiche du tome'),true,null,{service:'',query:{id,format:f||'book',number:el.dataset.number},setup:form=>lookupVolume(form)});
       break;
     }
     case 'linkVolume': {
@@ -1735,35 +1735,20 @@ async function click(el) {
     }
     case 'seriesEdit':
     case 'seriesAttach':
-    case 'seriesTitle': {
-      const attaching = a === 'seriesAttach';
-      const version = dialogVersion;
-      if (attaching) {
-        const data = await api('series');
-        if (version !== dialogVersion || !modal.open) return;
-        seriesList = data.series;
-      }
-      const link = attaching && linkFor(id);
-      const s = seriesById(attaching ? link?.id || b.seriesId : id);
-      openDialog(attaching ? tr('Rattacher à une série') : a === 'seriesTitle' ? tr('Préciser le titre') : s ? tr('Modifier la série') : tr('Ajouter une série'),
-        seriesForm(seriesList,s,attaching ? b : null,el.dataset.number,link),true);
-      break;
-    }
+    case 'seriesTitle':
     case 'seriesUnlink':
     case 'seriesReset': {
-      const unlink = a === 'seriesUnlink';
-      const s = unlink ? linkFor(id) : seriesById(id);
-      openDialog(unlink ? tr('Retirer ce rattachement ?') : tr('Réinitialiser la série ?'),
-        localize`<form data-form="seriesReset" ${dataId(unlink ? id : '')}>
-        <input type="hidden" name="name" value="${esc(s.name)}"><input type="hidden" name="number" value="${esc(s.number)}">
-        <p>${esc(s.name)} · ${unlink ? tr('Ce livre retrouvera ses métadonnées d’origine.') : tr('Le total et les rattachements manuels seront retirés pour tous les lecteurs.')} Les livres et les demandes seront conservés.</p>
-        ${submit(tr('Confirmer'),'Check')}</form>`);
-      break;
+      const action=a.slice(6).toLowerCase();
+      const query=['attach','unlink'].includes(action)?{action,book:id}:{action,id:id||''};
+      if(action==='title') query.number=el.dataset.number;
+      return adminForm('series',tr('Séries'),!['unlink','reset'].includes(action),null,{service:'',query});
     }
     case 'seriesRequest': {
       const kind = seriesOptions.f==='audio'?'audio':'book';
-      openDialog(tr('Demander les tomes'),seriesRequestForm(seriesById(id),kind,el.dataset.number,noteField,requestMail(kind,seriesById(id)),state),true);
-      break;
+      return adminForm('volumes',tr('Demander les tomes'),true,null,{service:'',
+        query:{id,format:kind,number:el.dataset.number||''},setup:form=>{
+          form.querySelector('[data-volume-delivery]').innerHTML=requestMail(kind,seriesById(id)).replace(tr('ce livre'),tr('chaque tome'));
+        }});
     }
     case 'all':
       navigate('browse');
@@ -1820,12 +1805,10 @@ async function click(el) {
       navigate('services',id);
       break;
     case 'simulate':
-      openDialog(tr('Simuler un parcours'),simulationForm(state,id),true);
-      modal.querySelector('form').oninput=e=>invalidateSimulation(e.currentTarget);
-      break;
+      return adminForm('simulate',tr('Simuler un parcours'),true,null,{service:'',user:id});
     case 'simulateExample':
     case 'simulateDraft':
-      if(a==='simulateExample') simulationExample(el.form,id);
+      if(a==='simulateExample') simulationExample(el);
       await simulateRouting(el.form);
       break;
     case 'failedDeliveries':
@@ -1903,12 +1886,14 @@ async function click(el) {
       break;
     case 'discovery':
     case 'defaultDiscovery':
-      openDialog(
-        a === 'discovery' ? tr('Découverte et langue') : tr('Accueil par défaut du serveur'),
-        discoveryForm(state, a === 'defaultDiscovery'),
-        true
-      );
-      if(a==='defaultDiscovery') drawSelection(modal.querySelector('form'));
+      if(a==='defaultDiscovery'){
+        return adminForm('home',tr('Accueil par défaut du serveur'),true,
+          html=>discoveryForm(state,true,html),{service:'',setup:form=>{
+            prepareHighlights(form);
+            drawSelection(form);
+          }});
+      }
+      openDialog(tr('Découverte et langue'),discoveryForm(state,false),true);
       break;
     case 'refreshRanking':
       await loadSelection(el.form,true);
@@ -1936,27 +1921,16 @@ async function click(el) {
       profile();
       break;
     case 'closeAccount':
-      openDialog(tr('Supprimer mon compte'), removalForm(state));
-      break;
+      return selfForm('delete',tr('Supprimer mon compte'));
     case 'security':
       return securityPanel({modal,openDialog,api});
     case 'changePass':
-      openDialog(
-        tr('Changer de mot de passe'),
-        `<form data-form="password">${passwordField('current', tr('Mot de passe actuel'), true)}${passwordField('password', tr('Nouveau mot de passe'))}${submit(tr('Enregistrer'))}</form>`
-      );
-      break;
+      return selfForm('password',tr('Changer de mot de passe'));
     case 'personalMail':
     case 'personal':
-      openDialog(tr('Personnaliser mon profil'), personalForm(state), true);
-      if (a === 'personalMail') modal.querySelector('[name="address"]').focus();
-      break;
+      return selfForm('profile',tr('Personnaliser mon profil'),a==='personalMail');
     case 'rename':
-      openDialog(
-        tr('Changer mon identifiant'),
-        localize`<p>Votre identifiant de connexion actuel est <b>${esc(state.user.name)}</b>. Vos favoris et demandes seront conservés. Les autres sessions seront fermées.</p><form data-form="rename">${field('name', tr('Nouvel identifiant'), 'text', state.user.name, 'minlength="2" maxlength="50" autocomplete="username" required')}${passwordField('current', tr('Mot de passe actuel'), true)}${submit(tr('Modifier mon identifiant'), 'Check')}</form>`
-      );
-      break;
+      return selfForm('rename',tr('Changer mon identifiant'));
     case 'notifications':
       activityFilter = 'all';
       activityLimit = 12;
@@ -1973,11 +1947,10 @@ async function click(el) {
       updateActivity();
       break;
     case 'readAll': {
-      const seen = [...state.requests, ...state.issues, ...(state.community?.deliveries||[]).filter(d=>d.notify)].reduce((n, r) => Math.max(n, lastUpdate(r)), 0);
+      const seen = Math.max(state.requestActivity.latest, state.inboxActivity.latest);
       if (seen) {
         await api('activity/read', { seen });
-        state.profile.seen = seen;
-        updateActivity();
+        await refresh();
       }
       break;
     }
@@ -2018,14 +1991,18 @@ async function click(el) {
       const draft=el.closest('.featureSettings') ? {form:el.form,scroll:modal.scrollTop} : null;
       if ((draft?.form.elements.highlightProvider.value ?? state.highlights?.source)==='local') return;
       const back=draft?button('backArt',tr('Retour aux réglages'),'ArrowLeft','link'):'';
-      openDialog(tr('Modifier la une'),back+artworkForm(b,state.highlights),true);
+      const version=dialogVersion, account=state.user.id;
+      const result=await api('forms/artwork?id='+encodeURIComponent(b.id));
+      if(version!==dialogVersion || state.user?.id!==account) return;
+      openDialog(tr('Modifier la une'),back+result.html,true);
+      const form=modal.querySelector('form');
+      form.draft=draft;
+      prepareArtwork(form,b,state.highlights,result.hash);
       if (a==='searchArtBook') {
-        modal.querySelector('.artWeb').open=true;
-        const field=modal.querySelector('[name="artQuery"]');
-        field.focus();
-        field.select();
+        form.querySelector('.artWeb').open=true;
+        form.elements.artQuery.focus();
+        form.elements.artQuery.select();
       }
-      modal.querySelector('form').draft=draft;
       break;
     }
     case 'backArt':
@@ -2045,9 +2022,9 @@ async function click(el) {
       await openIssue(id);
       break;
     case 'archiveIssue': {
-      const item=issueById(id);
-      if (!item?.delegated || item.status!=='resolved') return toast(tr('Ce signalement est indisponible.'));
-      openDialog(item.purgeAt?tr('Restaurer le signalement'):tr('Archiver le signalement'), issueArchiveForm(item));
+      const item=issueById(id), {op,updated}=el.dataset;
+      if (!item || !op) return toast(tr('Ce signalement est indisponible.'));
+      openDialog(op==='restore'?tr('Restaurer le signalement'):tr('Archiver le signalement'), issueArchiveForm({...item,archiveAction:op,updated}));
       break;
     }
     case 'shelfTab':
@@ -2106,22 +2083,15 @@ async function click(el) {
       break;
     }
     case 'importReaders':
-      openDialog(tr('Importer des utilisateurs'), importSources(state), true);
-      break;
+      return adminForm('directory',tr('Importer des utilisateurs'),true,null,{service:'',params:['list'],setup:()=>directoryLogos(modal)});
     case 'librariesForReaders':
       navigate('services','libraries');
       break;
     case 'loadReaders': {
-      const source=directoryServer(state,id);
-      openDialog(tr('Accéder à la liste des utilisateurs'),credentialsForm(source),true);
-      break;
+      return adminForm('directory',tr('Accéder à la liste des utilisateurs'),true,null,{service:'',params:[id],setup:directoryLogos});
     }
     case 'newUser':
-      openDialog(
-        tr('Ajouter un compte'),
-        `<form data-form="users"><div class="fieldGrid">${username()}${passwordField()}</div>${accountRoleFields(state)}${approvalFields({},true,!!state.community?.owner)}${submit(tr('Créer le compte'))}</form>`, true
-      );
-      break;
+      return adminForm('account',tr('Ajouter un compte'),true,null,{service:'',params:['new']});
     case 'editUser': {
       const u = state.users.find((u) => u.id === Number(id));
       openDialog(
@@ -2137,39 +2107,40 @@ async function click(el) {
     }
     case 'linkAccount': {
       const unlink = state.user.oidcManaged === 0;
-      openDialog(
-        unlink ? tr('Dissocier mon identité OIDC') : tr('Associer mon identité OIDC'),
-        `<p>${unlink ? tr('Les sessions OIDC de ce compte seront fermées.') : tr('Confirmez votre mot de passe local, puis connectez-vous à votre fournisseur pour conserver votre bibliothèque et vos demandes.')}</p>
-        <form data-form="${unlink ? 'unlink' : 'link'}">${passwordField('password', tr('Mot de passe actuel'), true)}${submit(unlink ? tr('Dissocier') : tr('Continuer'), 'ShieldCheck')}</form>`
-      );
-      break;
+      return selfForm(unlink?'unlink':'link',unlink?tr('Dissocier mon identité OIDC'):tr('Associer mon identité OIDC'));
+    }
+    case 'peerShares':
+      return adminForm('peer',tr('Partager avec une autre instance'),false,null,{service:''});
+    case 'peerCopy': {
+      const input=modal.querySelector('[name=peerKey]');
+      if (!input) return;
+      try {
+        await navigator.clipboard.writeText(input.value);
+        toast(tr('Clé copiée'));
+      } catch {
+        input.focus();
+        input.select();
+        toast(tr('Copiez la ligne sélectionnée.'));
+      }
+      return;
     }
     case 'coverCache':
     case 'coverPreview': {
       const current = dialogVersion, preview = a === 'coverPreview';
-      const snapshot = await api('cover-cache', {action:'preview'});
+      const {html} = await api('cover-cache', {action:'preview',view:preview?'confirm':'settings'});
       if (current !== dialogVersion || preview && !modal.open) break;
-      openDialog(preview ? tr('Vider le cache des jaquettes ?') : tr('Cache des jaquettes'),
-        preview ? cachePreview(snapshot) : cachePanel(snapshot));
+      showCoverCache(modal,openDialog,preview ? tr('Vider le cache des jaquettes ?') : tr('Cache des jaquettes'),html);
       break;
     }
     case 'oidc':
-      openDialog('OpenID Connect', oidcForm(state.oidc), true, 'oidc');
-      break;
+      return adminForm('oidc', 'OpenID Connect');
     case 'smtp':
-      openDialog(tr('Envoi par mail'), smtpForm(state.mail), true, 'smtp');
-      break;
+      return adminForm('smtp', tr('Envoi par mail'));
     case 'mailTemplate':
-      openDialog(tr('Modèle du mail'), mailEditor(state.mailTemplate), true);
-      modal.classList.add('mailEditor');
-      previewEditor(modal.querySelector('form'),api);
-      break;
+      return adminForm('mailTemplate',tr('Modèle du mail'));
     case 'restoreMail':
-      for (const [k,v] of Object.entries(state.mailTemplate.defaults)) el.form.elements[k].value = v;
+      for (const [k,v] of Object.entries(el.form.mailDefaults)) el.form.elements[k].value = v;
       el.form.dispatchEvent(new Event('input'));
-      break;
-    case 'emailBook':
-      openDialog(tr('Envoi par mail'), mailForm(task(id), state));
       break;
     case 'sampleMail':
     case 'testConnection': {
@@ -2207,15 +2178,8 @@ async function click(el) {
       }
       break;
     }
-    case 'destination': {
-      const c=state.destinations.find(c=>c.id===id);
-      const config=state.services.find(s=>s.id===id)?.config||{};
-      openDialog(tr('Classement et destinations'),destinationForm(c,config.url,state.classification,
-        inventoryOptions(id,config),draftSimulation(state)),true,id,true);
-      initializeRouting(modal.querySelector('form[data-form="destination"]'),config,c.folder);
-      if(el.dataset.importHelp) modal.querySelector('.importSettings').open=true;
-      break;
-    }
+    case 'destination':
+      return adminForm('destination',tr('Classement et destinations'),true,null,{service:id,help:el.dataset.importHelp});
     case 'inventoryChoices':
       await inventoryChoices(el.form);
       break;
@@ -2246,77 +2210,50 @@ async function click(el) {
       break;
     case 'pickTorrent': {
       const r=task(id);
-      if(!canKeepTorrentFile(state,r)) return;
+      if(!r?.canPickTorrent) return;
       const title=r.status==='done'?tr('Choisir le fichier du tome'):tr('Vérifier le tome');
       openDialog(title,localize('<p role="status">Lecture des fichiers terminés dans qBittorrent…</p>'));
       const version=dialogVersion;
       try {
-        const {files}=await api('torrent/files?request='+r.id);
-        if(modal.open && version===dialogVersion) openDialog(title,files.length?torrentChoiceForm(r,files):
-          localize('<p>Aucun fichier terminé ne correspond au numéro demandé. Vous pouvez rechercher une autre source.</p>')+button('choose',tr('Choisir la source'),'Search','',dataId(id)),true);
+        const {html}=await api('torrent/files?view=choice&request='+r.id);
+        if(modal.open && version===dialogVersion) {
+          openDialog(title,html,true);
+          showFileSizes(modal);
+        }
       } catch(err) {
         if(modal.open && version===dialogVersion) openDialog(title,'<p>'+esc(err.message)+'</p>');
       }
       break;
     }
-    case 'sendFile': {
-      const r = task(id);
-      const allowed = state.destinations.filter((c) => canSend(c, r));
-      openDialog(
-        tr('Importer un fichier'),
-        localize`<p>${esc(r.book.title)} · ${printNames[r.category]||formatName[r.format]}</p>
-        <form data-form="sendFile" ${dataId(id)}>
-        ${select('target', tr('Destination'), Object.fromEntries(allowed.map((c) => [c.id, targets[c.id]])))}
-        ${r.external && !r.filename ? externalFileField(r, state) : ''}
-        <small>Avant une nouvelle tentative, vérifiez que le livre est absent du catalogue distant. Le téléchargement sera conservé.</small>
-        ${submit(tr('Envoyer le fichier'), 'ArrowUpRight')}</form>`
-      );
-      break;
-    }
     case 'storage': {
       openDialog(tr('Faire de la place'),localize`<p role="status">Vérification en cours…</p>`);
       const version=dialogVersion;
-      const items=await api('library/space');
+      const {html}=await api('library/space?view=form');
       if(version!==dialogVersion || !modal.open) return;
-      openDialog(tr('Faire de la place'), spacePreview(items,state.serverManagers));
+      openDialog(tr('Faire de la place'),html);
+      showFileSizes(modal);
+      for(const row of modal.querySelectorAll('.spaceList [data-origin]')) {
+        const {origin}=row.dataset;
+        row.innerHTML=libraryLogo(origin)+' '+esc(originName(origin));
+      }
       const form=modal.querySelector('form');
-      if(form) {form.candidates=items;spaceTotal(form);}
+      if(form) spaceTotal(form);
       return;
     }
     case 'archiveLabels':
-      openDialog(tr('Classer les archives'), archiveForm(state),true);
-      break;
+      return adminForm('archives',tr('Classer les archives'),true,null,{service:''});
     case 'classification':
-      openDialog(tr('Classement des demandes'),classificationForm(state.classification),true);
-      break;
-    case 'classify': {
-      const r=task(id), rules=state.users.find(u=>u.id===r.user_id)?.rules;
-      const options=Object.fromEntries(Object.entries(printNames).filter(([k])=>permission(rules,k)!=='deny'));
-      openDialog(tr('Classer la demande'),`<form data-form="classify" ${dataId(id)}>
-        <h3>${esc(r.book.title)}</h3><small>${esc(r.book.author)} · ${esc(r.name)}</small>
-        ${r.chosenLabel||r.proposal?`<small>${esc(r.chosenLabel||r.proposal)}</small>`:''}
-        <input type="hidden" name="updated" value="${r.updated}">
-        ${select('category',tr('Type de livre'),{'':tr('Choisir un type'),...options},r.category==='review'?'':r.category,true)}
-        <small>${r.status==='done'?tr('Les imports et l’envoi par mail prévus seront lancés dès la confirmation.'):tr('Ce choix s’applique uniquement à cette demande. Vous pourrez ensuite valider le fichier.')}</small>
-        ${submit(tr('Confirmer le classement'),'Check')}</form>`);
-      break;
-    }
+      return adminForm('classification',tr('Classement des demandes'),true,null,{service:''});
     case 'webhook':
-      openDialog(tr('Notifications'), webhookForm(state.webhook), true, 'webhook');
-      break;
+      return adminForm('webhook', tr('Notifications'));
     case 'scheduler':
-      openDialog(
-        tr('Réglages de la file'),
-        localize`<form data-form="scheduler">
-        <label class="check"><input type="checkbox" name="paused" ${state.paused ? 'checked' : ''}> Suspendre les nouveaux transferts</label>
-        <small>Les transferts en cours, les imports et le suivi des clients externes continuent.</small>
-        ${field('parallel', tr('Transferts Web, IRC et Webshare simultanés'), 'number', state.scheduler.parallel, 'required min="1" max="8"')}
-        ${submit(tr('Enregistrer'), 'Check')}</form>`
-      );
-      break;
+      return adminForm('scheduler',tr('Réglages de la file'),false,null,{service:''});
     case 'policy':
     case 'manage-account':
-      return openAccountCenter(state,Number(id),el.dataset.section||'requests',{api,openDialog,modal,refresh,toast,report});
+      return adminForm('account',tr('Gestion du compte'),true,null,{
+        service:'',params:[id],
+        open:fields=>openAccountCenter(state,Number(id),el.dataset.section||'requests',fields,{api,openDialog,modal,refresh,toast,report}),
+      });
     case 'author':
       navigate('browse');
       searchInput.value = b.author;
@@ -2358,7 +2295,7 @@ async function click(el) {
       confirmOffer('', task(id), true);
       break;
     case 'service':
-      editService(id);
+      await editService(id);
       break;
     case 'deferImport':
     case 'cancelDeferred': {
@@ -2385,8 +2322,7 @@ async function click(el) {
       break;
     }
     case 'choose':
-      choose(task(id));
-      break;
+      return choose(task(id));
     case 'pick':
       confirmOffer(ticket, task(id));
       break;
@@ -2405,65 +2341,30 @@ async function click(el) {
       input.select();
       break;
     }
-    case 'deleteRequest': {
-      const request = task(id);
-      if (!request?.canDelete) {
-        await refresh();
-        return toast(tr('Cette demande a changé. Vérifiez son état.'));
-      }
-      const { book, status, format, name, created, updated } = request;
-      openDialog(
-        tr('Supprimer cette demande ?'),
-        localize`<div class="removeSummary"><span class="thumb">${cover(book, format)}</span>
-          <div><strong>${esc(book.title)}</strong><p>${esc(book.author)} · ${formatName[format]}</p>
-          <p>${esc(name)} · ${date(created)}</p><span class="status ${status}">${esc(statusLabel[status])}</span></div></div>
-        <p>Cette demande disparaîtra définitivement des demandes et de l’activité de tous les comptes concernés. Les fichiers et les livres en bibliothèque seront conservés.</p>
-        ${request.filename || request.external ? localize('<p>Vous perdrez l’accès aux actions de récupération, d’import et d’envoi depuis cette demande.</p>') : ''}
-        <form data-form="delete" ${dataId(id)}>
-          <input type="hidden" name="status" value="${esc(status)}">
-          <input type="hidden" name="updated" value="${esc(updated)}">
-          <div class="actions">${button('close',tr('Conserver'),'','','autofocus')}
-            <button type="submit" class="btn confirmRemoval">${icon('Trash2',18)} Supprimer</button></div>
-        </form>`
-      );
-      break;
-    }
-    case 'reject':
-      openDialog(
-        tr('Refuser la demande'),
-        `<p>${esc(task(id).book.title)}</p><form data-form="reject" ${dataId(id)}>${field('reason', 'Motif (facultatif)', 'text', '', 'maxlength="500"')}${submit(tr('Confirmer le refus'))}</form>`
-      );
-      break;
     case 'reselect':
     case 'approve':
       await requestAction(id, a);
       break;
-    case 'recover': {
-      const request = task(id);
-      openDialog(
-        tr('Reprendre le suivi ?'),
-        localize`<p><b>${esc(request.book.title)}</b> · ${formatName[request.format]}</p>
-        <p>Lectivane cherchera ce transfert dans ${request.torrentClient === 'transmission' ? 'Transmission' : 'qBittorrent'} sans envoyer de nouveau torrent. Si le transfert est terminé, les imports et envois automatiques configurés pourront démarrer.</p>
-        <form data-form="recover" ${dataId(id)}><input type="hidden" name="updated" value="${esc(request.updated)}">${submit(tr('Reprendre le suivi'), 'Link2')}</form>`
-      );
-      break;
-    }
+    case 'classify':
+    case 'emailBook':
+    case 'sendFile':
+    case 'deleteRequest':
+    case 'reject':
+    case 'recover':
     case 'complete':
     case 'cancel':
-    case 'retry': {
-      const label = {
-        complete: tr('Marquer comme obtenu'),
-        cancel: tr('Annuler la demande'),
-        retry: tr('Relancer le transfert'),
-      }[a];
-      openDialog(
-        label,
-        `<p>${esc(task(id).book.title)} · ${formatName[task(id).format]}</p>
-      ${a === 'retry' ? localize('<p>Vérifiez que le client externe n’a pas déjà récupéré ce titre.</p>') : ''}
-      <form data-form="${a}" ${dataId(id)}>${submit(label)}</form>`
-      );
-      break;
-    }
+    case 'retry':
+      return adminForm('request',tr('Demandes'),false,null,{
+        service:'',params:[a,id],
+        setup() {
+          const summary=modal.querySelector('.removeSummary');
+          if (!summary) return;
+          const request=task(id);
+          if(request) summary.querySelector('.thumb').innerHTML=cover(request.book,request.format);
+          const time=summary.querySelector('time');
+          time.textContent=date(Number(time.dataset.created));
+        },
+      });
   }
 }
 
@@ -2482,20 +2383,33 @@ async function submitForm(form, submitter) {
   if (action==='selectOffer' || action==='start') data.acknowledge=!!form.elements.acknowledge?.checked;
   if (action === 'request' && !id) data.searchConfirmed = !!form.elements.searchConfirmed?.checked;
   switch (action) {
+    case 'peerGrant':
+    case 'peerRevoke': {
+      const revoke=action==='peerRevoke', version=dialogVersion, account=state.user.id;
+      if (revoke && !window.confirm(tr('Révoquer cette clé de partage ?'))) return;
+      const payload=revoke?{action:'revoke',id,confirm:true}:{action:'create',label:data.label,files:!!form.elements.files?.checked};
+      const {html}=await api('peer/grants',payload);
+      if (modal.open && version===dialogVersion && state.user?.id===account)
+        openDialog(tr('Partager avec une autre instance'),html);
+      return;
+    }
     case 'mcp-lookup': {
       const version=dialogVersion;
       const online=form.elements.online.checked;
       await api('mcp/access',{mode:'lookup',online});
       await refresh();
-      if(version===dialogVersion && modal.open) showConnector(state.mcp,{modal,openDialog},'',0);
+      if(version===dialogVersion && modal.open){
+        const setup=await api('mcp/setup');
+        if(version===dialogVersion && modal.open) showConnector(setup,{modal,openDialog},'',0);
+      }
       toast(tr('Accès mis à jour. La clé reste la même.'));
       return;
     }
     case 'mcp-access': {
       const version=dialogVersion;
       const online=state.mcp.enabled ? state.mcp.online : !!form.elements.online?.checked;
-      const result=await api('mcp/access',{mode:data.mode,online});
-      if(version===dialogVersion && modal.open) showConnector({...state.mcp,enabled:true,proposals:data.mode==='propose',online},{modal,openDialog},result.key);
+      const result=await api('mcp/access',{mode:data.mode,online,setup:true});
+      if(version===dialogVersion && modal.open) showConnector(result,{modal,openDialog},result.key);
       await refresh();
       return;
     }
@@ -2714,13 +2628,13 @@ async function submitForm(form, submitter) {
         form.elements.password.value='';
         throw new Error(tr('La connexion a changé. Rouvrez l’import pour vérifier le serveur.'));
       }
-      const preview=api('account-import/preview',{...data,provider:id,server:source.directoryServer});
+      const preview=api('account-import/preview',{...data,render:true,provider:id,server:source.directoryServer});
       form.elements.password.value='';
       delete data.password;
       const result=await preview;
       if(version!==dialogVersion || !modal.open) return;
-      openDialog(tr('Choisir les lecteurs à importer'),selectionForm(source,result),true);
-      bindSelection(modal.querySelector('.accountSelection'));
+      openDialog(tr('Choisir les lecteurs à importer'),result.html,true);
+      bindSelection(modal.querySelector('.accountSelection'),result.rows);
       break;
     }
     case 'confirmReaders': {
@@ -2753,8 +2667,8 @@ async function submitForm(form, submitter) {
       break;
     case 'coverClear': {
       const current = dialogVersion;
-      const result = await api('cover-cache', {action:'clear',through:Number(data.through),confirm:true});
-      if (current===dialogVersion && modal.open) openDialog(tr('Cache des jaquettes'), cacheResult(result));
+      const {html} = await api('cover-cache', {action:'clear',through:Number(data.through),confirm:true,view:'result'});
+      if (current===dialogVersion && modal.open) showCoverCache(modal,openDialog,tr('Cache des jaquettes'),html);
       break;
     }
     case 'oidc':
@@ -2806,16 +2720,9 @@ async function submitForm(form, submitter) {
       break;
     }
     case 'storage': return removeCopies(form,{api,refresh,modal,openDialog});
-    case 'archiveLabels': {
-      const labels={...state.archiveLabels};
-      for (const {book} of state.library) if (book.archiveLegacyGroup) delete labels[book.archiveLegacyGroup];
-      for (const [k,v] of Object.entries(data)) {
-        if (v) labels[k]=v;
-        else delete labels[k];
-      }
-      await mutate('archive-labels',{labels},tr('Catégories enregistrées'));
+    case 'archiveLabels':
+      await mutate('archive-labels',{fields:data},tr('Catégories enregistrées'));
       break;
-    }
     case 'classification':
       await mutate('classification',classificationData(form),tr('Classement enregistré'));
       break;
@@ -3027,7 +2934,7 @@ modal.addEventListener('change', (e) => {
   }
   if(input.name==='highlightCount') drawSelection(input.form);
   if(['highlightProvider','highlightSource','highlightMode','autoArt'].includes(input.name)){
-    if(input.name==='highlightProvider') input.form.querySelector('#chartFields').innerHTML=chartFields(input.value);
+    if(input.name==='highlightProvider') chartFields(input.form);
     loadSelection(input.form).catch(report);
   }
   if (input.name==='highlightProvider' && input.value==='feed') {
@@ -3079,7 +2986,7 @@ modal.addEventListener('change', (e) => {
     else updateRouting(input.form);
   }
   if(input.form?.dataset.form==='classification') updateRouting(input.form);
-  if(input.name==='source' && $('#manualSource')) manualSource(input.value, task(input.form.dataset.id));
+  if(input.name==='source' && $('#manualSource')) manualSource(input.value);
 });
 document.addEventListener(
   'error',

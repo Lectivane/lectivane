@@ -2,6 +2,9 @@ package core
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"hash"
 	"io"
 	"mime"
 	"net/http"
@@ -96,8 +99,9 @@ func attachBookFile(book M, uri, ext string) {
 // A selection is bound to the exact holding and acquisition link shown on
 // the form. Readers never supply a URL, a filesystem path or a request owner.
 type libraryAsset struct {
-	row, config   M
-	ref, ext, uri string
+	row, config    M
+	ref, ext, uri  string
+	expectedDigest string
 }
 
 func (a *App) availableFiles(ctx context.Context, u user, origin, id, format string) ([]libraryAsset, error) {
@@ -159,11 +163,18 @@ func (a *App) remoteCandidates(ctx context.Context, origin, id, format string, c
 		if uri == "" || !original && !compatible(format, ext) || ext == "zip" {
 			continue
 		}
-		files = append(files, libraryAsset{row: row, config: c, ext: ext, uri: uri, ref: digest(encoded([]string{origin, id, format, ext, uri}))})
+		asset := libraryAsset{row: row, config: c, ext: ext, uri: uri, ref: digest(encoded([]string{origin, id, format, ext, uri}))}
+		if connector(origin) == "lectivane" {
+			asset.expectedDigest = strings.TrimPrefix(id, origin+":")
+			if !peerRef.MatchString(asset.expectedDigest) || uri != str(c, "url")+peerPath+"file/"+asset.expectedDigest {
+				continue
+			}
+		}
+		files = append(files, asset)
 	}
 	return files, nil
 }
-func (a *App) libraryOptions(ctx context.Context, u user, origin, id, format string) (any, error) {
+func (a *App) libraryOptions(ctx context.Context, u user, origin, id, format string) (M, error) {
 	files, err := a.availableFiles(ctx, u, origin, id, format)
 	if err != nil {
 		return nil, err
@@ -289,12 +300,21 @@ func (a *App) openAsset(ctx context.Context, asset *libraryAsset, limit int64) (
 			clear()
 		}
 	}()
-	n, err := io.Copy(f, io.LimitReader(res.Body, limit+1))
+	var out io.Writer = f
+	var sum hash.Hash
+	if asset.expectedDigest != "" {
+		sum = sha256.New()
+		out = io.MultiWriter(f, sum)
+	}
+	n, err := io.Copy(out, io.LimitReader(res.Body, limit+1))
 	if err != nil {
 		return nil, nil, bad("La récupération du fichier a été interrompue.")
 	}
 	if n > limit {
 		return nil, nil, tooBig
+	}
+	if sum != nil && (n != number(asset.row["bytes"]) || asset.expectedDigest != hex.EncodeToString(sum.Sum(nil))) {
+		return nil, nil, conflict("Fichier modifié depuis son téléchargement.")
 	}
 	var head [512]byte
 	count, err := f.ReadAt(head[:], 0)

@@ -194,6 +194,14 @@ func validateService(key, id string, b, old, def M, on bool, c M) (M, error) {
 			return nil, bad(p[1] + " requis pour ce serveur.")
 		}
 	}
+	if id == "lectivane" {
+		if str(c, "url") != "" && !peerAddress(str(c, "url")) {
+			return nil, bad("Utilisez HTTPS pour joindre une instance Lectivane publique.")
+		}
+		if (on || str(c, "key") != "") && !peerKey.MatchString(str(c, "key")) {
+			return nil, bad("Utilisez la clé de partage créée sur l’autre instance Lectivane.")
+		}
+	}
 	if id == "torrent" {
 		c["client"] = torrentClient(b)
 		c["tag"] = torrentLabel(old)

@@ -524,6 +524,24 @@
       ]
     },
     {
+      "id": "lectivane",
+      "name": "Lectivane",
+      "group": "Bibliothèques",
+      "help": "Utilisez la clé de partage créée sur l’autre instance Lectivane.",
+      "fields": [
+        [
+          "url",
+          "Adresse du serveur",
+          "url"
+        ],
+        [
+          "key",
+          "Clé de partage",
+          "password"
+        ]
+      ]
+    },
+    {
       "id": "calibreserver",
       "name": "Calibre",
       "group": "Bibliothèques",
@@ -875,6 +893,7 @@
   ],
   "libraries": [
     "jellyfin",
+    "lectivane",
     "opds",
     "calibreserver",
     "audiobookshelf",

@@ -1,0 +1,136 @@
+{{define "environment"}}
+  <p>{{tr .Lang "Sur le PC de l’assistant, créez la variable d’environnement ci-dessous et donnez-lui la clé comme valeur. Redémarrez ensuite l’assistant."}}</p>
+  <div class="guideCopy"><span>LECTIVANE_MCP_TOKEN</span><button type="button" class="btn compact" data-guide-copy>{{tr .Lang "Copier le nom"}}</button></div>
+  <details><summary>{{tr .Lang "Où la créer sous Windows ?"}}</summary><p>{{tr .Lang "Dans Démarrer, recherchez « Modifier les variables d’environnement pour votre compte ». Dans les variables utilisateur, cliquez sur « Nouvelle », renseignez le nom et collez la clé dans « Valeur »."}}</p></details>
+{{end}}
+{{define "example"}}
+  <div class="guideCopy guideCode"><pre tabindex="0"></pre><button type="button" class="btn compact" data-guide-copy>{{tr .Lang "Copier la configuration"}}</button></div>
+{{end}}
+{{define "lookup"}}
+  {{if not .Offline}}
+    <label class="check"><input type="checkbox" name="online" {{if .Online}}checked{{end}}>{{tr .Lang "Autoriser la recherche en ligne par livre"}}</label>
+    <small>{{tr .Lang "Sur demande, Lectivane transmet aux catalogues publics activés l’ISBN ou, à défaut, le titre et l’auteur. Sans cette option, le connecteur utilise les données en cache."}}</small>
+  {{end}}
+{{end}}
+<div class="mcpSetup">
+  <div class="guideTop">
+    <span class="guideStatus {{if .Enabled}}active{{end}}">
+      {{if .Enabled}}<svg class="icon" width="17" height="17" aria-hidden="true"><use href="/assets/icons.svg#ShieldCheck"/></svg> {{if .Proposals}}{{tr .Lang "Consultation et propositions à valider"}}{{else}}{{tr .Lang "Consultation seule"}}{{end}}
+      {{else}}<svg class="icon" width="17" height="17" aria-hidden="true"><use href="/assets/icons.svg#Link2"/></svg> {{tr .Lang "Désactivé"}}{{end}}
+    </span>
+    <button type="button" class="btn compact link" data-action="openAnalysis"><svg class="icon" width="18" height="18" aria-hidden="true"><use href="/assets/icons.svg#Sparkles"/></svg>{{tr .Lang "Analyse locale"}}</button>
+  </div>
+  <p>{{tr .Lang "Le connecteur MCP permet à un assistant de consulter le catalogue partagé. L’analyse locale de Lectivane fonctionne aussi sans connecteur."}}</p>
+  <div class="guideSteps">
+    <button type="button" data-guide-step="0"><b>1</b> {{tr .Lang "Accès"}}</button>
+    <button type="button" data-guide-step="1" {{if not .Enabled}}disabled{{end}}><b>2</b> {{tr .Lang "Connexion"}}</button>
+    <button type="button" data-guide-step="2" {{if not .Enabled}}disabled{{end}}><b>3</b> {{tr .Lang "Essai"}}</button>
+  </div>
+  <section data-guide-pane="0">
+    {{if and .Enabled (not .Offline)}}
+      <form data-form="mcp-lookup">
+        {{template "lookup" .}}
+        <button type="submit" class="btn compact">{{tr .Lang "Enregistrer sans changer la clé"}}</button>
+      </form>
+    {{end}}
+    <form data-form="mcp-access">
+      <label class="field">{{tr .Lang "Accès de l’assistant"}}<select name="mode">
+        <option value="read">{{tr .Lang "Consultation seule"}}</option>
+        <option value="propose" {{if .Proposals}}selected{{end}}>{{tr .Lang "Consultation et propositions à valider"}}</option>
+      </select></label>
+      <p data-guide-mode></p>
+      {{if not .Enabled}}{{template "lookup" .}}{{end}}
+      <small>{{tr .Lang "Une IA en ligne peut recevoir les métadonnées consultées. Les fichiers, les comptes et les bibliothèques connectées restent protégés."}}</small>
+      {{if .Enabled}}<label class="check"><input type="checkbox" required>{{tr .Lang "Je comprends que la nouvelle clé remplacera immédiatement l’ancienne."}}</label>{{end}}
+      <div class="actions">
+        <button class="btn primary" type="submit"><svg class="icon" width="18" height="18" aria-hidden="true"><use href="/assets/icons.svg#KeyRound"/></svg>{{if .Enabled}}{{tr .Lang "Remplacer la clé"}}{{else}}{{tr .Lang "Activer et créer une clé"}}{{end}}</button>
+        {{if .Enabled}}<button type="button" class="btn primary" data-guide-step="1">{{tr .Lang "Garder ma clé"}} <svg class="icon" width="18" height="18" aria-hidden="true"><use href="/assets/icons.svg#ChevronRight"/></svg></button>{{end}}
+      </div>
+    </form>
+    {{if .Enabled}}
+      <details>
+        <summary>{{tr .Lang "Désactiver et révoquer"}}</summary>
+        <p>{{tr .Lang "L’assistant perdra son accès. Les corrections déjà enregistrées seront conservées."}}</p>
+        <button type="button" class="btn compact" data-action="mcp-off"><svg class="icon" width="18" height="18" aria-hidden="true"><use href="/assets/icons.svg#X"/></svg>{{tr .Lang "Désactiver et révoquer"}}</button>
+      </details>
+    {{end}}
+  </section>
+  <section data-guide-pane="1" hidden>
+    {{if .Created}}
+      <div class="guideSecret" data-mcp-key>
+        <strong><svg class="icon" width="18" height="18" aria-hidden="true"><use href="/assets/icons.svg#KeyRound"/></svg> {{tr .Lang "Clé créée"}}</strong>
+        <p>{{tr .Lang "Copiez-la maintenant. Après fermeture, elle ne sera plus visible. Gardez-la hors des conversations et des captures d’écran."}}</p>
+        <div class="guideCopy">
+          <input type="password" readonly autocomplete="off" spellcheck="false" aria-label="{{tr .Lang "Clé du connecteur MCP"}}">
+          <button type="button" class="iconBtn" data-reveal aria-label="{{tr .Lang "Afficher la clé"}}" aria-pressed="false"><svg class="icon" width="18" height="18" aria-hidden="true"><use href="/assets/icons.svg#Eye"/></svg></button>
+          <button type="button" class="btn compact" data-guide-copy>{{tr .Lang "Copier la clé"}}</button>
+        </div>
+      </div>
+    {{else}}
+      <small>{{tr .Lang "Vous avez déjà une clé. Si vous l’avez perdue, remplacez-la dans « Accès »."}}</small>
+    {{end}}
+    <label class="field">{{tr .Lang "Quel assistant utilisez-vous ?"}}<select name="guideClient">
+      <option value="codex">Codex</option>
+      <option value="code">Claude Code</option>
+      <option value="web">{{tr .Lang "Claude en ligne"}}</option>
+      <option value="other">{{tr .Lang "Autre client MCP ou IA locale"}}</option>
+    </select></label>
+    <div class="guideAddress"><strong>{{tr .Lang "Adresse MCP"}}</strong><div class="guideCopy"><span></span><button type="button" class="btn compact" data-guide-copy>{{tr .Lang "Copier l’adresse"}}</button></div></div>
+    <div class="guideHow"></div>
+    <template data-client="codex">
+      <small class="guideNotice" data-address-notice hidden></small>
+      <p>{{tr .Lang "Dans les paramètres de Codex, ouvrez « Serveurs MCP » puis « Ajouter un serveur ». Nommez-le Lectivane, choisissez Streamable HTTP et collez l’adresse MCP."}}</p>
+      <p>{{tr .Lang "Dans le champ du nom de la variable du jeton Bearer, saisissez uniquement le nom ci-dessous. Enregistrez."}}</p>
+      {{template "environment" .}}
+      <details>
+        <summary>{{tr .Lang "Configuration par fichier · config.toml"}}</summary>
+        <p>{{tr .Lang "Vous pouvez aussi ajouter ce bloc à ~/.codex/config.toml si le serveur n’est pas encore configuré."}}</p>
+        {{template "example" .}}
+      </details>
+      <a class="guideLink" target="_blank" rel="noopener noreferrer" href="https://developers.openai.com/codex/mcp/">{{tr .Lang "Codex · MCP"}} <svg class="icon" width="15" height="15" aria-hidden="true"><use href="/assets/icons.svg#ExternalLink"/></svg></a>
+    </template>
+    <template data-client="code">
+      <small class="guideNotice" data-address-notice hidden></small>
+      <p>{{tr .Lang "Dans un projet de confiance, ajoutez ce serveur au fichier .mcp.json en conservant les autres serveurs."}}</p>
+      {{template "example" .}}
+      {{template "environment" .}}
+      <p>{{tr .Lang "Dans Claude Code, vérifiez la connexion avec /mcp."}}</p>
+      <a class="guideLink" target="_blank" rel="noopener noreferrer" href="https://code.claude.com/docs/en/mcp">{{tr .Lang "Claude Code · MCP"}} <svg class="icon" width="15" height="15" aria-hidden="true"><use href="/assets/icons.svg#ExternalLink"/></svg></a>
+    </template>
+    <template data-client="web">
+      <p>{{tr .Lang "Claude en ligne se connecte depuis les serveurs d’Anthropic. Il lui faut une adresse HTTPS accessible depuis Internet."}}</p>
+      <p class="guideNotice" data-local>{{tr .Lang "Cette adresse ne convient pas à Claude en ligne. Sur ce PC, choisissez Claude Code ou utilisez l’analyse locale de Lectivane."}}</p>
+      <p data-remote>{{tr .Lang "Dans Paramètres → Connecteurs, ajoutez un connecteur personnalisé. Indiquez l’adresse MCP. Si votre compte le permet, choisissez « Clé API » et « Authorization: Bearer », puis collez la clé seule."}}</p>
+      <a class="guideLink" target="_blank" rel="noopener noreferrer" href="https://support.claude.com/en/articles/11175166-getting-started-with-custom-connectors-using-remote-mcp">{{tr .Lang "Claude · MCP"}} <svg class="icon" width="15" height="15" aria-hidden="true"><use href="/assets/icons.svg#ExternalLink"/></svg></a>
+    </template>
+    <template data-client="other">
+      <small class="guideNotice" data-address-notice hidden></small>
+      <p>{{tr .Lang "Dans un client compatible MCP, ajoutez un serveur Streamable HTTP avec l’adresse ci-dessus. Choisissez l’authentification Bearer et collez la clé seule dans le champ du jeton."}}</p>
+      <small>{{tr .Lang "Si le client demande un en-tête HTTP, utilisez Authorization et mettez le mot Bearer suivi d’une espace puis de la clé. Lectivane ne propose pas OAuth."}}</small>
+    </template>
+    <div class="actions"><button type="button" class="btn primary" data-guide-step="2">{{tr .Lang "Essayer dans mon assistant"}} <svg class="icon" width="18" height="18" aria-hidden="true"><use href="/assets/icons.svg#ChevronRight"/></svg></button></div>
+  </section>
+  <section data-guide-pane="2" hidden>
+    <h3>{{tr .Lang "Tester la connexion"}}</h3>
+    <p>{{tr .Lang "Dans une nouvelle conversation, collez uniquement la demande ci-dessous. L’adresse et la clé restent dans les réglages de l’assistant."}}</p>
+    <div class="guideCopy"><span>{{tr .Lang "Utilise le connecteur Lectivane pour chercher « Dune » dans ma bibliothèque. Indique les titres, les auteurs et les années trouvés, sans proposer de modification."}}</span><button type="button" class="btn compact" data-guide-copy>{{tr .Lang "Copier la demande"}}</button></div>
+    <small>{{tr .Lang "Si l’assistant utilise search_library et répond, la connexion fonctionne même si le livre est absent."}}</small>
+    <details>
+      <summary>{{tr .Lang "Trouver des jaquettes et compléter les fiches"}}</summary>
+      <div class="guideCopy"><span>{{tr .Lang "Avec Lectivane, trouve trois livres sans jaquette avec search_library et le filtre missing=cover. Ignore les notices skipReview. Consulte book_details pour chacun."}}{{if and .Online (not .Offline)}} {{tr .Lang "Si nécessaire, utilise lookup_metadata pour consulter les sources actives."}}{{end}} {{tr .Lang "Indique le titre, le tome, l’éditeur, l’année et les sources. Signale les incertitudes."}}{{if .Proposals}} {{tr .Lang "Propose une jaquette avec propose_metadata uniquement si l’ISBN et l’édition concordent. Donne le motif et un indice de confiance sur 100."}} {{tr .Lang "Si le livre n’a pas d’ISBN, utilise uniquement illustrationRef pour soumettre une illustration à vérifier, sans ajouter d’ISBN."}}{{end}}</span><button type="button" class="btn compact" data-guide-copy>{{tr .Lang "Copier la demande"}}</button></div>
+      <small>{{tr .Lang "Pour rechercher un autre champ, remplacez cover par author, isbn, year, genre, publisher, language, pages ou description."}}</small>
+    </details>
+    {{if .Proposals}}
+      <h3>{{tr .Lang "Analyser le catalogue partagé"}}</h3>
+      <div class="guideCopy"><span>{{tr .Lang "Utilise uniquement le connecteur Lectivane. Parcours le catalogue partagé page par page avec search_library. Ignore les fiches marquées skipReview. Vérifie les éditions avec find_metadata. Propose les corrections justifiées avec propose_metadata_batch, un motif et un indice sur 100. Laisse-moi les valider. Si tu dois t’arrêter, indique le prochain offset."}}</span><button type="button" class="btn compact" data-guide-copy>{{tr .Lang "Copier la demande"}}</button></div>
+      <p>{{tr .Lang "Retrouvez les propositions dans Bibliothèque → Vérification du catalogue → À valider."}}</p>
+    {{else}}
+      <p>{{tr .Lang "Pour recevoir des corrections dans Lectivane, choisissez « Consultation et propositions à valider » dans « Accès » et remplacez la clé."}}</p>
+    {{end}}
+    <details>
+      <summary>{{tr .Lang "La connexion ne fonctionne pas ?"}}</summary>
+      <p>{{tr .Lang "Vérifiez que Lectivane est démarré et que l’adresse se termine par /mcp. En cas d’erreur 401, vérifiez la clé et redémarrez l’assistant."}}</p>
+    </details>
+  </section>
+  <div class="guideMessage" role="status"></div>
+</div>

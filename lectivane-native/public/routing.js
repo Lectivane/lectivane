@@ -1,19 +1,24 @@
-import { localize, tr } from './locale.js';
-import {button, dataId, routeFields} from './ui.js';
+import { tr } from './locale.js';
+import { routeFields } from './ui.js';
 import {shelfFields, shelfValues} from './settings.js';
 
 const types=['book','manga','bd','audio'];
 const supportsPaths = (id,mode) => mode==='upload' && ['grimmory','bookorbit'].includes(id);
 
-export function inventoryOptions(id,c) {
-  if(!c?.enabled || !['grimmory','bookorbit','komga','kavita','jellyfin'].includes(id)) return '';
-  return localize`<details class="shelfOptions"><summary>Classement des titres déjà en bibliothèque</summary>
-    <small>À la prochaine synchronisation, Lectivane peut compléter un genre manquant à partir de la bibliothèque d’origine. Aucun fichier ne sera déplacé.</small>
-    <label class="check"><input type="checkbox" name="detectShelves" ${c.detectShelves!==false?'checked':''}> Reconnaître les bibliothèques nommées « Mangas » ou « BD »</label>
-    <div id="shelfFields">${shelfFields([],c.shelfTypes)}</div>
-    ${button('inventoryChoices',tr('Afficher les bibliothèques du catalogue'),'RefreshCw','link',dataId(id))}
-    <small data-inventory-result role="status"></small>
-  </details>`;
+export function initializeSimulation(form, state, selected) {
+  const account = form.elements.user;
+  for (const user of state.users) {
+    const name=user.name+(user.enabled?'':tr(' · désactivé'));
+    account.add(new Option(name, user.id, false, user.id===Number(selected || state.user.id)));
+  }
+  form.oninput=()=>invalidateSimulation(form);
+}
+
+export function simulationExample(el) {
+  const f=el.form.elements;
+  f.filename.value=el.dataset.filename;
+  f.genre.value=el.dataset.genre;
+  f.category.value='';
 }
 
 export function classificationData(form) {
@@ -116,12 +121,14 @@ export function redrawRoutes(form,paths,reset=false) {
   updateRouting(form);
 }
 
-export function initializeRouting(form,config,folder) {
-  form.inventory=config;
-  form.importFolder=folder;
+export function initializeRouting(form,state,{plan,inventory}) {
+  initializeSimulation(form,state);
+  form.inventory=inventory;
+  form.importFolder=plan.folder;
+  form.querySelector('#importRoutes').innerHTML=routeFields(plan);
+  if(inventory) form.querySelector('#shelfFields').innerHTML=shelfFields([],inventory.shelfTypes);
   form.previousMode=form.elements.mode.value;
   form.initialDestination=JSON.stringify(destinationData(form));
   form.initialClassification=JSON.stringify(classificationData(form));
-  form.oninput=()=>invalidateSimulation(form);
   updateRouting(form);
 }

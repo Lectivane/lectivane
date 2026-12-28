@@ -1,22 +1,8 @@
 import {tr} from './locale.js';
-import {bytes,categoryName,cover,dataId,esc,field,icon,select} from './ui.js';
+import {bytes,categoryName,cover,esc,icon} from './ui.js';
 
-const label=extensions=>extensions.map(e=>e.toUpperCase()).join(' · ');
-const mainFormats=['epub','pdf','cbz','cbr'];
 const extOf=file=>file.name.split('.').pop().toLowerCase();
 const action=(id,text,glyph='',extra='')=>`<button type="button" class="btn ${extra}" data-deposit="${id}">${icon(glyph,16)}${esc(tr(text))}</button>`;
-
-export function grantForm(person,access){
-  const current=access.grants[person.id]||[];
-  const formats=access.formats;
-  const audio=new Set(['mp3','m4a','m4b','flac','ogg','opus','wav']);
-  return `<form data-form="deposit-grant" ${dataId(person.id)}>
-    <small>${tr('Cochez les formats que ce compte peut ajouter à Lectivane. Laissez tout décoché pour retirer ce droit. Les catégories bloquées restent interdites.')}</small>
-    ${[formats.filter(ext=>!audio.has(ext)),formats.filter(ext=>audio.has(ext))].map((group,i)=>`<fieldset class="depositGrants"><legend>${i?tr('Livres audio'):tr('Livres, BD et mangas')}</legend>
-      ${group.map(ext=>`<label class="check"><input type="checkbox" name="extension" value="${esc(ext)}" ${current.includes(ext)?'checked':''}> ${esc(ext.toUpperCase())}</label>`).join('')}</fieldset>`).join('')}
-    ${current.length?`<small>${tr('Les dépôts en attente pour les formats retirés seront supprimés. Les livres publiés restent disponibles.')}</small>`:''}
-    </form>`;
-}
 
 export function selectEdition(d,n){
   const c=d.choices?.[n];
@@ -32,28 +18,25 @@ export function selectEdition(d,n){
 export function ready(d){
   return !!(d.kind && d.book.title?.trim() && d.book.author?.trim() && !d.duplicate);
 }
-function details(d,rights){
-  const {book:b,choices=[],selected,ext}=d;
-  const editions=Object.fromEntries((choices||[]).map((c,i)=>[i,[c.title,c.author,c.year,c.provider].filter(Boolean).join(' · ')]));
-  const images={'':tr('Sans jaquette')};
-  if(d.embedded)images.embedded=tr('Jaquette du fichier ou de l’ISBN');
-  for(const c of choices||[])if(c.cover)images[c.cover]=[c.provider,c.title,c.year].filter(Boolean).join(' · ');
-  const kinds=Object.fromEntries(rights[ext].map(k=>[k,categoryName[k]]));
-  const line=(k,title,max)=>field(k,tr(title),'text',b[k],`maxlength="${max}"`);
-  return `<div class="depEdit">
-    ${choices?.length?`<div class="depFull">${select('edition',tr('Fiche proposée'),{'-1':tr('Informations du fichier'),...editions},String(selected))}</div>`:''}
-    ${line('title','Titre',300)}${line('author','Auteur',250)}
-    ${select('kind',tr('Catégorie'),{'':tr('Choisir une catégorie'),...kinds},d.kind)}
-    ${line('isbn','ISBN',40)}
-    <div class="depFull">${action('lookup','Rechercher la fiche','Search','link')}</div>
-    ${line('seriesName','Série',180)}${line('seriesNumber','Tome',14)}
-    ${line('publisher','Éditeur',120)}${line('year','Parution',4)}
-    ${line('language','Langue',50)}${line('genre','Genre',80)}
-    ${line('pages','Pages',9)}${select('picture',tr('Jaquette'),images,d.picture)}
-    <label class="field depFull">${tr('Résumé')}<textarea name="description" rows="4" maxlength="2400">${esc(b.description)}</textarea></label>
-    </div>`;
+function editor(template,d,rights){
+  const fragment=template.content.cloneNode(true);
+  for(const field of fragment.querySelectorAll('input,textarea'))field.value=d.book[field.name]??'';
+  const [edition,kind,picture]=['edition','kind','picture'].map(key=>fragment.querySelector('[name="'+key+'"]'));
+  if(!d.choices?.length)edition.closest('.depFull').remove();
+  if(d.embedded)picture.add(new Option(tr('Jaquette du fichier ou de l’ISBN'),'embedded'));
+  const images=new Map();
+  d.choices?.forEach((c,i)=>{
+    edition.add(new Option([c.title,c.author,c.year,c.provider].filter(Boolean).join(' · '),String(i)));
+    if(c.cover)images.set(c.cover,[c.provider,c.title,c.year].filter(Boolean).join(' · '));
+  });
+  for(const [url,label] of images)picture.add(new Option(label,url));
+  for(const k of rights[d.ext])kind.add(new Option(categoryName[k],k));
+  edition.value=String(d.selected??-1);
+  kind.value=d.kind||'';
+  picture.value=d.picture||'';
+  return fragment;
 }
-function itemHTML(d,rights){
+function itemHTML(d){
   const b=d.book;
   const picture=d.picture==='embedded'?'/api/deposits/cover/'+d.token:d.picture;
   const c=d.choices?.[d.selected];
@@ -70,7 +53,6 @@ function itemHTML(d,rights){
     <div class="depActions">${action('edit',d.open?'Réduire':'Vérifier','Pencil')}
       <button type="button" data-deposit="remove" class="iconBtn" title="${esc(tr('Retirer ce dépôt'))}" aria-label="${esc(tr('Retirer ce dépôt'))}">${icon('Trash2',17)}</button></div>
     </div>
-    ${d.open?details(d,rights):''}
     ${dup?`<div class="depWarning"><b>${tr('Doublon possible dans Lectivane')}</b><br>${esc([dup.title,dup.author,dup.year,dup.isbn,dup.ext.toUpperCase()].filter(Boolean).join(' · '))}
        <div class="actions">${action('remove','Ignorer ce fichier')}${action('also','Conserver aussi cette version','Plus')}</div></div>`:''}
     <small class="depMissing" ${ready(d)||dup?'hidden':''}>${tr('Complétez le titre, l’auteur et la catégorie.')}</small>
@@ -85,29 +67,13 @@ async function sendFile(file){
   return data;
 }
 
-export async function showDeposits(state,{api,modal,openDialog,refresh}){
-  const {rights,maxBytes,offline}=state.deposits;
-  const extensions=[...new Set([...mainFormats,...Object.keys(rights)])].filter(ext=>rights[ext]?.length);
-  openDialog(tr('Importer dans Lectivane'),`<section class="deposits">
-    <fieldset class="depWork" disabled>
-    <div class="depDrop">
-      ${icon('BookPlus',30)}
-      <div><b>${tr('Glissez vos livres ici')}</b><small>${esc(label(extensions))} · ${bytes(maxBytes)} ${tr('par fichier')}</small></div>
-      ${action('browse','Choisir des fichiers','Plus','primary')}
-      <input type="file" accept="${extensions.map(e=>'.'+e).join(',')}" hidden multiple>
-    </div>
-    <small>${offline?tr('Mode hors ligne. Seules les métadonnées intégrées et les fiches en cache sont utilisées.'):tr('Les sources actives peuvent recevoir le titre, l’auteur ou l’ISBN pour retrouver la fiche.')} ${tr('Sans confirmation, les fichiers sont supprimés après 24 h. Une fois confirmés, ils rejoignent Lectivane et peuvent être transmis aux bibliothèques selon leurs réglages.')}</small>
-    <div class="depResult" role="status"></div>
-    <div class="depErrors" role="alert"></div>
-    <div class="depList"></div>
-    <div class="depBar" hidden><label class="check"><input type="checkbox" data-dep-all> ${tr('Tout sélectionner')}</label>
-    ${action('batch','Importer la sélection','Check','primary')}</div>
-    </fieldset>
-    <div class="depProgress" role="status"></div>
-  </section>`,true);
+export function showDeposits({rights,maxBytes,drafts},{api,modal,refresh}){
+  const extensions=Object.keys(rights);
   const root=modal.querySelector('.deposits');
   const get=sel=>root.querySelector(sel);
   const body=get('.depWork'),progress=get('.depProgress'),picker=get('input[type=file]'),drop=get('.depDrop'),list=get('.depList');
+  get('[data-dep-limit]').textContent=bytes(maxBytes);
+  const template=get('template[data-editor]');
   const data=new Map();
   const active=()=>root.isConnected&&modal.open;
   const rows=()=>[...data.values()];
@@ -134,7 +100,8 @@ export async function showDeposits(state,{api,modal,openDialog,refresh}){
       data.set(d.token,d);
     }
     if(!ready(d))d.checked=false;
-    d.el.innerHTML=itemHTML(d,rights);
+    d.el.innerHTML=itemHTML(d);
+    if(d.open)d.el.querySelector('.depHead').after(editor(template,d,rights));
     d.el.classList.toggle('editing',!!d.open);
     update();
   }
@@ -256,11 +223,6 @@ export async function showDeposits(state,{api,modal,openDialog,refresh}){
       if(a==='also'||a==='confirm'&&ready(d))await publish([d],a==='also');
     });
   };
-  progress.textContent=tr('Chargement…');
-  let drafts;
-  try{drafts=await api('deposits')}
-  catch(e){if(active()){get('.depErrors').textContent=e.message;progress.textContent=''}return}
-  if(!active())return;
   for(const d of drafts)insert(d);
-  progress.textContent='';body.disabled=false;update();
+  update();
 }

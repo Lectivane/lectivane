@@ -1,35 +1,22 @@
 import { localize, tr } from './locale.js';
-import { esc, button, dataId, icon, key, norm, sameWork, submit, select, field, date } from './ui.js';
+import { esc, button, dataId, icon, key, norm, sameWork, date } from './ui.js';
 import { inLanguage } from './languages.js';
 import { matchesFormat } from './media.js';
 
-export const sources = {
-  auto: tr('Automatique · tendances, nouveautés et classiques'),
-  local: tr('Illustrations Lectivane'),
-  gallery: tr('Uniquement les livres que je choisis'),
-  trending: tr('Tendances du moment'),
-  new: tr('Dernières nouveautés'),
-  rated: tr('Les mieux notés'),
-  sales: tr('Meilleures ventes en France'),
-  audio: tr('Livres audio populaires'),
-  requested: tr('Les plus demandés'),
-  personal: tr('Selon les favoris du lecteur'),
-  feed: tr('Liste fournie par un autre site'),
-};
 
 const defaultSource = 'local';
 const validHash = value => /^[a-f0-9]{64}$/.test(value);
 export const backgroundURL = hash => validHash(hash) ? '/api/highlights/' + hash : '';
-const themes = {rives:tr('Les rives au crépuscule'), brume:tr('Paris sous la pluie'), cimes:tr('La citadelle des cimes')};
+const themes = ['rives','brume','cimes'];
 export function themeFor(book) {
   const genre=norm(book.genre);
   if (/policier|thriller|noir|mystere|crime|suspense|horreur|detective|enquete|polar/.test(genre)) return 'brume';
   if (/fantas|fiction scientifique|science fiction|aventure|mytholog|imaginaire|epique|manga/.test(genre)) return 'cimes';
   if (/romance|romantique|sentimental|historique|litterature|biograph|roman/.test(genre)) return 'rives';
   const seed=[...key(book)].reduce((h,c)=>(h*31+c.codePointAt(0))>>>0,0);
-  return Object.keys(themes)[seed%3];
+  return themes[seed%themes.length];
 }
-const themeURL = name => Object.hasOwn(themes,name) ? '/assets/'+name+'.webp' : '';
+const themeURL = name => themes.includes(name) ? '/assets/'+name+'.webp' : '';
 export const slideBackground = book => backgroundURL(book.hash) || themeURL(book.themeArt);
 export function framing(art={}) {
   const percent=(n,f,min=0,max=100)=>Number.isInteger(n) && n>=min && n<=max?n:f;
@@ -125,11 +112,24 @@ export function artworkChoices(books,query='',featured=[],limit=12) {
 export const highlightHelp = enabled => enabled ?
   tr('Vous choisissez la source pour tous les comptes. Par défaut, le carrousel présente les classiques illustrés de Lectivane.') :
   tr('Le carrousel sera masqué pour tout le monde. Vos fonds et vos réglages sont conservés.');
-const providers={local:tr('Illustrations Lectivane'),applebooks:'Apple Books France',hardcover:'Hardcover',openlibrary:'Open Library',home:tr('Rubriques de l’accueil'),gallery:tr('Mes fonds personnalisés'),feed:tr('Liste externe')};
-const charts={applebooks:['sales','new','audio','trending'],hardcover:['trending','new','rated','audio'],openlibrary:['trending','rated'],home:['auto','trending','new','rated','audio','sales','requested','personal']};
-export const chartFields=(provider,source)=>(charts[provider] ?
-  select('highlightSource',provider==='home'?tr('Rubrique'):tr('Classement'),Object.fromEntries(charts[provider].map(id=>[id,sources[id]])),source):'');
-const countOptions=Object.fromEntries(Array.from({length:24},(_,i)=>[i+1,(i+1)+(i?tr(' titres'):tr(' titre'))]));
+export function chartFields(form,source) {
+  const f=form.elements;
+  const template=form.querySelector('template[data-chart="'+f.highlightProvider.value+'"]');
+  form.querySelector('#chartFields').replaceChildren(...(template?[template.content.cloneNode(true)]:[]));
+  if(source && f.highlightSource && [...f.highlightSource.options].some(o=>o.value===source)) f.highlightSource.value=source;
+}
+export function prepareHighlights(form) {
+  const f=form.elements;
+  form.querySelector('#highlightHelp').textContent=highlightHelp(f.showHighlights.checked);
+  chartFields(form,form.querySelector('.featureSettings').dataset.source);
+  const retry=form.querySelector('[data-retry]');
+  if(retry && Number(retry.dataset.retry)>Date.now()){
+    retry.hidden=false;
+    retry.append(date(Number(retry.dataset.retry))+'.');
+  }
+  const refreshed=form.querySelector('[data-refreshed]');
+  if(refreshed) refreshed.textContent=date(Number(refreshed.dataset.refreshed));
+}
 const titleArt=b=>slideBackground(b)||(/^[a-z]+$/.test(b.illustration||'')
   ? '/assets/'+b.illustration+'.webp'+(['alice','dorian'].includes(b.illustration)?'?v=3':'') : themeURL(themeFor(b)));
 const editorActions=b=>`<div class="featureActions">${button('editArt',tr('Modifier'),'','link',dataId(b.id)+' aria-label="Modifier · '+esc(b.title)+'"')}${button('searchArtBook',tr('Chercher un fond'),'Search','link',dataId(b.id)+' aria-label="Chercher un fond · '+esc(b.title)+'"')}</div>`;
@@ -141,60 +141,6 @@ export function featuredSelection(slides,local=false,ids=[]) {
       `<div class="featureRow"><span class="rankPosition">${i+1}</span>${picture}${text}${editorActions(b)}</div>`;
   }).join('')}</div>`;
 }
-export function highlightSettings(config={},catalogue=[]) {
-  const enabled=config.enabled!==false;
-  const source=config.source??defaultSource;
-  const provider=config.provider||(['local','gallery','feed'].includes(source)?source:'home');
-  const local=catalogue.filter(b=>b.illustration);
-  const ids=(config.localIds?.length?config.localIds:local.map(b=>b.id)).slice(0,config.count||5);
-  return localize`<section class="featureSettings">
-    <div class="accessSetting">
-      <label for="showHighlights">
-        <span><span class="accessHeading">${icon('Sparkles',18)}<strong>À la une</strong></span>
-          <small id="highlightHelp">${highlightHelp(enabled)}</small>
-        </span>
-        <input type="checkbox" role="switch" id="showHighlights" name="showHighlights" aria-label="Afficher À la une" aria-describedby="highlightHelp" aria-controls="highlightOptions" ${enabled?'checked':''}>
-      </label>
-    </div>
-    <fieldset id="highlightOptions" ${enabled?'':'disabled hidden'}>
-    <details class="featureDisclosure" open>
-      <summary>Source et fonds <span id="currentSource">${esc(providers[provider])}</span></summary>
-    <div class="featureBody">
-      <div class="featureFields">
-        ${select('highlightProvider',tr('Source des titres'),providers,provider)}
-        ${select('highlightCount',tr('Maximum à afficher'),countOptions,String(config.count||5))}
-        <div id="chartFields">${chartFields(provider,source)}</div>
-        <div id="renewal" hidden>${select('highlightMode',tr('Actualisation'),{daily:tr('Chaque jour'),manual:tr('À ma demande')},config.mode||'daily')}</div>
-      </div>
-      <input type="hidden" name="localSelection" value="${esc(JSON.stringify(ids))}">
-      <input type="hidden" name="updateChart" value="">
-      <div class="featureStatus"><span id="rankStatus" role="status"></span>${button('refreshRanking',tr('Actualiser'),'RefreshCw','compact','hidden')}</div>
-      <small id="sourceHint"></small>
-      <div id="artChoices">${provider==='local'?featuredSelection(local,true,ids):''}</div>
-      <div id="autoArtwork" ${['local','feed','gallery','personal','requested'].includes(source)?'hidden':''}>
-        <label class="check"><input type="checkbox" name="autoArt" ${config.autoArt?'checked':''}> Rechercher un fond sur Openverse pour chaque titre</label>
-        <small>Lectivane recherche un panorama avec le titre et l’auteur. Sans résultat, un paysage neutre est utilisé. Vos fonds manuels restent prioritaires.</small>
-        ${config.openverseRetry>Date.now()?localize`<small role="status">Quota Openverse atteint. Prochain essai à partir du ${date(config.openverseRetry)}.</small>`:''}
-      </div>
-      <div id="artGallery" ${provider==='local'?'hidden':''}>${provider==='local'?'':galleryList(config)}</div>
-    <details id="artAdvanced" ${provider==='local'?'hidden':source==='feed'?'open':''}><summary>Options avancées · fonds et flux externes</summary>
-      <h4>Google Images</h4>
-      ${field('serpKey',tr('Clé SerpApi (facultative)'),'password','','autocomplete="new-password" maxlength="160" placeholder="'+(config.googleImages?tr('Clé enregistrée · vide pour conserver'):tr('Coller la clé ici'))+'"')}
-      <small>Pour Google Images, copiez votre clé depuis <a href="https://serpapi.com/manage-api-key" target="_blank" rel="noopener noreferrer">SerpApi</a>. Chaque recherche utilise votre quota. Wikimedia Commons fonctionne sans clé.</small>
-      ${config.googleImages?localize('<label class="check"><input type="checkbox" name="clearKey"> Supprimer la clé enregistrée</label>'):''}
-      <h4>Liste de livres d’un autre site</h4>
-      <small>Laissez cette adresse vide si vous n’avez pas de serveur qui fournit des livres avec leurs illustrations.</small>
-      ${field('highlightURL',tr('Adresse du flux JSON'),'url',config.url||'','autocomplete="off" placeholder="https://exemple.fr/selection.json" maxlength="1000"')}
-      <details><summary>Exemple de flux</summary><pre>${esc(JSON.stringify({items:[{title:tr('Moby Dick'),author:tr('Herman Melville'),language:'fr',format:'book',background:'fonds/ocean.webp',textless:true}]},null,2))}</pre>
-      <small>De 1 à 12 titres avec des panoramas sans texte hébergés sur le même serveur. Actualisation quotidienne.</small></details>
-      ${highlightStatus(config)}
-    </details>
-
-    </div>
-    </details>
-    </fieldset>
-  </section>`;
-}
 export function galleryList(config={}) {
   const gallery=(config.items||[]).filter(b=>b.origin==='gallery');
   if(!gallery.length) return '';
@@ -204,7 +150,7 @@ export function galleryList(config={}) {
 export function highlightPreferences(fields) {
   if (!fields.showHighlights.checked) return {enabled:false};
   const pick=fields.highlightProvider.value;
-  const provider=charts[pick] && pick!=='home'?pick:'';
+  const provider=fields.highlightSource && pick!=='home'?pick:'';
   const source=fields.highlightSource?.value||pick;
   return {
     enabled:true, ...(source==='local'?{}:{autoArt:!!fields.autoArt?.checked}),provider,source,count:Number(fields.highlightCount.value),
@@ -225,8 +171,8 @@ export function renderSelection(form,state,books,language) {
   const controls=form.querySelector('[data-action="refreshRanking"]');
   controls.hidden=form.querySelector('#renewal').hidden=!online;
   controls.disabled=!!form.waiting;
-  form.querySelector('#chartFields').hidden=!charts[p];
-  form.querySelector('#currentSource').textContent=providers[p];
+  form.querySelector('#chartFields').hidden=!f.highlightSource;
+  form.querySelector('#currentSource').textContent=f.highlightProvider.selectedOptions[0].textContent;
   form.querySelector('#autoArtwork').hidden=['local','feed','gallery','personal','requested'].includes(cfg.source);
   form.querySelector('#artAdvanced').hidden=local;
   form.querySelector('#artGallery').hidden=local;
@@ -260,70 +206,25 @@ export function renderSelection(form,state,books,language) {
   }
   form.querySelector('#artGallery').innerHTML=local || p==='gallery'?'':galleryList(state.highlights);
 }
-export function highlightStatus(config) {
-  if (!config?.url || ['local','gallery'].includes(config.source)) return '';
-  const count = (config.items||[]).filter(i=>i.origin==='feed').length;
-  return localize`<div class="line"><span>À la une · ${count} fond(s)</span><small>${config.loading ? tr('En cours…') : config.refreshed ? date(config.refreshed) : tr('En attente')}</small></div>
-    ${config.problem?`<small class="danger">${esc(config.problem)}</small>`:''}`;
-}
-export function artworkForm(book,config) {
-  const caption=config?.captions?.find(c=>c.id===book.id)||{};
-  const art=config?.items?.find(i=>i.origin==='gallery' && i.id===book.id);
+export function prepareArtwork(form,book,config,hash) {
   const feed=matchedArt(book,[(config?.items||[]).filter(i=>i.origin==='feed')]);
   const online=config?.autoArt && config.automatic?.find(i=>i.id===book.id);
-  const current=backgroundURL(art?.hash || feed?.hash || online?.hash);
-  const range=(name,label,value,min=0,max=100)=>`<label class="field">${label}<input type="range" min="${min}" max="${max}" name="${name}" value="${Number(value)}"></label>`;
-  const query=(book.title.split(/\s+[-–—]\s+|:\s+/)[0]+' '+(book.author==='Auteur inconnu'?'':book.author||'')).trim().slice(0,180);
-  return localize`<form data-form="uploadArt" ${dataId(book.id)}>
-    <div class="artPreview" style="${framing(art)}">
-      <img src="${current||themeURL(themeFor(book))}" data-current="${current}" alt="">
-      <canvas hidden></canvas><div><small>${icon('Sparkles',14)} À LA UNE</small>
-      <b>${esc(caption.title||book.title)}</b><span>${esc(caption.author||book.author)}</span></div>
-    </div>
-    <label class="check"><input type="checkbox" name="mobile"> Aperçu sur téléphone</label>
-    ${!art && !feed && online && /^https:\/\//.test(online.page)?localize`<small>Fond automatique · <a href="${esc(online.page)}" target="_blank" rel="noopener noreferrer">Openverse · ${esc(online.credit)}</a></small>`:''}
-    <details class="artCopy"><summary>Texte à afficher à la une</summary>
-      <small>Laissez les champs vides pour utiliser la fiche d’origine. Ces textes sont visibles par tous sur l’accueil.</small>
-      ${field('artTitle',tr('Titre'),'text',caption.title,'maxlength="160" placeholder="'+esc(book.title)+'"')}
-      ${field('artAuthor',tr('Auteur'),'text',caption.author,'maxlength="100" placeholder="'+esc(book.author)+'"')}
-      <label class="field">Accroche<textarea name="artDescription" rows="3" maxlength="500" placeholder="${esc(book.description?.slice(0,120)||tr('Courte présentation du livre'))}">${esc(caption.description)}</textarea></label>
-    </details>
-    <div class="artRanges">${range('focusX','Gauche / droite',art?.focusX??70)}${range('focusY','Haut / bas',art?.focusY??50)}${range('brightness',tr('Luminosité'),art?.brightness??100,50,120)}</div>
-    <small>Le cadrage s’applique quand une partie de l’image dépasse le cadre.</small>
-    ${select('panorama',tr('Illustration'),{...(current?{current:tr('Fond actuel')}:{}),...themes},current?'current':themeFor(book))}
-    <details class="artWeb" data-google="${!!config?.googleImages}"><summary>${icon('Search',16)} Chercher une image sur le Web</summary>
-      <div class="artFields">
-        ${select('artProvider',tr('Source'),{openverse:tr('Openverse · sans clé'),commons:tr('Wikimedia Commons · sans clé'),google:'Google Images'},'openverse')}
-        <div class="artKeyHint" hidden>
-          <strong>Activer Google Images dans Lectivane</strong>
-          <small>SerpApi est un service indépendant qui fournit les résultats de Google Images. Ajoutez votre <a href="https://serpapi.com/manage-api-key" target="_blank" rel="noopener noreferrer">clé SerpApi</a> dans Accueil par défaut du serveur → À la une → Source et fonds → Options avancées.</small>
-          ${button('useOpenverse',tr('Chercher sans clé avec Openverse'),'Search','link')}
-        </div>
-        ${field('artQuery',tr('Mots-clés'),'search',query,'maxlength="180" autocomplete="off"')}
-        <small>Essayez un lieu ou une scène du livre. Seuls les mots-clés sont transmis à la source. Vérifiez la licence sur le site d’origine avant de publier.</small>
-        <div class="actions">${button('findArtwork',tr('Afficher les images'),'Search','primary')}
-        <a class="artSearch" href="https://www.google.com/search?tbm=isch&amp;q=${encodeURIComponent(query)}" target="_blank" rel="noopener noreferrer">Google Images dans un autre onglet ${icon('ExternalLink',14)}</a></div>
-        <small class="artStatus" role="status"></small>
-        <section class="artViewer" aria-label="Visionneuse de fonds" hidden>
-          <div class="artStage">
-            <canvas role="img" aria-label="Image sélectionnée"></canvas>
-            <button type="button" data-action="stepArt" data-step="-1" aria-label="Image précédente">${icon('ChevronLeft')}</button>
-            <button type="button" data-action="stepArt" data-step="1" aria-label="Image suivante">${icon('ChevronRight')}</button>
-            <span class="artIndex" aria-live="polite"></span>
-          </div>
-          <div class="artCaption"><a target="_blank" rel="noopener noreferrer"></a>
-            ${button('frameArt',tr('Ajuster ce fond'),'SlidersHorizontal','primary')}</div>
-        </section>
-        <div class="artResults"></div>
-      </div>
-    </details>
-    <label class="field">Ou importer un fond panoramique<input type="file" name="picture" accept="image/jpeg,image/png,image/webp"></label>
-    <small>JPEG, PNG ou WebP · 3 Mio maximum. Idéalement 2 000 × 650 px avec le sujet à droite.</small>
-    <label class="check"><input type="checkbox" name="textless"><span>Enregistrer ce fond. Je peux utiliser cette image sans texte, distincte de la couverture, sur l’accueil.</span></label>
-    <small>Ce fond sera utilisé quand le livre est à la une. Pour gérer le carrousel, ouvrez Paramètres → Accueil par défaut du serveur → À la une.</small>
-    ${submit(tr('Enregistrer les modifications'),'Check')}
-    ${art?button('removeArt',tr('Retirer le fond personnalisé'),'Trash2','link',dataId(book.id)):''}
-  </form>`;
+  const current=backgroundURL(hash || feed?.hash || online?.hash);
+  const img=form.querySelector('.artPreview img');
+  img.dataset.current=current;
+  if(!current){
+    form.elements.panorama.options[0].remove();
+    form.elements.panorama.value=themeFor(book);
+  }
+  img.src=current||themeURL(form.elements.panorama.value);
+  if(!hash && !feed && online && /^https:\/\//.test(online.page)){
+    const credit=form.querySelector('[data-credit]');
+    const link=credit.querySelector('a');
+    link.href=online.page;
+    link.textContent='Openverse · '+online.credit;
+    credit.hidden=false;
+  }
+  updateArtwork(form,'artQuery');
 }
 const position = form => Object.fromEntries(['focusX','focusY','brightness'].map(k=>[k, Number(form.elements[k].value)]));
 export function updateArtwork(form,field) {

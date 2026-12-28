@@ -229,14 +229,22 @@ func nestedSeries(src, dst *shelfSeries) bool {
 	return src != nil && dst != nil && src != dst && !src.managed && !src.separate && !dst.separate && sameWriter(src.author, dst.author) &&
 		strings.HasSuffix(canonical(src.name), " "+canonical(dst.name))
 }
-func (v *shelfVolume) markCopy(f string, b M) {
-	b = visible(b)
-	if previous := str(obj(v.copies[f]), "id"); previous != "" && previous != str(b, "id") {
-		if v.alternates == nil {
-			v.alternates = map[string][]string{}
-		}
-		v.alternates[f] = append(v.alternates[f], previous)
+func (v *shelfVolume) variants(format string) *[]M {
+	if format == "audio" {
+		return &v.audioCopies
 	}
+	return &v.bookCopies
+}
+
+func (v *shelfVolume) markCopy(f string, b M) {
+	// Keep the visible records for matching without increasing the JSON
+	// returned by the series page. Different origins may share a book ID.
+	records := v.variants(f)
+	*records = append(*records, b)
+	b = visible(b)
 	v.owned[f] = true
 	v.copies[f] = M{"id": b["id"], "title": b["title"], "author": b["author"], "cover": b["cover"], "art": b["art"], "provider": b["provider"]}
+	if lang := holdingLanguage(b, f); lang != "" {
+		obj(v.copies[f])["language"] = lang
+	}
 }

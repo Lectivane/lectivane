@@ -1,5 +1,5 @@
 import {tr} from './locale.js';
-import {esc,field,icon} from './ui.js';
+import {icon} from './ui.js';
 
 const title=()=>tr('Double authentification');
 const otpLabel=()=>tr('Code de l’application ou code de secours');
@@ -7,9 +7,6 @@ const keyLabel=()=>tr('Utiliser une clé d’accès');
 const supportsKeys=()=>typeof PublicKeyCredential!=='undefined' &&
   !!PublicKeyCredential.parseCreationOptionsFromJSON && !!PublicKeyCredential.parseRequestOptionsFromJSON &&
   !!PublicKeyCredential.prototype.toJSON;
-const action=(id,label,symbol='ShieldCheck',cls='')=>
-  `<button type="button" class="btn ${cls}" data-factor="${esc(id)}">${icon(symbol,17)}${esc(label)}</button>`;
-
 async function passkey(api,mode){
   if(!supportsKeys()) throw new Error(tr('Utilisez un navigateur récent pour les clés d’accès.'));
   const {options}=await api('security/'+mode,{});
@@ -25,12 +22,14 @@ async function passkey(api,mode){
 }
 
 export function securityPanel({modal,openDialog,api}){
-  let state;
-  const call=(op,payload={})=>api('security/'+op,payload);
-  const close=()=>{modal.querySelector('.factorBox')?.remove();};
+  let state, current;
+  const call=(op,payload={})=>api('security/'+op+'?view=panel&keys='+(supportsKeys()?1:0),payload);
+  const close=()=>current?.remove();
+  const active=()=>modal.open && current?.isConnected;
   function show(heading,html,fn){
     openDialog(heading,`<section class="factorBox stack">${html}<p class="factorError" role="alert"></p></section>`);
     const box=modal.querySelector('.factorBox');
+    current=box;
     let busy=false;
     const run=async id=>{
       if(busy)return;
@@ -53,34 +52,24 @@ export function securityPanel({modal,openDialog,api}){
     box.querySelector('input:not([readonly])')?.focus();
   }
   async function done(result){
-    if(!modal.open)return;
-    if(!result.recovery)return home();
-    show(tr('Codes de secours'),`<p>${tr('Conservez ces codes dans un endroit sûr. Chaque code fonctionne une seule fois. Cette liste ne sera plus affichée.')}</p>
-      <div class="factorCodes">${result.recovery.map(c=>`<code>${esc(c)}</code>`).join('')}</div>
-      ${action('copy',tr('Copier les codes'),'Copy') }${action('back',tr('J’ai conservé mes codes'),'Check','primary')}`,async(id,box)=>{
+    if(!active())return;
+    if(!result.html)return home();
+    show(tr('Codes de secours'),result.html,async(id,box)=>{
       if(id==='copy'){
-        await navigator.clipboard.writeText(result.recovery.join('\n'));
+        await navigator.clipboard.writeText([...box.querySelectorAll('.factorCodes code')].map(code=>code.textContent).join('\n'));
         box.querySelector('[data-factor=copy]').textContent=tr('Copié');
       }
     });
   }
-  const submit=label=>`<button type="submit" class="btn primary">${esc(label)}</button>`;
   async function perform(id){
-    if(!modal.open)return;
+    if(!active())return;
     if(id==='totp'){
-      const {secret}=await call('totp-start');
-      if(!modal.open)return;
-      show(tr('Application d’authentification'),`<p>${tr('Scannez ce QR code dans votre application, puis saisissez le code à six chiffres.')}</p>
-        <img class="factorQR" src="/api/security/qr" alt="QR code">
-        <details><summary>${tr('Saisie manuelle')}</summary><code>${esc(secret)}</code></details>
-        <form>${field('code',tr('Code à six chiffres'),'text','','inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" required')}
-        ${submit(tr('Activer'))}</form>${action('back',tr('Annuler'),'X')}`,
+      const {html}=await call('totp-start');
+      if(!active())return;
+      show(tr('Application d’authentification'),html,
         async(_,box)=>done(await call('totp-save',{code:box.querySelector('input').value})));
     }else if(id==='register'){
-      show(tr('Ajouter une clé d’accès'),`<form>${field('label',tr('Nom de la clé'),'text','',
-        `maxlength="64" required pattern=".*\\S.*" autocomplete="off" placeholder="${esc(tr('Ex. PC du bureau · Windows Hello'))}" aria-describedby="passkeyHint"`)}
-        <small id="passkeyHint">${tr('Ce nom vous aide à reconnaître votre appareil. Vous confirmerez ensuite sur celui-ci.')}</small>
-        ${submit(tr('Enregistrer la clé'))}</form>${action('back',tr('Annuler'),'X')}`,async(_,box)=>{
+      show(tr('Ajouter une clé d’accès'),state.register,async(_,box)=>{
         const credential=await passkey(api,'register-key');
         if(box.isConnected) await done(await call('save-key',{label:box.querySelector('input').value,credential}));
       });
@@ -91,15 +80,8 @@ export function securityPanel({modal,openDialog,api}){
   }
   function confirm(id){
     const remove=id==='remove-totp'||id.startsWith('key:');
-    const last=remove&&Number(state.totp)+state.keys.length===1;
-    const message=last?tr('Retirer cette méthode désactivera la double authentification et invalidera vos codes de secours.'):
-      remove?tr('Confirmez le retrait de cette méthode.'):id==='renew'?tr('Les anciens codes de secours ne fonctionneront plus.'):
-      tr('Confirmez votre identité pour ajouter cette méthode.');
-    const check=state.active?field('code',state.totp?otpLabel():tr('Code de secours'),'text','','autocomplete="one-time-code" maxlength="24" required'):
-      state.external?'':field('password',tr('Mot de passe actuel'),'password','','autocomplete="current-password" required');
-    show(title(),`<p>${message} ${tr('Les autres sessions seront fermées.')}</p>
-      ${state.passkey&&supportsKeys()?action('key',keyLabel(),'KeyRound'):''}
-      <form>${check}${submit(tr('Confirmer'))}</form>${action('back',tr('Annuler'),'X')}`,async(mode,box)=>{
+    const message=remove?state.remove:id==='renew'?state.renew:state.add;
+    show(title(),message+state.confirm,async(mode,box)=>{
       const proof=mode==='key'?{credential:await passkey(api,'unlock-key')}:Object.fromEntries(new FormData(box.querySelector('form')));
       if(!box.isConnected)return;
       await call('unlock',proof);
@@ -108,18 +90,9 @@ export function securityPanel({modal,openDialog,api}){
   }
   async function home(){
     state=await call('status');
-    const compatible=state.web&&supportsKeys();
-    const local=location.hostname==='127.0.0.1';
-    show(title(),`<p>${state.active?tr('Après votre connexion, confirmez votre identité avec une méthode ou un code de secours.'):tr('Ajoutez une deuxième vérification à la connexion de votre compte Lectivane.')}</p>
-      <h3>${tr('Application d’authentification')}</h3>
-      ${state.totp?action('remove-totp',tr('Retirer l’application'),'X'):action('totp',tr('Configurer les codes à six chiffres'))}
-      <h3>${tr('Clés d’accès')}</h3>
-      ${state.keys.map(k=>`<div class="factorKey"><div><strong>${esc(k.label)}</strong><small>${esc(k.rp)}</small></div>${action('key:'+k.id,tr('Retirer'),'X','compact')}</div>`).join('')}
-      ${compatible?(state.keys.length<5?action('register',tr('Ajouter une clé d’accès'),'KeyRound'):''):
-        `<small>${tr('Utilisez un navigateur récent et le domaine HTTPS configuré dans Lectivane ou localhost sur ce PC.')}
-        ${local?`<a href="http://localhost:${esc(location.port)}/connexion">localhost:${esc(location.port)}</a>`:''}</small>`}
-      ${state.active?`<h3>${tr('Codes de secours')} · ${state.codes}</h3>${action('renew',tr('Renouveler les codes'),'RefreshCw')}`:''}`,confirm);
+    if(active()) show(title(),state.html,confirm);
   }
+  show(title(),`<p role="status">${tr('Chargement…')}</p>`);
   modal.addEventListener('close',close,{once:true});
   return home();
 }

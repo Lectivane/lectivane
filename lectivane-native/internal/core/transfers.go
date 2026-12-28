@@ -22,11 +22,13 @@ import (
 	"unicode/utf8"
 )
 
+var transferExtensions = map[string][]string{
+	"book":  {"epub", "pdf", "mobi", "azw3", "fb2", "txt", "cbz", "cbr", "zip"},
+	"audio": {"mp3", "m4b", "m4a", "flac", "ogg", "opus", "wav", "zip"},
+}
+
 func compatible(format, ext string) bool {
-	if format == "book" {
-		return among(ext, "epub", "pdf", "mobi", "azw3", "fb2", "txt", "cbz", "cbr", "zip")
-	}
-	return format == "audio" && among(ext, "m4a", "m4b", "mp3", "flac", "ogg", "opus", "wav", "zip")
+	return among(ext, transferExtensions[format]...)
 }
 func extension(s string) string { return strings.ToLower(strings.TrimPrefix(filepath.Ext(s), ".")) }
 func maxBytes() int64 {
@@ -353,7 +355,7 @@ func (a *App) serveDownload(w http.ResponseWriter, r *http.Request, u user, id i
 	if e != nil || row["status"] != "done" || u.Admin != 1 && u.ID != number(row["user_id"]) {
 		return missing
 	}
-	if u.Admin != 1 && (requestKind(row) == "review" || permission(obj(a.policy(u.ID)["rules"]), requestKind(row)) == "deny") {
+	if u.Admin != 1 && !requestDeliveryAllowed(row, obj(a.policy(u.ID)["rules"])) {
 		return forbidden
 	}
 	f, e := a.verified(r.Context(), row)

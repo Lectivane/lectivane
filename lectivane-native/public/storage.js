@@ -1,22 +1,12 @@
 import {localize,tr} from './locale.js';
-import {bytes,esc,button,submit} from './ui.js';
-import {originLabel,libraryLogo} from './holdings.js';
+import {bytes,esc} from './ui.js';
 
 const size = items => bytes(items.reduce((total,x)=>total+x.bytes,0)) || '0';
-export function spacePreview(items, managers) {
-  if(!items.length) return localize`<p>Aucune copie locale ne peut être retirée pour le moment.</p><small>Il faut une autre copie téléchargeable. Les imports en cours et les liens de téléchargement actifs sont protégés.</small>`;
-  return localize`<form data-form="storage">
-    <p>Choisissez les fichiers à retirer de Lectivane. Avant chaque suppression, Lectivane relira la copie distante et comparera les deux fichiers. En cas de doute, la copie locale sera conservée.</p>
-    <strong>${items.length} · ${size(items)}</strong>
-    <div class="spaceList">${items.map(item=>`<label class="check"><input type="checkbox" name="copy" value="${item.id}"><span>${esc(item.title)}<small>${esc(item.author)} · ${esc(item.ext.toUpperCase())} · ${bytes(item.bytes)}</small><small>${libraryLogo(item.origin)} ${esc(originLabel(item.origin,managers))}</small></span></label>`).join('')}</div>
-    <output aria-live="polite"></output>
-    <label class="check"><input type="checkbox" name="confirm" required>Je confirme la suppression définitive des copies locales sélectionnées. Les bibliothèques connectées restent intactes.</label>
-    <div class="actions">${button('close',tr('Annuler'))}${submit(tr('Supprimer les copies locales'),'Trash2')}</div></form>`;
-}
-
 function selected(form) {
-  const ids=new Set(new FormData(form).getAll('copy'));
-  return form.candidates.filter(x=>ids.has(String(x.id)));
+  return [...form.querySelectorAll('[name=copy]:checked')].map(input => ({
+    id: Number(input.value), ref: input.dataset.ref, bytes:Number(input.dataset.size),
+    title: input.closest('label').querySelector('[data-title]').textContent,
+  }));
 }
 export function spaceTotal(form) {
   const list=selected(form);

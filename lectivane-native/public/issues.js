@@ -67,20 +67,21 @@ export function reportForm(state, book, format, copies) {
 }
 
 const expiry=item=>tr('Suppression définitive le')+' '+date(item.purgeAt);
-function archiveControl(item) {
-  if (!item.delegated || item.status!=='resolved') return '';
-  const label=item.purgeAt?tr('Restaurer'):tr('Archiver');
-  return button('archiveIssue',label,item.purgeAt?'RotateCcw':'Archive','',dataId(item.id)+
-    ` aria-label="${esc(label+' · '+item.book.title)}"`);
+function archiveControl(item,action=item.archiveAction) {
+  if (!action) return '';
+  const restore=action==='restore', label=restore?tr('Restaurer'):tr('Archiver');
+  return button('archiveIssue',label,restore?'RotateCcw':'Archive','',dataId(item.id)+
+    ` data-op="${esc(action)}" data-updated="${item.updated}" aria-label="${esc(label+' · '+item.book.title)}"`);
 }
 
 export function issueArchiveForm(item) {
-  return `<form data-form="issueArchive" ${dataId(item.id)} data-updated="${item.updated}" data-op="${item.purgeAt?'restore':'archive'}">
+  const restore=item.archiveAction==='restore';
+  return `<form data-form="issueArchive" ${dataId(item.id)} data-updated="${item.updated}" data-op="${esc(item.archiveAction)}">
     <div class="issueBook">${thumb(item.book,item.format)}<div><strong>${esc(item.book.title)}</strong><small>${edition(item)}</small></div></div>
-    <p>${item.purgeAt?tr('Ce signalement retrouvera sa place dans « Résolus ». Sa suppression sera annulée.'):
+    <p>${restore?tr('Ce signalement retrouvera sa place dans « Résolus ». Sa suppression sera annulée.'):
       tr('Le signalement quittera la liste pour tous les participants. Vous pourrez le restaurer dans « Archivés » pendant 30 jours.')}</p>
-    ${item.purgeAt?'':`<p class="notice">${tr('Après ce délai, le signalement et ses messages seront supprimés définitivement. Le livre sera conservé.')}</p>`}
-    <div class="issueCommands">${button('close',tr('Annuler'))}${submit(item.purgeAt?tr('Restaurer'):tr('Archiver'),item.purgeAt?'RotateCcw':'Archive')}</div>
+    ${restore?'':`<p class="notice">${tr('Après ce délai, le signalement et ses messages seront supprimés définitivement. Le livre sera conservé.')}</p>`}
+    <div class="issueCommands">${button('close',tr('Annuler'))}${submit(restore?tr('Restaurer'):tr('Archiver'),restore?'RotateCcw':'Archive')}</div>
   </form>`;
 }
 
@@ -88,9 +89,9 @@ export function issuesView(state, tab) {
   const list = state.issues;
   const items = list.filter(i => i.purgeAt ? tab==='archived' : tab==='all' || i.status===tab);
   const tabs = { all: tr('Tous'), open: tr('Ouverts'), working: tr('En cours'), resolved: tr('Résolus'), archived:tr('Archivés') };
-  const counts = { open: list.filter(i => i.status === 'open').length, archived:list.filter(i=>i.purgeAt).length };
-  const header = pageTitle(state.user.admin || list.some(i=>i.delegated) ? tr('Signalements') : tr('Mes signalements'), '') +
-    segments('tab', tabs, tab, {}, counts);
+  const {open,archived,manage}=state.navigationTotals.issueTabs;
+  const header = pageTitle(manage ? tr('Signalements') : tr('Mes signalements'), '') +
+    segments('tab', tabs, tab, {}, {open,archived});
   if (tab==='archived' && !items.length) return header+empty('Archive',tr('Aucun signalement archivé'),tr('Les signalements archivés sont conservés pendant 30 jours.'));
   if (!items.length)
     return header + empty('CircleCheck', tab === 'all' ? tr('Aucun signalement') : tr('Aucun signalement dans cette catégorie'),
@@ -124,26 +125,33 @@ export function threadForm(item, libraryLink = '') {
   </form>`;
 }
 
-export function threadHistory(rows, user) {
-  return `<ol class="issueThread">${rows.map((event, index) => {
-    const status = event.status === 'open' && index > 0 ? tr('Rouvert') : labels[event.status];
-    return `<li class="${event.admin ? 'staff' : ''}">
-      <div><b>${event.user_id === user.id ? tr('Vous') : esc(event.name)}</b>
-        ${event.admin ? localize('<small>Administration</small>') : ''}
-        <small>${date(event.created)}</small></div>
-      ${status ? `<span class="status issueStatus ${esc(event.status)}">${status}</span>` : ''}
-      ${event.message ? `<p>${esc(event.message)}</p>` : ''}
-    </li>`;
-  }).join('')}</ol>`;
-}
-
-export function threadCommands(item, user) {
-  const change = (status, label, glyph) =>
-    `<button type="submit" class="btn" data-status="${status}">${icon(glyph, 16)} ${label}</button>`;
-  if (item.status === 'resolved')
-    return (item.purgeAt?`<small class="issueExpiry">${expiry(item)}</small>`:'')+
-      change('open', tr('Rouvrir le signalement'), 'RotateCcw')+archiveControl(item);
-  return submit(tr('Répondre'), 'ArrowUpRight') + (user.admin || item.delegated
-    ? (item.status === 'open' ? change('working', tr('Prendre en charge'), 'Clock') : '') +
-      change('resolved', tr('Marquer résolu'), 'CircleCheck') : '');
+// Keep the draft and keyboard focus while another person replies.
+export function updateIssueView(form,item,result) {
+  const panel=form.querySelector('#issueHistory');
+  let list=panel.querySelector('.issueThread');
+  if(!result.append || !list){
+    list=document.createElement('ol');
+    list.className='issueThread';
+    panel.replaceChildren(list);
+  }
+  const fragment=document.createElement('template');
+  fragment.innerHTML=result.history;
+  const localTimes=part=>{
+    for(const node of part.querySelectorAll('time[data-issue-time]')) node.textContent=date(Number(node.dataset.issueTime));
+  };
+  localTimes(fragment.content);
+  list.append(fragment.content);
+  list.scrollTop=list.scrollHeight;
+  if(form.controlsHTML!==result.controls){
+    const controls=form.querySelector('.issueCommands');
+    controls.innerHTML=result.controls;
+    localTimes(controls);
+    const archive=controls.querySelector('[data-action=archiveIssue]');
+    if(archive)archive.setAttribute('aria-label',archive.textContent.trim()+' · '+item.book.title);
+    form.controlsHTML=result.controls;
+  }
+  form.threadCursor=result.cursor;
+  form.threadCount=result.count;
+  form.delegated=item.delegated;
+  form.dataset.updated=result.updated;
 }

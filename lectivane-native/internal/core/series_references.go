@@ -155,10 +155,8 @@ func (a *App) seriesReferences(ctx context.Context, u user, b M) (any, error) {
 // Searching for a correction is read-only. In particular a returned provider
 // ID may also be the ID of an existing local download.
 func (a *App) referenceCandidates(ctx context.Context, u user, b M, s *shelfSeries, pos, f string, original M) ([]M, []string, error) {
-	lang := a.language(u.ID)
-	if lang == "any" {
-		lang = first(s.lang, "any")
-	}
+	lang := a.referenceLanguage(u, s)
+	genre := genreKind(s.comicGenre())
 	filter := str(b, "provider")
 	terms := referenceQueries(s, pos, limit(b["q"], 140))
 	if pos == "" && str(b, "q") == "" {
@@ -166,13 +164,7 @@ func (a *App) referenceCandidates(ctx context.Context, u user, b M, s *shelfSeri
 	}
 	jobs := map[string]func() ([]M, error){}
 	for _, key := range searchIDs {
-		if key == "comicvine" && (f != "book" || filter == "" && genreKind(s.comicGenre()) != "bd") {
-			continue
-		}
-		if filter != "" && key != filter || f == "audio" && among(key, "bnf", "gutenberg", "mangadex", "anilist", "jikan") || f == "book" && key == "librivox" {
-			continue
-		}
-		if among(key, "mangadex", "anilist", "jikan") && (genreKind(s.comicGenre()) != "manga" || key != "mangadex" && lang != "any") {
+		if filter != "" && key != filter || !supportsReference(key, f, genre, lang, filter != "") {
 			continue
 		}
 		c := a.config(key)

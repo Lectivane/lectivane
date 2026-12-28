@@ -1,0 +1,506 @@
+{
+  "directory": {
+    "purpose": {
+      "lectivane": "Livres locaux d’une autre instance Lectivane",
+      "calibreserver": "Serveur de contenu Calibre",
+      "calibre": "Catalogue Calibre-Web via OPDS",
+      "grimmory": "Livres et livres audio via OPDS",
+      "bookorbit": "Catalogue OPDS et import par API",
+      "kavita": "Livres, mangas et BD via l’API Kavita",
+      "komga": "Bibliothèques de livres, mangas et BD",
+      "jellyfin": "Livres, BD et livres audio",
+      "opds": "Catalogues OPDS 1.2",
+      "audiobookshelf": "Livres audio",
+      "openlibrary": "Éditions, couvertures et tendances",
+      "applebooks": "Livres, livres audio et classements français",
+      "bnf": "Notices bibliographiques et ISBN",
+      "google": "Éditions, couvertures et résumés",
+      "hardcover": "Œuvres, notes et couvertures",
+      "comicvine": "Albums de BD, comics et numéros de séries",
+      "mangadex": "Mangas et traductions disponibles",
+      "jikan": "Mangas et notes de MyAnimeList",
+      "anilist": "Séries manga et titres alternatifs",
+      "gutenberg": "Livres du domaine public",
+      "librivox": "Livres audio du domaine public",
+      "prowlarr": "Recherche sur les indexeurs torrent et Usenet",
+      "jackett": "Recherche de torrents via Torznab",
+      "newznab": "Recherche de fichiers NZB",
+      "torrent": "qBittorrent ou Transmission",
+      "usenet": "Téléchargement de fichiers Usenet",
+      "irc": "Transferts sur les réseaux IRC",
+      "soulseek": "Recherche et téléchargement via slskd",
+      "webshare": "Recherche et téléchargement sur Webshare",
+      "smtp": "Livraison par mail au lecteur ou à sa liseuse",
+      "oidc": "Connexion avec un fournisseur d’identité",
+      "webhook": "Notifications par webhook"
+    },
+    "hints": {
+      "libraries": "Synchronisez les titres déjà présents. Pour ranger les prochains téléchargements, utilisez Imports.",
+      "metadata": "Choisissez où chercher les titres, résumés, jaquettes et classements de la page Découvrir.",
+      "sources": "Prowlarr et les autres moteurs repèrent les fichiers. Le client qui les récupère se règle dans Téléchargement.",
+      "clients": "Ces services récupèrent les fichiers. Pour trouver des résultats, configurez aussi la recherche de fichiers.",
+      "imports": "Choisissez un serveur pour régler le classement et la destination de chaque type de fichier. Plusieurs serveurs peuvent recevoir le même téléchargement.",
+      "access": "Gérez la connexion centralisée, les e-mails et les notifications. La connexion avec un compte de bibliothèque se règle dans Bibliothèques."
+    },
+    "roles": {
+      "libraries": "Bibliothèque",
+      "metadata": "Métadonnées",
+      "sources": "Source",
+      "clients": "Client",
+      "imports": "Import",
+      "access": "Accès et envoi"
+    },
+    "keywords": {
+      "libraries": "synchroniser synchronisation fréquence intervalle catalogue opds lecteurs comptes connexion",
+      "metadata": "résumés couvertures jaquettes fiches découverte tendances",
+      "sources": "téléchargement télécharger fichiers",
+      "clients": "téléchargement télécharger fichiers client torrent usenet",
+      "imports": "importer destination rangement classement automatique dossier manga bd bande dessinée cbz cbr",
+      "smtp": "e-mail email expéditeur modèle destinataires liseuse kindle pièce jointe",
+      "oidc": "authentification connexion sso identité",
+      "webhook": "alertes événements"
+    },
+    "categories": [
+      {
+        "id": "all",
+        "title": "Vue d’ensemble",
+        "glyph": "LayoutGrid"
+      },
+      {
+        "id": "libraries",
+        "title": "Bibliothèques",
+        "glyph": "LibraryBig"
+      },
+      {
+        "id": "metadata",
+        "title": "Métadonnées",
+        "glyph": "BookOpen"
+      },
+      {
+        "id": "sources",
+        "title": "Recherche de fichiers",
+        "glyph": "Search"
+      },
+      {
+        "id": "clients",
+        "title": "Téléchargement",
+        "glyph": "Download"
+      },
+      {
+        "id": "imports",
+        "title": "Imports",
+        "glyph": "ArrowDownToLine"
+      },
+      {
+        "id": "access",
+        "title": "Accès et envoi",
+        "glyph": "KeyRound"
+      }
+    ],
+    "links": [
+      {
+        "action": "coverCache",
+        "glyph": "HardDrive",
+        "name": "Cache des jaquettes",
+        "info": "Durée et nettoyage",
+        "terms": "Nettoyage manuel",
+        "tabs": [
+          "all",
+          "metadata"
+        ]
+      },
+      {
+        "action": "mcp",
+        "glyph": "Sparkles",
+        "name": "Assistant IA · MCP",
+        "info": "",
+        "terms": "mcp claude codex ia",
+        "tabs": [
+          "all",
+          "metadata"
+        ]
+      },
+      {
+        "action": "simulate",
+        "glyph": "ArrowRight",
+        "name": "Simuler un parcours",
+        "info": "Tester les droits et destinations",
+        "terms": "règles permissions diagnostic simulation",
+        "tabs": [
+          "all"
+        ]
+      },
+      {
+        "action": "serviceTab",
+        "glyph": "Folder",
+        "name": "Classer et importer",
+        "info": "Livres, mangas, BD et audio",
+        "terms": "",
+        "tabs": [
+          "all"
+        ],
+        "id": "imports"
+      },
+      {
+        "action": "peerShares",
+        "glyph": "Link2",
+        "name": "Partager avec une autre instance",
+        "info": "Créer ou révoquer une clé de partage",
+        "terms": "Lectivane",
+        "tabs": ["all", "libraries"]
+      },
+      {
+        "action": "importReaders",
+        "glyph": "Users",
+        "name": "Importer des utilisateurs",
+        "info": "Depuis une bibliothèque",
+        "terms": "comptes profils lecteurs ",
+        "tabs": [
+          "all",
+          "libraries",
+          "access"
+        ]
+      },
+      {
+        "action": "smtp",
+        "glyph": "Mail",
+        "name": "Régler les e-mails",
+        "info": "Envoi aux lecteurs et liseuses",
+        "terms": "smtp",
+        "tabs": [
+          "all"
+        ]
+      }
+    ]
+  },
+  "libraries": {
+    "lectivane": {
+      "name": "Lectivane",
+      "docs": "https://github.com/Lectivane/lectivane",
+      "summary": "Utilisez la clé de partage créée sur l’autre instance Lectivane.",
+      "catalogue": "Seuls les livres stockés sur cette instance sont proposés. Ses bibliothèques connectées et ses comptes restent privés.",
+      "credentials": "Sur le serveur source, ouvrez Connexions → Bibliothèques → Partager avec une autre instance. Saisissez ici son adresse et la clé obtenue.",
+      "files": "Le téléchargement nécessite une clé avec accès aux fichiers et l’autorisation des deux instances."
+    },
+    "kavita": {
+      "name": "Kavita",
+      "docs": "https://wiki.kavitareader.com/guides/user-settings/3rdpartyclients/",
+      "summary": "Créez un lecteur « Lectivane » avec Login. Ajoutez Download pour partager les fichiers.",
+      "catalogue": "Attribuez les bibliothèques voulues au lecteur. Connectez-vous avec ce compte puis ouvrez Paramètres → Clé d’authentification / OPDS → Ajouter.",
+      "credentials": "Collez uniquement la clé d’authentification (Auth Key). Gardez le mot de passe et l’adresse OPDS privés.",
+      "files": "Le droit Download autorise le téléchargement. Le rôle Admin est inutile pour le catalogue.",
+      "receive": "Donnez à Lectivane accès en écriture à un dossier partagé de la bibliothèque et activez son analyse. Aucun droit administrateur requis.",
+      "directory": "Utilisez un compte administrateur Kavita. Les invitations en attente sont exclues."
+    },
+    "komga": {
+      "name": "Komga",
+      "docs": "https://komga.org/docs/guides/user-accounts/",
+      "summary": "Créez un utilisateur « Lectivane » et accordez File Download pour partager les fichiers.",
+      "catalogue": "Dans les comptes utilisateurs, limitez les bibliothèques partagées. Vérifiez aussi les restrictions d’âge et d’étiquettes.",
+      "credentials": "Connectez-vous avec ce compte puis ouvrez Paramètres du compte → Clés API. Copiez la clé dès sa création.",
+      "files": "Accordez File Download (FILE_DOWNLOAD) pour récupérer les fichiers complets. La lecture en ligne seule ne suffit pas.",
+      "receive": "Donnez à Lectivane accès en écriture à un dossier partagé de la bibliothèque et activez son analyse. Aucun droit administrateur requis.",
+      "directory": "Utilisez l’adresse e-mail et le mot de passe d’un administrateur Komga."
+    },
+    "grimmory": {
+      "name": "Grimmory",
+      "docs": "https://grimmory.org/docs/integration/opds/",
+      "summary": "Créez un utilisateur « Lectivane » avec accès OPDS. Utilisez ensuite ses identifiants OPDS dédiés.",
+      "catalogue": "Activez OPDS sur le serveur. Dans Paramètres → Utilisateurs, accordez Access OPDS et sélectionnez les bibliothèques à partager.",
+      "credentials": "Dans Paramètres → OPDS, créez un accès depuis ce compte. Saisissez ici son identifiant et son mot de passe OPDS.",
+      "files": "Accordez Download Books au compte Grimmory. Son accès OPDS reprend les bibliothèques autorisées, y compris les BD et mangas que vous cochez.",
+      "receive": "Pour l’envoi direct, utilisez un compte Web local avec Upload Books et accès à la destination. Si nécessaire, lancez ensuite l’analyse dans Grimmory.",
+      "directory": "Utilisez un compte Web administrateur Grimmory. Les identifiants OPDS servent uniquement au catalogue."
+    },
+    "bookorbit": {
+      "name": "BookOrbit",
+      "docs": "https://github.com/bookorbit/bookorbit-site/blob/main/src/content/docs/opds.md",
+      "summary": "Pour lire le catalogue, utilisez les identifiants OPDS créés dans BookOrbit. Le compte Web sert à importer les lecteurs et la clé API à envoyer des livres.",
+      "catalogue": "Activez OPDS sur le serveur. Accordez opds_access à cet utilisateur et sélectionnez les bibliothèques à partager.",
+      "credentials": "Dans Paramètres → OPDS, créez un accès depuis ce compte. Saisissez ici son identifiant et son mot de passe OPDS.",
+      "files": "Accordez Download books sur les livres voulus. Vérifiez les restrictions du compte BookOrbit et testez un fichier via OPDS.",
+      "receive": "Pour l’envoi direct, utilisez une clé bok_… autorisée à ajouter des livres dans les bibliothèques de destination.",
+      "directory": "Utilisez un compte Web BookOrbit autorisé à gérer les utilisateurs. Les identifiants OPDS servent à consulter le catalogue."
+    },
+    "calibre": {
+      "name": "Calibre-Web",
+      "docs": "https://github.com/janeczku/calibre-web/wiki/Configuration",
+      "summary": "Créez un compte local « Lectivane » avec accès aux ajouts récents et aux livres à partager.",
+      "catalogue": "Dans Administration → Utilisateurs, rendez les ajouts récents visibles. Vérifiez les filtres de langues et d’étiquettes de ce compte.",
+      "credentials": "Saisissez son identifiant et son mot de passe Calibre-Web. Lectivane consulte le catalogue OPDS à partir de l’adresse du serveur.",
+      "files": "Accordez le droit de télécharger les livres. Les droits de modification et de suppression sont inutiles.",
+      "receive": "Pour l’envoi direct, activez les envois dans Calibre-Web et accordez le droit d’ajouter des livres au compte d’import.",
+      "directory": "Utilisez un compte administrateur Calibre-Web avec une connexion locale. La liste dépend de la version de Calibre-Web."
+    },
+    "jellyfin": {
+      "name": "Jellyfin",
+      "docs": "https://jellyfin.org/docs/general/server/users/adding-managing-users/",
+      "summary": "Créez un utilisateur Jellyfin sans droits administrateur. Limitez son accès aux bibliothèques de type Livres.",
+      "catalogue": "Seules les collections de livres autorisées sont proposées, y compris les BD et les livres audio.",
+      "credentials": "Saisissez son identifiant et son mot de passe puis testez la connexion.",
+      "files": "Autorisez le téléchargement dans Jellyfin pour partager les fichiers.",
+      "receive": "Montez un dossier partagé et activez son analyse dans Jellyfin.",
+      "directory": "Pour la liste des lecteurs, utilisez ponctuellement un compte administrateur Jellyfin."
+    },
+    "calibreserver": {
+      "name": "Calibre",
+      "docs": "https://manual.calibre-ebook.com/fr/server.html",
+      "summary": "Dans Calibre, démarrez le serveur de contenu et indiquez son adresse. Lectivane trouve le catalogue OPDS automatiquement.",
+      "catalogue": "Dans « Connecter / partager », choisissez « Démarrer le serveur de contenu ». Le port par défaut est 8080. Pour Calibre-Web, utilisez la tuile distincte.",
+      "credentials": "Pour un accès protégé, utilisez un compte en lecture seule et une adresse HTTPS avec authentification Basic. Sinon, laissez les champs vides.",
+      "files": "Seuls les fichiers proposés directement par le même serveur sont disponibles."
+    },
+    "opds": {
+      "name": "OPDS",
+      "docs": "https://specs.opds.io/opds-1.2",
+      "summary": "Utilisez un flux d’acquisition OPDS 1.2 et un compte dédié à la lecture.",
+      "catalogue": "Indiquez le lien des ajouts récents ou de tous les livres.",
+      "credentials": "Pour un catalogue public, laissez les deux champs vides.",
+      "files": "Seuls les fichiers proposés directement par le même serveur sont disponibles."
+    },
+    "audiobookshelf": {
+      "name": "Audiobookshelf",
+      "docs": "https://audiobookshelf.org/docs/documentation/server-management/api-keys/",
+      "summary": "Créez un utilisateur « Lectivane » limité aux bibliothèques audio à partager.",
+      "catalogue": "Dans Paramètres → Utilisateurs → Clés API, créez une clé associée à cet utilisateur. La clé reprend ses droits.",
+      "credentials": "Collez la clé seule et testez la connexion. Les podcasts et les livres sans piste audio sont ignorés.",
+      "files": "Activez le droit de téléchargement pour les livres en une piste. Les autres restent accessibles dans Audiobookshelf.",
+      "directory": "Pour la liste des lecteurs, utilisez ponctuellement un compte administrateur Audiobookshelf.",
+      "receive": "Montez le dossier partagé dans la bibliothèque audio."
+    }
+  },
+  "services": {
+    "comicvine": {
+      "title": "Obtenir une clé Comic Vine",
+      "open": true,
+      "steps": [
+        [{"text":"Créez un compte ou connectez-vous sur "}, {"text":"la page de l’API Comic Vine","url":"https://comicvine.gamespot.com/api/"}, {"text":". Copiez votre clé personnelle dans le champ ci-dessous."}],
+        [{"text":"Testez la clé, cochez « Activer cette connexion » et enregistrez. Pour le catalogue, choisissez « BD » et « Toutes les langues ». Vous pouvez aussi choisir Comic Vine dans « Rechercher la fiche » sur un tome."}],
+        [{"text":"La langue des albums n’est pas garantie. Vérifiez la couverture et le numéro avant de rattacher une édition."}],
+        [{"text":"Usage non commercial uniquement. Limite de 200 requêtes par ressource et par heure. Les résultats sont conservés en mémoire pendant 30 minutes."}]
+      ]
+    },
+    "mangadex": {
+      "title": "Rechercher des mangas sans clé API",
+      "open": true,
+      "steps": [
+        [{"text":"La "}, {"text":"recherche publique MangaDex","url":"https://api.mangadex.org/docs/"}, {"text":" ne demande ni clé ni compte. Activez cette connexion et enregistrez."}],
+        [{"text":"Le filtre Français conserve les séries pour lesquelles MangaDex signale une traduction française. Certains chapitres peuvent manquer."}],
+        [{"text":"La recherche porte sur les séries. Aucun chapitre n’est téléchargé depuis MangaDex."}]
+      ]
+    },
+    "jikan": {
+      "title": "Utiliser Jikan sans clé API",
+      "open": true,
+      "steps": [
+        [{"text":"Jikan","url":"https://jikan.moe/"}, {"text":" donne accès aux données publiques de MyAnimeList. Activez la connexion et enregistrez. Aucun compte n’est nécessaire."}],
+        [{"text":"Choisissez Mangas et Toutes les langues. La langue des éditions ne figure pas dans ces notices de séries."}],
+        [{"text":"La "}, {"text":"documentation de Jikan","url":"https://docs.api.jikan.moe/"}, {"text":" décrit les limites de requêtes. En cas de saturation, réessayez plus tard."}]
+      ]
+    },
+    "anilist": {
+      "title": "Utiliser AniList sans clé API",
+      "open": true,
+      "steps": [
+        [{"text":"La "}, {"text":"consultation du catalogue public","url":"https://docs.anilist.co/guide/auth/"}, {"text":" fonctionne sans compte ni jeton. Activez cette connexion et enregistrez."}],
+        [{"text":"Choisissez Mangas et Toutes les langues. Une fiche de série ne confirme pas la disponibilité d’une édition française."}],
+        [{"text":"Lectivane interroge AniList à la recherche. Consultez les "}, {"text":"conditions d’utilisation","url":"https://docs.anilist.co/guide/terms-of-use"}, {"text":" avant tout usage commercial."}]
+      ]
+    },
+    "google": {
+      "title": "Obtenir une clé Google Books",
+      "open": true,
+      "steps": [
+        [{"text":"Ouvrez "}, {"text":"Books API dans Google Cloud","url":"https://console.cloud.google.com/apis/library/books.googleapis.com?hl=fr"}, {"text":", choisissez ou créez un projet et cliquez sur "}, {"text":"Activer","tag":"b"}, {"text":"."}],
+        [{"text":"Dans "}, {"text":"Identifiants","url":"https://console.cloud.google.com/apis/credentials?hl=fr"}, {"text":" du même projet, choisissez "}, {"text":"Créer des identifiants → Clé API","tag":"b"}, {"text":"."}],
+        [{"text":"Dans les "}, {"text":"restrictions de la clé","url":"https://docs.cloud.google.com/docs/authentication/api-keys?hl=fr"}, {"text":", limitez les API autorisées à "}, {"text":"Books API","tag":"b"}, {"text":". Les requêtes partent du serveur Lectivane."}],
+        [{"text":"Copiez la clé ici, activez la connexion et enregistrez."}]
+      ]
+    },
+    "hardcover": {
+      "title": "Obtenir une clé Hardcover",
+      "open": true,
+      "steps": [
+        [{"text":"Connectez-vous à Hardcover et ouvrez "}, {"text":"les paramètres API du compte","url":"https://hardcover.app/account/api"}, {"text":"."}],
+        [{"text":"Créez un jeton personnel pour Lectivane avec le droit de lecture du catalogue "}, {"text":"read:catalog","tag":"code"}, {"text":"."}],
+        [{"text":"Collez le jeton ici, avec ou sans le préfixe "}, {"text":"Bearer","tag":"code"}, {"text":". Activez la connexion et enregistrez. "}, {"text":"Aide de l’API Hardcover","url":"https://api.hardcover.app/"}]
+      ]
+    },
+    "openlibrary": {
+      "title": "Utiliser le catalogue public",
+      "steps": [
+        [{"text":"La "}, {"text":"recherche Open Library","url":"https://openlibrary.org/dev/docs/api/search"}, {"text":" fonctionne sans clé ni inscription."}],
+        [{"text":"Activez la connexion puis enregistrez pour inclure ces résultats dans les recherches et les rubriques de découverte."}]
+      ]
+    },
+    "applebooks": {
+      "title": "Activer la recherche et les classements",
+      "steps": [
+        [{"text":"Aucun compte Apple ni clé API ne sont nécessaires pour interroger "}, {"text":"Apple Books France","url":"https://www.apple.com/fr/apple-books/"}, {"text":". Le filtre de langue tient compte de la langue de chaque édition disponible."}],
+        [{"text":"Activez la connexion, puis choisissez vos rubriques dans Paramètres → Découverte et langue."}]
+      ]
+    },
+    "bnf": {
+      "title": "Rechercher dans le Catalogue général",
+      "steps": [
+        [{"text":"Ce "}, {"text":"service de la BnF","url":"https://api.bnf.fr/fr/api-sru-catalogue-general"}, {"text":" est public et ne nécessite aucune clé. Recherchez un titre, un auteur ou un ISBN."}],
+        [{"text":"Ces notices concernent des livres imprimés. La présence d’une édition au catalogue ne garantit pas la disponibilité du fichier numérique."}]
+      ]
+    },
+    "gutenberg": {
+      "title": "Activer les livres numériques",
+      "steps": [
+        [{"text":"La recherche utilise le catalogue public "}, {"text":"Gutendex","url":"https://gutendex.com/"}, {"text":" sans clé API."}],
+        [{"text":"Activez la source et enregistrez. Les EPUB disponibles apparaîtront dans les résultats."}]
+      ]
+    },
+    "librivox": {
+      "title": "Activer les livres audio",
+      "steps": [
+        [{"text":"Le "}, {"text":"catalogue LibriVox","url":"https://librivox.org/api/info/"}, {"text":" ne nécessite aucune clé API."}],
+        [{"text":"Activez la source puis enregistrez. Choisissez le format Livre audio sur les fiches."}]
+      ]
+    },
+    "prowlarr": {
+      "title": "Trouver la clé Prowlarr",
+      "steps": [
+        [{"text":"Ouvrez "}, {"text":"Settings → General","url":"https://wiki.servarr.com/prowlarr/settings"}, {"text":" dans Prowlarr, section Security. Copiez le champ API Key."}],
+        [{"text":"Renseignez l’adresse de Prowlarr accessible depuis Lectivane et collez sa clé. Configurez les indexeurs dans Prowlarr."}],
+        [{"text":"Dans Connexions → Téléchargement, configurez qBittorrent ou Transmission pour les torrents et SABnzbd pour les NZB."}]
+      ]
+    },
+    "jackett": {
+      "title": "Trouver la clé Jackett ou Torznab",
+      "steps": [
+        [{"text":"Dans le tableau de bord "}, {"text":"Jackett","url":"https://github.com/Jackett/Jackett#readme"}, {"text":", copiez API Key en haut de page."}],
+        [{"text":"Saisissez la racine de Jackett ou copiez le lien Torznab de l’indexeur sans les paramètres après le point d’interrogation. Collez la clé dans son champ dédié."}],
+        [{"text":"Dans Connexions → Téléchargement, configurez qBittorrent ou Transmission pour les transferts."}]
+      ]
+    },
+    "newznab": {
+      "title": "Relier un indexeur Newznab",
+      "steps": [
+        [{"text":"Sur votre indexeur, ouvrez le profil ou les paramètres du compte et copiez sa "}, {"text":"clé API Newznab","url":"https://newznab.readthedocs.io/en/latest/misc/api.html"}, {"text":"."}],
+        [{"text":"Indiquez l’adresse qui se termine par /api, sans clé dans l’URL. Activez SABnzbd pour les transferts."}]
+      ]
+    },
+    "transmission": {
+      "title": "Connecter Transmission",
+      "steps": [
+        [{"text":"Activez l’accès à distance dans "}, {"text":"Transmission","url":"https://github.com/transmission/transmission/blob/main/docs/rpc-spec.md"}, {"text":". Autorisez uniquement les machines de confiance, dont le serveur Lectivane."}],
+        [{"text":"Saisissez l’adresse du serveur, par exemple "}, {"text":"http://transmission:9091","tag":"code"}, {"text":", ou l’adresse complète se terminant par "}, {"text":"/rpc","tag":"code"}, {"text":". Utilisez les identifiants de l’interface Web."}],
+        [{"text":"Testez la connexion. Le dossier indiqué doit correspondre à celui que Lectivane voit dans /incoming. Transmission conserve son dossier de téléchargement habituel."}]
+      ]
+    },
+    "torrent": {
+      "title": "Obtenir une clé qBittorrent",
+      "steps": [
+        [{"text":"Dans "}, {"text":"qBittorrent 5.2 ou ultérieur","url":"https://github.com/qbittorrent/qBittorrent/wiki/API-Key-Authentication-%28%E2%89%A5v5.2.0%29"}, {"text":", activez l’interface Web et créez une clé dans Options → IU Web → Clé API."}],
+        [{"text":"Copiez la clé complète commençant par "}, {"text":"qbt_","tag":"code"}, {"text":" et sélectionnez Clé API. Avec une version précédente, choisissez Identifiant et mot de passe."}],
+        [{"text":"Indiquez l’adresse de l’interface Web et testez la connexion. Dès qBittorrent 5.3, la lecture directe permet les imports et les envois par mail sans partage réseau."}]
+      ]
+    },
+    "usenet": {
+      "title": "Trouver la clé SABnzbd",
+      "steps": [
+        [{"text":"Ouvrez "}, {"text":"SABnzbd","url":"https://sabnzbd.org/wiki/advanced/api"}, {"text":" puis Configuration → Général et copiez "}, {"text":"API Key","tag":"b"}, {"text":"."}],
+        [{"text":"La clé NZB seule ne permet pas de suivre les transferts. Indiquez l’adresse du serveur et la clé complète."}]
+      ]
+    },
+    "soulseek": {
+      "title": "Configurer la clé de slskd",
+      "steps": [
+        [{"text":"Dans la "}, {"text":"configuration de slskd","url":"https://github.com/slskd/slskd/blob/master/docs/config.md"}, {"text":", créez une entrée dans "}, {"text":"web.authentication.api_keys","tag":"code"}, {"text":" avec une clé dédiée et le rôle "}, {"text":"readwrite","tag":"code"}, {"text":"."}],
+        [{"text":"Appliquez la configuration puis indiquez l’adresse de slskd et la clé. Le compte Soulseek se configure dans slskd."}]
+      ]
+    },
+    "irc": {
+      "title": "Configurer le serveur IRC",
+      "steps": [
+        [{"text":"Demandez à l’administrateur du réseau l’hôte "}, {"text":"IRC avec TLS","url":"https://modern.ircdocs.horse/"}, {"text":", le port, le canal et le nom du robot XDCC. Aucune clé API n’est requise."}],
+        [{"text":"Indiquez le canal avec son signe # et le nom exact du robot. Les numéros de packs se saisissent à la demande."}]
+      ]
+    },
+    "webshare": {
+      "title": "Obtenir un jeton Webshare",
+      "steps": [
+        [{"text":"Utilisez un client de confiance compatible avec "}, {"text":"l’API Webshare","url":"https://webshare.cz/apidoc/"}, {"text":". Son opération de connexion renvoie un jeton de session WST."}],
+        [{"text":"Renseignez uniquement ce jeton dans Lectivane. Si la session expire, générez un nouveau jeton avec le même compte."}]
+      ]
+    },
+    "smtp": {
+      "title": "Configurer le compte d’envoi",
+      "steps": [
+        [{"text":"Consultez les réglages SMTP de votre fournisseur de messagerie. Si nécessaire, créez un mot de passe d’application dédié, par exemple "}, {"text":"chez Google","url":"https://support.google.com/mail/answer/185833?hl=fr"}, {"text":"."}],
+        [{"text":"Saisissez un nom et une adresse ou collez « Exemple TEST <exemple@test.fr> » dans Adresse d’expédition. Le mail de test utilise l’adresse d’envoi de votre profil. Le modèle destiné aux lecteurs se règle dans Connexions → Accès et envoi → Modèle du mail."}]
+      ]
+    },
+    "oidc": {
+      "title": "Déclarer Lectivane chez votre fournisseur",
+      "steps": [
+        [{"text":"Créez une application Web "}, {"text":"OpenID Connect","url":"https://openid.net/developers/how-connect-works/"}, {"text":" avec le flux code d’autorisation et PKCE S256."}],
+        [{"text":"Enregistrez l’URL de redirection affichée par Lectivane. Recopiez l’émetteur, l’identifiant du client et le secret correspondant au mode choisi."}]
+      ]
+    },
+    "webhook": {
+      "title": "Préparer un webhook",
+      "steps": [
+        [{"text":"Dans votre service de notifications, créez une URL qui accepte les requêtes POST au format JSON."}],
+        [{"text":"Indiquez cette adresse et, si nécessaire, le jeton fourni par le destinataire. Cochez les événements à transmettre."}]
+      ]
+    }
+  },
+  "imports": {
+    "jellyfin": {
+      "title": "Configurer le dossier partagé",
+      "steps": [
+        [{"text":"Dans Docker Compose, faites pointer "}, {"text":"JELLYFIN_VOLUME","tag":"code"}, {"text":" vers un dossier de la bibliothèque "}, {"text":"Jellyfin","url":"https://jellyfin.org/docs/general/server/media/books/"}, {"text":". Recréez le conteneur après modification du volume."}],
+        [{"text":"Activez l’analyse périodique dans la bibliothèque et testez le dossier ici. Aucun compte d’administration n’est nécessaire pour le dépôt."}]
+      ]
+    },
+    "audiobookshelf": {
+      "title": "Configurer le dossier partagé",
+      "steps": [
+        [{"text":"Dans Docker Compose, faites pointer "}, {"text":"AUDIOBOOKSHELF_VOLUME","tag":"code"}, {"text":" vers un dossier de la bibliothèque "}, {"text":"Audiobookshelf","url":"https://www.audiobookshelf.org/"}, {"text":". Recréez le conteneur après modification du volume."}],
+        [{"text":"Activez l’analyse périodique dans la bibliothèque et testez le dossier ici. Aucun compte d’administration n’est nécessaire pour le dépôt."}]
+      ]
+    },
+    "komga": {
+      "title": "Configurer le dossier partagé",
+      "steps": [
+        [{"text":"Dans Docker Compose, faites pointer "}, {"text":"KOMGA_VOLUME","tag":"code"}, {"text":" vers un dossier de la bibliothèque "}, {"text":"Komga","url":"https://komga.org/docs/guides/scan-analysis-refresh/"}, {"text":". Recréez le conteneur après modification du volume."}],
+        [{"text":"Activez l’analyse périodique dans la bibliothèque et testez le dossier ici. Aucun compte d’administration n’est nécessaire pour le dépôt."}]
+      ]
+    },
+    "kavita": {
+      "title": "Configurer le dossier partagé",
+      "steps": [
+        [{"text":"Dans Docker Compose, faites pointer "}, {"text":"KAVITA_VOLUME","tag":"code"}, {"text":" vers un dossier de la bibliothèque "}, {"text":"Kavita","url":"https://wiki.kavitareader.com/"}, {"text":". Recréez le conteneur après modification du volume."}],
+        [{"text":"Activez l’analyse périodique dans la bibliothèque et testez le dossier ici. Aucun compte d’administration n’est nécessaire pour le dépôt."}]
+      ]
+    },
+    "grimmory": {
+      "title": "Choisir la bibliothèque et son dossier",
+      "steps": [
+        [{"text":"Pour "}, {"text":"l’envoi direct","url":"https://grimmory.org/api/operations/uploadfile/"}, {"text":", utilisez un compte Web local ayant le droit d’ajouter des fichiers. Les identifiants OPDS servent uniquement au catalogue."}],
+        [{"text":"Cliquez sur « Charger les bibliothèques ». Cochez les types à importer et choisissez leur bibliothèque. Testez vos règles avec « Simuler avant d’enregistrer »."}],
+        [{"text":"Après l’envoi, Lectivane demande une "}, {"text":"analyse de la bibliothèque","url":"https://grimmory.org/api/operations/rescanlibrary/"}, {"text":". Si le compte d’import n’a pas les droits de gestion, lancez cette analyse dans Grimmory puis synchronisez le catalogue dans Lectivane."}],
+        [{"text":"Avec "}, {"text":"Bookdrop","url":"https://grimmory.org/docs/bookdrop/"}, {"text":", partagez le dossier via "}, {"text":"GRIMMORY_VOLUME","tag":"code"}, {"text":" et validez les fichiers dans Grimmory."}]
+      ]
+    },
+    "bookorbit": {
+      "title": "Créer une clé d’import BookOrbit",
+      "steps": [
+        [{"text":"Dans Settings → You → "}, {"text":"API keys","url":"https://github.com/bookorbit/bookorbit/blob/main/docs/API_KEYS.md"}, {"text":", créez une clé autorisée à ajouter des fichiers dans les bibliothèques voulues."}],
+        [{"text":"Collez la clé complète "}, {"text":"bok_…","tag":"code"}, {"text":". Cliquez sur « Charger les bibliothèques » pour choisir les destinations. Pour Library Dock, partagez le dossier avec "}, {"text":"BOOKORBIT_VOLUME","tag":"code"}, {"text":"."}]
+      ]
+    },
+    "calibre": {
+      "title": "Autoriser l’ajout de livres",
+      "steps": [
+        [{"text":"Activez les envois dans "}, {"text":"Calibre-Web","url":"https://github.com/janeczku/calibre-web/wiki"}, {"text":" et accordez ce droit au compte local utilisé pour l’import."}],
+        [{"text":"Avec "}, {"text":"Calibre-Web Automated","url":"https://github.com/crocodilestick/Calibre-Web-Automated"}, {"text":", partagez le dossier d’ingestion via "}, {"text":"CALIBRE_VOLUME","tag":"code"}, {"text":"."}]
+      ]
+    }
+  }
+}

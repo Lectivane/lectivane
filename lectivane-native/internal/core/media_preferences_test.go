@@ -86,6 +86,7 @@ func TestLibrarySizeAndLabels(t *testing.T) {
 	call(t, a, "Alice", "archive-labels", patch, 403)
 	call(t, a, "Admin", "archive-labels", M{"labels": M{group: "audio"}}, 400)
 	call(t, a, "Admin", "archive-labels", patch, 200)
+	checkArchiveEditor(t, a, group, server.URL)
 	state := call(t, a, "Alice", "state", nil, 200)
 	if obj(state["archiveLabels"])[group] != "manga" || yes(obj(state["classification"])["enabled"]) {
 		t.Fatal("visual label changed import rules")

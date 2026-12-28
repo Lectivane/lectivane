@@ -9,6 +9,45 @@ import (
 	"testing"
 )
 
+func TestTorrentReview(t *testing.T) {
+	manager := user{ID: 8, Role: "manager"}
+	v := torrentReview{scope: downloadScope{manager: 8, revision: 2, active: true}, direct: true, primary: true}
+	book := M{"title": "Série T04"}
+	r := M{"responsible": 8, "resource_revision": 2, "format": "book", "status": "pending"}
+	for _, tc := range []struct {
+		change  M
+		allowed bool
+	}{
+		{M{}, true}, {M{"unassigned": true}, false}, {M{"responsible": 7}, false}, {M{"resource_revision": 1}, false},
+		{M{"filename": "Album.pdf"}, false}, {M{"format": "audio"}, false}, {M{"category": "review"}, false},
+		{M{"releasedAt": 1}, false}, {M{"status": "waiting", "selection": "searching"}, false},
+		{M{"status": "waiting", "selection": "review"}, true},
+		{M{"status": "failed", "error": qbMissing, "source": "torrent"}, true},
+		{M{"status": "failed", "error": qbMissing, "source": "web"}, false},
+		{M{"status": "failed", "error": "Autre", "source": "torrent"}, false},
+	} {
+		if v.allows(manager, combine(r, tc.change), book, false) != tc.allowed {
+			t.Errorf("review with %v", tc.change)
+		}
+	}
+	if v.allows(user{ID: 7, Role: "manager"}, r, book, false) || v.allows(user{ID: 1, Admin: 1}, r, book, false) || v.allows(manager, r, book, true) || v.allows(manager, r, combine(book, M{"provisional": true}), false) {
+		t.Fatal("invalid review")
+	}
+	v.scope.active = false
+	if v.allows(manager, r, book, false) {
+		t.Fatal("suspended")
+	}
+	v = torrentReview{scope: downloadScope{active: true}, direct: true}
+	owner := user{ID: 1, Admin: 1}
+	done := M{"responsible": 0, "format": "book", "status": "done", "external": 1, "source": "torrent", "torrentClient": "qbittorrent", "remote": qbPrefix + strings.Repeat("a", 40)}
+	if !v.allows(owner, done, book, false) || v.allows(owner, combine(done, M{"torrentClient": "transmission"}), book, false) || v.allows(owner, combine(done, M{"status": "pending"}), book, false) {
+		t.Fatal("only the original qBittorrent transfer can use the retained profile")
+	}
+	if torrentRank("ete bleu", "4", "T04 L’été bleu.pdf", false) != 3 || torrentRank("autre", "4", "T04.pdf", false) != 1 || torrentRank("autre", "4", "T04-06.pdf", false) != 0 {
+		t.Fatal("ranking of manual suggestions")
+	}
+}
+
 func TestGastonPack(t *testing.T) {
 	a := testApp(t)
 	ctx := t.Context()
@@ -93,11 +132,37 @@ func TestGastonPack(t *testing.T) {
 		t.Fatal(e)
 	}
 	check(0)
+	for _, who := range []string{"Alice", "Admin"} {
+		row := obj(asList(call(t, a, who, "state", nil, 200)["requests"])[0])
+		if yes(row["canPickTorrent"]) != (who == "Admin") || row["remote"] != nil || row["resource_revision"] != nil || strings.Contains(encoded(row), tag) {
+			t.Fatalf("Unexpected torrent access for %s", who)
+		}
+	}
 	call(t, a, "Alice", "torrent/files?request=1", nil, 403)
+	for _, view := range []string{"available", "choice"} {
+		op := "torrent/files?request=1&view=" + view
+		call(t, a, "Alice", op, nil, 403)
+		result := call(t, a, "Admin", op, nil, 200)
+		if len(result) != 1 || strings.Contains(encoded(result), hash) || strings.Contains(encoded(result), "privé") {
+			t.Fatal("unexpected data in torrent dialog")
+		}
+		if view == "available" && !yes(result["available"]) {
+			t.Fatal("available parts not found")
+		}
+		if view == "choice" {
+			body := str(result, "html")
+			if strings.Count(body, `name="ref"`) != 6 || !strings.Contains(body, "data-file-filter") || strings.Contains(body, " checked") {
+				t.Fatal("missing filter or incorrect selection")
+			}
+		}
+	}
 	resp := call(t, a, "Admin", "torrent/files?request=1", nil, 200)
 	list := asList(resp["files"])
 	if len(list) != 6 || strings.Contains(encoded(resp), "privé") || strings.Contains(encoded(resp), hash) {
 		t.Fatalf("fichiers %+v", list)
+	}
+	if number(obj(list[0])["rank"]) != 3 || number(obj(list[1])["rank"]) != 2 || number(obj(list[2])["rank"]) != 0 {
+		t.Fatal("wrong ranking of title and volume")
 	}
 	body := M{"request": "1", "ref": obj(list[0])["ref"]}
 	call(t, a, "Alice", "torrent/keep", body, 403)

@@ -28,7 +28,7 @@ import (
 //go:embed public/*.html public/*.js public/*.css public/assets/logos public/assets/reader public/assets/*.svg public/assets/*.woff2 public/assets/*.txt public/assets/*.webp
 var web embed.FS
 
-const version = "1.4.1-go.2"
+const version = "1.5.0-go.1"
 
 func env(k, def string) string {
 	if v := os.Getenv(k); v != "" {

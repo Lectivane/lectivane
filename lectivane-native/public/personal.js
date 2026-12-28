@@ -1,21 +1,13 @@
-import { localeNames, localize, tr, uiLocale } from './locale.js';
+import { localize, tr, uiLocale } from './locale.js';
 import { issueStatus } from './issues.js';
-import { addressFields } from './reader.js';
 import { roleName } from './community.js';
 import {
   $,
   esc,
   icon,
   avatar,
-  portraits,
-  hasPhoto,
   button,
-  field,
-  select,
-  submit,
   formatName,
-  printNames,
-  permission,
   modeSummary,
   cover,
   formatIcon,
@@ -24,14 +16,6 @@ import {
   segments,
   deliveryState,
 } from './ui.js';
-import { languageSelect } from './discovery.js';
-const palettes = {
-  sunset: tr('Soleil couchant'),
-  ocean: tr('Océan'),
-  forest: tr('Forêt'),
-  violet: tr('Lavande'),
-  berry: tr('Framboise'),
-};
 const fmtDay = new Intl.DateTimeFormat(uiLocale, {
   weekday: 'long',
   day: 'numeric',
@@ -49,92 +33,14 @@ export function profileHead(s) {
  <span><b>${s.requests.filter((r) => r.user_id === u.id && r.status === 'done').length}</b>Terminées</span></div>
  <small>${esc(modeSummary(s.policy.rules))}</small>`;
 }
-export function accountRemovalReason(s) {
-  const u = s.user;
-  if (u.libraryProvider || u.oidcManaged || u.proxy)
-    return tr('Ce compte est géré par votre administrateur. Contactez-le pour demander le retrait de votre accès à Lectivane.');
-  if (u.role === 'owner') return tr('Le compte propriétaire est lié à cette instance. Il ne peut pas être supprimé depuis le profil.');
-  if (u.oidcSession) return tr('Pour supprimer votre compte local, reconnectez-vous avec votre mot de passe Lectivane.');
-  if (u.admin && !s.users?.some(v => v.id !== u.id && v.enabled && v.admin && !v.libraryProvider && !v.oidcManaged))
-    return tr('Vous êtes le dernier administrateur local actif. Ajoutez un autre administrateur avant de supprimer votre compte.');
-  return '';
+export function accountRemoval({accountRemoval:access}) {
+  if (!access) return '';
+  const content = access.allowed ? button('closeAccount',tr('Supprimer mon compte'),'Trash2','ghost danger')
+    : `<small>${esc(tr(access.reason))}</small>`;
+  return `<div class="accountRemoval">${content}</div>`;
 }
 
-export function accountRemoval(s) {
-  const reason = accountRemovalReason(s);
-  return `<div class="accountRemoval">${reason ? `<small>${esc(reason)}</small>` : button('closeAccount',tr('Supprimer mon compte'),'Trash2','ghost danger')}</div>`;
-}
-
-export function removalForm(s) {
-  if (accountRemovalReason(s)) return accountRemoval(s);
-  return localize`<form data-form="deleteAccount" class="stack">
-    <p>La suppression du compte <strong>${esc(s.user.name)}</strong> est définitive. Toutes vos sessions seront fermées.</p>
-    <p>Vos adresses, favoris, lectures et alertes seront effacés. Les demandes en attente seront annulées. Les livres partagés resteront accessibles. Les demandes et signalements conservés ne porteront plus votre nom.</p>
-    ${s.user.role==='manager' ? localize('<p>Les connexions seront retirées et les lecteurs importés perdront leur accès. Les fichiers distants resteront en place.</p>') : ''}
-    ${field('current',tr('Mot de passe actuel'),'password','','autocomplete="current-password" maxlength="256" required')}
-    <label class="check"><input type="checkbox" name="confirm" required> Je confirme la suppression définitive de mon compte.</label>
-    <button class="btn" type="submit">${icon('Trash2',18)} Supprimer définitivement</button>
-    ${button('profile',tr('Annuler'))}
-  </form>`;
-}
-
-export function personalForm(s) {
-  const p = s.profile;
-  const different = p.displayName && p.displayName !== s.user.name;
-  const choices={book:printNames.book,audio:formatName.audio,manga:printNames.manga,bd:printNames.bd};
-  const allowed=Object.fromEntries(Object.entries(choices).filter(([id])=>permission(s.policy?.rules,id)!=='deny'));
-  return localize`<form data-form="profile">
- <div class="identityCard" id="identityPreview">${avatar({ ...s.user, ...p })}<div><h3>${esc(p.displayName || s.user.name)}</h3><small>${p.canRename ? esc(tr('Identifiant de connexion')) + ' · <b>' + esc(s.user.name) + '</b>' : tr('Aperçu de votre profil')}</small></div></div>
- ${avatarPicker(p)}
- ${field('displayName', tr('Nom affiché'), 'text', p.displayName, 'maxlength="48" autocomplete="nickname" placeholder="' + esc(s.user.name) + '"')}
- <small>${tr('Par défaut, modifier ce nom ne change pas votre identifiant de connexion.')}</small>
- ${p.canRename ? `<div class="profileLogin" ${different ? '' : 'hidden'}>
-   <label class="check"><input name="useDisplayForLogin" type="checkbox"> ${tr('Utiliser aussi ce nom pour me connecter')}</label>
-   <div data-login-confirm hidden>
-     <small>${tr('Votre ancien identifiant sera remplacé et vos autres sessions seront fermées.')}</small>
-     ${field('current', tr('Mot de passe actuel'), 'password', '', 'required disabled maxlength="256" autocomplete="current-password"')}
-   </div>
- </div>` : ''}
-  ${select('interfaceLanguage',tr('Langue de l’interface'),{'': tr('Suivre la langue du serveur')+' · '+localeNames[s.defaultInterfaceLanguage || 'fr'], ...localeNames},p.interfaceLanguage || '')}
- <div class="profileDelivery">
-   <h3>${icon('Mail',18)} Recevoir mes livres par mail</h3>
-   ${addressFields(s.mail)}
-   <label class="check"><input name="automatic" type="checkbox" ${s.mail?.automatic?'checked':''} ${s.mail?.address||s.mail?.device?'':'disabled'}> Précocher l’envoi par mail pour mes nouvelles demandes</label>
-   <small>${s.mail?.enabled ? tr('Vous pourrez modifier ce choix à chaque demande. Laissez le champ vide pour retirer votre adresse.') : tr('Vous pouvez enregistrer votre adresse dès maintenant. L’administrateur doit encore activer l’envoi par mail.')}</small>
- </div>
- <div class="fieldGrid">${select('theme', tr('Apparence'), { device: tr('Suivre le système'), light: tr('Clair'), dark: tr('Sombre') }, p.theme)}
- ${select('format', tr('Format à l’ouverture'), { all: tr('Tous les formats'), ...allowed }, Object.hasOwn(allowed,p.format)?p.format:'all')}</div>
- <small>${Object.keys(allowed).length?tr('Choisissez le filtre utilisé à l’ouverture de la découverte et des recherches. Seuls les formats que vous pouvez demander sont proposés.'):tr('Votre compte peut consulter le catalogue. Les demandes sont désactivées pour tous les formats.')}</small>
- ${languageSelect(s.discovery?.language || 'any')}
- <small>La langue s’applique aux recherches et à la découverte. Tous les livres de votre bibliothèque restent consultables.</small>
- ${submit(tr('Enregistrer mon profil'), 'Check')}</form>`;
-}
 const photos=new WeakMap();
-function avatarPicker(p) {
-  const classic=Object.hasOwn(portraits,p.avatar);
-  const saved=hasPhoto(p.avatar)?p.avatar:'';
-  const active=saved?'photo':classic?'classic':'initials';
-  const modes={initials:tr('Initiales'),classic:tr('Portraits'),photo:tr('Ma photo')};
-  const hide=mode=>active===mode?'':'hidden disabled';
-  return `<fieldset class="avatarPicker" data-saved="${saved}">
-    <legend>${tr('Avatar')}</legend>
-    <div class="avatarModes">${Object.entries(modes).map(([v,name])=>`<label><input type="radio" name="avatarMode" value="${v}" ${active===v?'checked':''}><span>${esc(name)}</span></label>`).join('')}</div>
-    <fieldset class="palette" data-mode="initials" ${hide('initials')}><legend>${tr('Couleur de l’avatar')}</legend>
-      ${Object.entries(palettes).map(([v,name])=>`<label class="tone-${v}" title="${esc(name)}"><input type="radio" name="color" aria-label="${esc(name)}" value="${v}" ${(p.color||'sunset')===v?'checked':''}><span>${icon('Check',18)}</span></label>`).join('')}
-    </fieldset>
-    <fieldset class="portraitGrid" data-mode="classic" ${hide('classic')}><legend>${tr('Choisir un personnage')}</legend>
-      ${Object.entries(portraits).map(([v,name])=>`<label title="${esc(name)}"><input type="radio" name="portrait" value="${v}" aria-label="${esc(name)}" ${(classic?p.avatar:'alice')===v?'checked':''}>${avatar({avatar:v})}</label>`).join('')}
-      <small aria-live="polite">${esc(portraits[classic?p.avatar:'alice'])}</small>
-    </fieldset>
-    <fieldset class="avatarUpload" data-mode="photo" ${hide('photo')}>
-      <legend>${tr('Photo de profil')}</legend>
-      <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="${tr('Choisir une photo')}" aria-describedby="photoHint" ${saved?'':'required'}>
-      <small id="photoHint">${tr('JPEG, PNG ou WebP, 8 Mo maximum. Seule la vignette recadrée au centre est enregistrée. Elle est visible par les personnes qui gèrent votre compte.')}</small>
-      <small role="status"></small>
-    </fieldset>
-    ${saved?`<small data-remove-photo hidden>${tr('Enregistrer ce choix supprimera votre photo de profil.')}</small>`:''}
-  </fieldset>`;
-}
 
 export async function preparePhoto(input,user) {
   const form=input.form, file=input.files[0], status=input.parentElement.querySelector('[role=status]');
@@ -206,7 +112,7 @@ export function preview(form, user) {
   const remove=picker.querySelector('[data-remove-photo]');
   if (remove) remove.hidden=mode==='photo';
   const portrait=form.elements.portrait.value;
-  picker.querySelector('.portraitGrid small').textContent=portraits[portrait];
+  picker.querySelector('.portraitGrid small').textContent=picker.querySelector('[name=portrait]:checked').getAttribute('aria-label');
   preview.querySelector('.avatar').outerHTML = avatar({
     ...user,
     displayName,
@@ -219,14 +125,11 @@ export function preview(form, user) {
     el.replaceChildren(photos.get(form));
   }
 }
-export function lastUpdate(r) {
-  return Math.max(r.updated, ...(r.imports || []).map((i) => i.updated || 0));
+function lastUpdate(r) {
+  return r.imports?.[r.latestImport]?.updated ?? r.updated;
 }
 export function unread(s) {
-  const seen = s.profile?.seen || 0;
-  return s.requests.filter((r) => lastUpdate(r) > seen).length +
-    (s.community?.deliveries || []).filter(d=>d.notify && d.updated>seen).length +
-    (s.issues || []).filter((i) => !i.purgeAt && i.updated > seen).length;
+  return (s.requestActivity?.unread||0) + (s.inboxActivity?.unread||0);
 }
 function group(ts) {
   const d = new Date(ts),
@@ -239,9 +142,9 @@ function group(ts) {
 }
 export function activityView(s, filter, limit) {
   const receipts = (s.community?.deliveries||[]).filter(d=>d.notify).map(d=>({
-    ...d, receipt:true, imports:[], status:d.status==='offered'?'pending':d.status
+    ...d, receipt:true, status:d.status==='offered'?'pending':d.status
   }));
-  const list = s.requests.concat(receipts,(s.issues || []).filter(i=>!i.purgeAt).map(i => ({ ...i, issue: true, imports: [] })))
+  const list = s.requests.concat(receipts,(s.issues || []).filter(i=>!i.purgeAt).map(i => ({ ...i, issue: true })))
     .sort((a, b) => lastUpdate(b) - lastUpdate(a) || b.id - a.id);
   const seen = s.profile?.seen || 0;
   const match = list.filter(
@@ -249,14 +152,14 @@ export function activityView(s, filter, limit) {
       filter === 'all' ||
       (filter === 'unread' && lastUpdate(r) > seen) ||
       (filter === 'pending' && r.status === 'pending') ||
-      (filter === 'problems' && (r.status === 'failed' || r.imports.some((i) => i.status === 'failed' || i.warning)))
+      (filter === 'problems' && (r.status === 'failed' || r.tabs?.includes('failed') || r.catalogueWarning))
   );
   let previous = '',
     html = '';
   for (const r of match.slice(0, limit)) {
     const ts = lastUpdate(r),
       day = group(ts),
-      latest = r.imports.find((i) => i.updated === ts),
+      latest = r.imports?.[r.latestImport],
       recent = latest && deliveryState(latest);
     const label = recent
       ? recent.label
@@ -280,7 +183,7 @@ export function activityView(s, filter, limit) {
     <span class="activityCover">${cover(r.book, r.format)}</span>
     <span class="activityText"><strong>${esc(r.book.title)}</strong><small>${r.issue ? 'Signalement · ' : ''}${icon(formatIcon[r.format], 14)} ${formatName[r.format]}${s.user.admin ? ' · ' + esc(r.name) : ''}</small>
     ${r.reason || r.error ? `<small class="danger">${esc(r.reason || r.error)}</small>` : ''}
-    ${r.imports.some((i) => i.warning) ? localize('<small class="danger">Catalogue à vérifier</small>') : ''}</span>
+    ${r.catalogueWarning ? localize('<small class="danger">Catalogue à vérifier</small>') : ''}</span>
     <span class="activityMeta">${r.issue ? issueStatus(r) : `<span class="status ${esc(recent?.tone || r.status)}">${esc(label)}</span>`}<small>${fmtHour.format(ts)}</small></span>${icon('ChevronRight', 16)}</button>`;
   }
   const count = unread(s);

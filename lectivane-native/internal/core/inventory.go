@@ -206,7 +206,9 @@ func (a *App) inventory(ctx context.Context, id string, c M, test bool) (books [
 		switch safeError(err) {
 		case "HTTP 401":
 			msg := "Vérifiez la clé API du compte."
-			if id == "calibreserver" {
+			if id == "lectivane" {
+				msg = "Vérifiez la clé de partage sur l’autre instance Lectivane."
+			} else if id == "calibreserver" {
 				msg = "Vérifiez le compte du serveur de contenu Calibre et le mode d’authentification Basic sous HTTPS."
 			} else if id == "jellyfin" {
 				msg = "Vérifiez le compte Jellyfin et son mot de passe."
@@ -221,6 +223,9 @@ func (a *App) inventory(ctx context.Context, id string, c M, test bool) (books [
 		}
 	}()
 	report = M{"message": "Connexion à " + name + " réussie."}
+	if id == "lectivane" {
+		return a.peerInventory(ctx, c, test)
+	}
 	if id == "jellyfin" {
 		return a.jellyInventory(ctx, c, test)
 	}

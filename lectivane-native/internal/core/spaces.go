@@ -217,7 +217,7 @@ func (a *App) resources(tx *sql.Tx, u user, b M) error {
 			return forbidden
 		}
 		maxDaily, maxMB = number(b["maxDaily"]), number(b["maxMB"])
-		if maxDaily < 1 || maxDaily > 500 || maxMB < 1 || maxMB > 1048576 {
+		if maxDaily < 1 || maxDaily > maxGroupDaily || maxMB < 1 || maxMB > maxGroupMB {
 			return invalid
 		}
 		daily, mb = min(maxDaily, daily), min(maxMB, mb)
@@ -250,12 +250,14 @@ func (a *App) resources(tx *sql.Tx, u user, b M) error {
 	}
 	return logEvent(tx, u.ID, action, text(id))
 }
+
+const resourceFields = `coalesce(m.state,'off') AS state,coalesce(m.revision,0) AS revision,
+ coalesce(m.daily,30) AS daily,coalesce(m.volume_mb,4096) AS volumeMB,coalesce(m.reader_mb,4096) AS readerMB,coalesce(m.max_daily,30) AS maxDaily,coalesce(m.max_mb,4096) AS maxMB,
+ coalesce(m.prowlarr,'{}') AS prowlarr,coalesce(m.torrent,'{}') AS torrent, c.private_downloads AS delegated`
+
 func (a *App) spaceState(ctx context.Context, u user, view M) error {
 	owner := u.ID == a.ownerID
-	groups, err := a.query(ctx, `SELECT c.user_id AS id,coalesce(m.state,'off') AS state,coalesce(m.revision,0) AS revision,
- coalesce(m.daily,30) AS daily,coalesce(m.volume_mb,4096) AS volumeMB,coalesce(m.reader_mb,4096) AS readerMB,coalesce(m.max_daily,30) AS maxDaily,coalesce(m.max_mb,4096) AS maxMB,
- coalesce(m.prowlarr,'{}') AS prowlarr,coalesce(m.torrent,'{}') AS torrent,
- c.private_downloads AS delegated,
+	groups, err := a.query(ctx, `SELECT c.user_id AS id,`+resourceFields+`,
  (SELECT count(*) FROM requests WHERE responsible=c.user_id AND created>? AND status NOT IN('cancelled','rejected')) AS requests,
  (SELECT coalesce(sum(`+chargedBytes+`),0) FROM requests WHERE responsible=c.user_id AND created>? AND status NOT IN('cancelled','rejected')) AS bytes,
  (SELECT count(*) FROM library_accounts l JOIN community_servers s ON s.id=l.provider WHERE s.manager=c.user_id AND s.retired=0) AS readers
@@ -274,6 +276,7 @@ func (a *App) spaceState(ctx context.Context, u user, view M) error {
 				g[k] = redact(c, "key", "token", "password")
 			}
 		}
+		g["commands"] = resourceCommands(owner, yes(g["delegated"]), str(g, "state"))
 		env := incomingEnv(number(g["id"]))
 		g["folderVariable"], g["mounted"] = env, os.Getenv(env) != ""
 	}

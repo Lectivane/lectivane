@@ -32,7 +32,7 @@ func mailLinkBase(input string) (string, error) {
 
 func allowMailLink(c M) bool {
 	address := str(c, "address")
-	return !yes(c["deviceDelivery"]) && str(c, "linkBase") != "" && address != str(c, "device") && !kindleAddress(address)
+	return !yes(c["deviceDelivery"]) && str(c, "linkBase") != "" && email(address) && !strings.EqualFold(address, str(c, "device")) && !kindleAddress(address)
 }
 
 func (a *App) sendMailLink(ctx context.Context, c M, uid int64, book mailBook, requestID any, ref M) error {

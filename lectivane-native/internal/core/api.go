@@ -62,12 +62,59 @@ func (a *App) extra(w http.ResponseWriter, r *http.Request) {
 				break
 			}
 			res, e = a.koboList(ctx, u)
+		case op == "forms/deposits":
+			res, e = a.depositForm(ctx, u)
 		case op == "deposits":
 			res, e = a.listDeposits(ctx, u)
+		case len(p) == 3 && p[0] == "forms" && p[1] == "directory":
+			res, e = a.directoryForm(ctx, u, p[2])
+		case op == "forms/peer":
+			w.Header().Set("Cache-Control", "private, no-store")
+			res, e = a.peerGrants(ctx, u, nil)
+		case op == "mcp/setup":
+			res, e = a.mcpSetup(ctx, u)
+		case len(p) == 3 && p[0] == "forms" && p[1] == "self":
+			res, e = a.selfForm(ctx, u, p[2])
+		case op == "forms/archives":
+			res, e = a.archiveForm(ctx, u)
+		case op == "forms/artwork":
+			res, e = a.artworkForm(ctx, u, r.URL.Query().Get("id"))
+		case op == "forms/references":
+			res, e = a.referenceForm(ctx, u, r.URL.Query())
+		case op == "forms/volumes":
+			res, e = a.seriesRequestForm(ctx, u, r.URL.Query())
+		case op == "forms/series":
+			res, e = a.seriesForm(ctx, u, r.URL.Query())
+		case op == "forms/home":
+			res, e = a.homeForm(ctx, u)
+		case op == "forms/kobo":
+			res, e = a.koboForm(ctx, u)
+		case op == "forms/account/new":
+			res, e = a.newAccountForm(ctx, u)
+		case len(p) == 4 && p[0] == "forms" && p[1] == "request":
+			res, e = a.requestForm(ctx, u, p[2], number(p[3]))
+		case len(p) == 4 && p[0] == "forms" && p[1] == "role":
+			res, e = a.roleForm(ctx, u, p[2], p[3])
+		case len(p) == 3 && p[0] == "forms" && p[1] == "account":
+			res, e = a.accountForm(ctx, u, number(p[2]))
+		case len(p) == 4 && p[0] == "forms" && p[1] == "space":
+			res, e = a.spaceForm(ctx, u, p[2], p[3])
+		case len(p) == 3 && p[0] == "forms" && p[1] == "destination":
+			res, e = a.routingForm(ctx, u, p[1], p[2])
+		case len(p) == 2 && p[0] == "forms" && among(p[1], "classification", "simulate"):
+			res, e = a.routingForm(ctx, u, p[1], "")
+		case len(p) == 2 && p[0] == "forms":
+			res, e = a.adminSetup(ctx, u, p[1])
+		case op == "torrent/setup":
+			res, e = a.torrentSetup(ctx, u)
 		case op == "mcp/inbox":
 			res, e = a.reviewInbox(ctx, u)
 		case op == "library/space":
-			res, e = a.spaceItems(ctx, u, 0)
+			if r.URL.Query().Get("view") == "form" {
+				res, e = a.storageForm(ctx, u)
+			} else {
+				res, e = a.spaceItems(ctx, u, 0)
+			}
 		case len(p) == 2 && p[0] == "mail-link":
 			if !a.rate(r, "mail-link:"+text(u.ID), 20, time.Minute) {
 				e = slowDown
@@ -114,7 +161,7 @@ func (a *App) extra(w http.ResponseWriter, r *http.Request) {
 				e = forbidden
 				break
 			}
-			res, e = a.torrentChoices(ctx, number(r.URL.Query().Get("request")))
+			res, e = a.torrentChoices(ctx, u, number(r.URL.Query().Get("request")), r.URL.Query().Get("view"))
 		case op == "reading/recent":
 			if !a.rate(r, op+":"+text(u.ID), 30, time.Minute) {
 				e = slowDown
@@ -146,7 +193,14 @@ func (a *App) extra(w http.ResponseWriter, r *http.Request) {
 		case op == "series/batch" && u.Admin == 1:
 			res = a.batchStatus()
 		case len(p) == 2 && p[0] == "issues" && numeric.MatchString(p[1]):
-			res, e = a.issueThread(ctx, u, number(p[1]))
+			id := number(p[1])
+			var thread M
+			thread, e = a.issueThread(ctx, u, id)
+			if q := r.URL.Query(); e == nil && q.Get("view") == "thread" {
+				res = renderIssueThread(id, u, a.interfaceLanguage(ctx, u), thread, number(q.Get("seen")), q.Get("cursor"))
+			} else {
+				res = thread
+			}
 		case op == "oidc/callback":
 			result := a.loginOIDC(w, r, u)
 			w.Header().Set("Cache-Control", "no-store")
@@ -158,8 +212,11 @@ func (a *App) extra(w http.ResponseWriter, r *http.Request) {
 			return
 		case op == "activity":
 			var list []M
-			list, e = a.requests(ctx, u)
-			res = M{"requests": list}
+			var seen int64
+			if list, e = a.requests(ctx, u); e == nil {
+				e = a.db.QueryRowContext(ctx, "SELECT coalesce((SELECT seen FROM profiles WHERE user_id=?),0)", u.ID).Scan(&seen)
+				res = M{"requests": list, "requestTotals": requestTotals(list, u.Admin == 1), "requestActivity": requestActivity(list, seen)}
+			}
 		case op == "events":
 			a.events(w, r, u)
 			return
@@ -253,6 +310,9 @@ func (a *App) extra(w http.ResponseWriter, r *http.Request) {
 			res, e = a.previewDirectory(ctx, u, b)
 		case "account-import/confirm":
 			res, e = a.importDirectory(ctx, u, b)
+		case "peer/grants":
+			w.Header().Set("Cache-Control", "private, no-store")
+			res, e = a.peerGrants(ctx, u, b)
 		case "shelf":
 			e = a.setShelf(ctx, u, b)
 		case "availability":
@@ -277,6 +337,18 @@ func (a *App) extra(w http.ResponseWriter, r *http.Request) {
 				break
 			}
 			res, e = a.searchArt(ctx, u.ID, b)
+		case "mcp/inbox":
+			if !a.rate(r, op+":"+text(u.ID), 180, time.Minute) {
+				e = slowDown
+				break
+			}
+			res, e = a.reviewPage(ctx, u, b)
+		case "library/files":
+			if !a.rate(r, op+":"+text(u.ID), 120, time.Minute) {
+				e = slowDown
+				break
+			}
+			res, e = a.fileOptions(ctx, u, b)
 		case "library/import":
 			if !a.rate(r, op+":"+text(u.ID), 10, time.Minute) {
 				e = slowDown
@@ -289,18 +361,20 @@ func (a *App) extra(w http.ResponseWriter, r *http.Request) {
 			res = M{"ok": e == nil, "linked": linked}
 		case "library/edition":
 			e = a.correctEdition(ctx, u, b)
-		case "library/editions":
+		case "library/editions", "series/references":
 			if !a.rate(r, "series/references:"+text(u.ID), 12, time.Minute) {
 				e = slowDown
 				break
 			}
-			res, e = a.findEditions(ctx, u, b)
-		case "series/references":
-			if !a.rate(r, "series/references:"+text(u.ID), 12, time.Minute) {
-				e = slowDown
-				break
+			if op == "library/editions" {
+				res, e = a.findEditions(ctx, u, b)
+			} else {
+				res, e = a.seriesReferences(ctx, u, b)
 			}
-			res, e = a.seriesReferences(ctx, u, b)
+			if e == nil && yes(b["render"]) {
+				p := panel{lang: a.interfaceLanguage(ctx, u)}
+				res = p.referenceChoices(obj(res), op == "library/editions", u.Admin == 1, str(b, "format"))
+			}
 		case "series/enrich":
 			if !a.rate(r, "series:"+text(u.ID), 20, time.Minute) {
 				e = slowDown
@@ -369,7 +443,7 @@ func (a *App) extra(w http.ResponseWriter, r *http.Request) {
 				res, e = a.admin(ctx, op, p, u, b)
 			}
 		}
-		if e == nil && p[0] != "kobo" && !yes(b["test"]) && !among(op, "cover-cache", "deposits/discard", "deposits/lookup", "routing/preview", "account-import/preview", "highlights/ranking", "art/search", "offers", "suggestions", "plex/start", "plex/finish", "oidc/start", "smtp/preview", "smtp/sample", "series/enrich", "series/references", "series/batch", "library/mail", "library/editions") && !strings.HasPrefix(op, "test/") && !strings.HasSuffix(op, "/releases") {
+		if e == nil && p[0] != "kobo" && !yes(b["test"]) && !among(op, "cover-cache", "deposits/discard", "deposits/lookup", "routing/preview", "account-import/preview", "highlights/ranking", "art/search", "offers", "suggestions", "plex/start", "plex/finish", "oidc/start", "smtp/preview", "smtp/sample", "series/enrich", "series/references", "series/batch", "library/mail", "library/editions", "library/files", "mcp/inbox") && !strings.HasPrefix(op, "test/") && !strings.HasSuffix(op, "/releases") {
 			a.notify("refresh")
 			if p[0] != "mcp" && op != "library/space" {
 				a.wake()
@@ -411,11 +485,17 @@ func (a *App) admin(ctx context.Context, op string, p []string, u user, b M) (an
 		return nil, a.put(ctx, "interface", M{"language": lang})
 
 	case "routing/preview":
-		return a.previewRouting(ctx, b)
+		preview, err := a.previewRouting(ctx, b)
+		if err != nil || !yes(b["render"]) {
+			return preview, err
+		}
+		view := panel{lang: a.interfaceLanguage(ctx, u)}
+		view.simulationResult(preview, number(b["user"]), b["draft"] != nil)
+		return M{"html": view.String()}, nil
 	case "series":
 		return a.saveSeries(ctx, b)
 	case "cover-cache":
-		return a.coverSettings(ctx, u, b)
+		return a.coverControls(ctx, u, b)
 	case "oidc":
 		return a.configureOIDC(ctx, b)
 	case "discovery/defaults":
@@ -448,18 +528,7 @@ func (a *App) admin(ctx context.Context, op string, p []string, u user, b M) (an
 		}
 		return nil, a.put(ctx, "mailTemplate", fields)
 	case "archive-labels":
-		// Display preferences only. These are never passed to the permission,
-		// request or import code.
-		labels := obj(b["labels"])
-		if labels == nil || len(labels) > 2000 {
-			return nil, invalid
-		}
-		for key, label := range labels {
-			if len(key) != 64 || strings.Trim(key, "0123456789abcdef") != "" || !among(text(label), "manga", "bd", "book") {
-				return nil, invalid
-			}
-		}
-		return nil, a.put(ctx, "archiveLabels", labels)
+		return nil, a.saveArchiveLabels(ctx, u, b)
 	case "classification":
 		c, err := checkedClassification(b)
 		if err != nil {

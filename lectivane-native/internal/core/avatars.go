@@ -8,7 +8,6 @@ import (
 	"errors"
 	"image/jpeg"
 	"net/http"
-	"strings"
 )
 
 // Only accept a known portrait or a small square JPEG prepared on the device.
@@ -21,9 +20,7 @@ func prepareAvatar(choice *string, encoded string) (string, []byte, error) {
 		if choice == nil {
 			return "", nil, nil
 		}
-		if !among(*choice, "",
-			"alice", "rabbit", "monte", "nemo", "elizabeth", "holmes", "ahab", "esmeralda", "dracula",
-			"dorian", "prince", "scheherazade", "dartagnan", "bagheera", "anne", "mermaid", "quixote", "lupin") {
+		if *choice != "" && portraitIndex(*choice) < 0 {
 			return "", nil, invalid
 		}
 		return *choice, nil, nil
@@ -53,7 +50,7 @@ func prepareAvatar(choice *string, encoded string) (string, []byte, error) {
 // Check the same scope as the account list on every read. A cached URL alone
 // must not keep granting access after reassignment or replacement.
 func (a *App) serveAvatar(ctx context.Context, w http.ResponseWriter, u user, key string) error {
-	if u.ID <= 0 || len(key) != 70 || !strings.HasPrefix(key, "photo-") {
+	if u.ID <= 0 || !validPhotoKey(key) {
 		return missing
 	}
 	q := "SELECT photo FROM profile_avatars WHERE avatar=? AND photo IS NOT NULL"

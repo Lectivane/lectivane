@@ -21,6 +21,7 @@ export function libraryOrigins(entries, localCopies) {
 
 export function originLabel(id, managers={}, includeServer=true) {
   if(id==='local') return 'Lectivane';
+  if(id==='lectivane' && !managers?.[id]) return tr('Lectivane distante');
   const label=targets[id] || tr('Ma bibliothèque');
   if (!managers?.[id]) return label;
   const app=targets[id.split('-')[0]];
@@ -64,7 +65,6 @@ const position = n => {
 };
 const bundle = /\b(?:integrales?|omnibus|coffret|anthologie|compilation|anthology|box set|boxed set|hors serie|[2-9] (?:in|en) 1|tomes|volumes)\b/;
 const numbered = /^(.+?)[\s,.:;#\-–—([]+(?:tome|vol(?:ume)?|t)\.?\s*(\d{1,4}(?:[.,]\d+)?)(?=$|[\s:;)\]–—-])([\s\S]*)$/i;
-const byline=/^\[(?:tome|vol|t)\.?\s*(\d+)\]\s*([^-–—]+?)\s+[-–—]\s+(.+?)\s+[-–—]\s+(.+)$/i;
 const writer = s => norm(s).split(' ').sort().join(' ');
 function writers(s) {
   if (['','auteur inconnu','unknown','anonymous','anonyme'].includes(norm(s))) return [];
@@ -82,7 +82,7 @@ function identify(b,manual) {
   // Reject a disagreement between the printed number and the metadata.
   if (!manual && (m && (position(m[2])!==number || name!==norm(m[1])) || b.seriesNumber && !number)) return;
   const part=m ? norm(m[3]) : norm(title);
-  return {name,number,part:part===name?'':part,authors:writers(b.author),marked:!!m};
+  return {name,number,part:part===name?'':part,authors:writers(b.author)};
 }
 
 function compatible(b,probe,entry,slot) {
@@ -90,28 +90,22 @@ function compatible(b,probe,entry,slot) {
   const lang=x=>languageCode(x[format+'Edition']?.language || x.language);
   if (lang(b) && lang(copy) && lang(b)!==lang(copy)) return false;
   const {ref,names}=slot;
+  // Go verifies exceptional OPDS credits, including signed titles.
+  // Search results can still arrive later, so match their author and title here.
+  const credit=ref.credits?.[copy.id];
+  if (credit===null) return false;
   const known=writers(ref.author);
-  if (!probe.authors.length || known.length && !overlap(known,probe.authors)) return false;
-  const local=identify(copy,slot.links.get(copy.id));
-  if (!local) return false;
-  if (local.name && !names.has(local.name)) return false;
-  const tag=String(copy.title).match(byline);
-  // A bad OPDS author can only be superseded by an independently confirmed
-  // credit, never by a single title or an ISBN.
-  if (tag) {
-    return !!ref.confirmed && known.length && overlap(writers(tag[2]),probe.authors) &&
-      names.get(norm(tag[3]))===position(tag[1]) && norm(tag[4])===norm(ref.title) &&
-      (!probe.part || probe.part===norm(ref.title));
-  }
-  if (local.number && names.get(local.name)!==local.number) return false;
-  const printedAuthor=!local.authors.length && local.marked && local.part.includes(' ') &&
-    probe.authors.includes(writer(local.part));
-  if (!printedAuthor && !overlap(local.authors,probe.authors)) return false;
+  if (known.length && !overlap(known,probe.authors)) return false;
   const official=norm(ref.title);
-  if (!local.part || printedAuthor) return !probe.part || !official || probe.part===official;
-  if (!probe.part || probe.part===local.part) return true;
-  return !!official && known.length>0 && probe.part===official &&
-    (local.part===official || local.part.startsWith(official+' '));
+  if (credit) return (!credit.signed || ref.confirmed) && overlap(writers(credit.author),probe.authors) &&
+    (!probe.part || !official || probe.part===official);
+  const local=identify(copy,slot.links.get(copy.id));
+  if (!local || !overlap(local.authors,probe.authors) || local.name && !names.has(local.name) ||
+      local.number && names.get(local.name)!==local.number) return false;
+  const {part}=local;
+  if (!part) return !probe.part || !official || probe.part===official;
+  if (!probe.part || probe.part===part) return true;
+  return !!official && known.length>0 && probe.part===official && part.startsWith(official+' ');
 }
 
 // Resolve once per library revision, never scan thousands of books per card.

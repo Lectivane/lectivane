@@ -1,0 +1,62 @@
+{{- $tx := eq .Client "transmission" -}}
+<label class="field">{{if $tx}}{{tr .Lang "Adresse de Transmission"}}{{else}}{{tr .Lang "Adresse de l’interface Web"}}{{end}}
+  <input name="url" type="url" value="{{.URL}}" placeholder="{{if $tx}}http://transmission:9091{{else}}http://qbittorrent:8080{{end}}">
+</label>
+<label class="field">{{tr .Lang "Authentification"}}
+  <select name="auth">
+    {{if not $tx}}<option value="token" {{if eq .Auth "token"}}selected{{end}}>{{tr .Lang "Clé API (jeton)"}}</option>{{end}}
+    <option value="password" {{if eq .Auth "password"}}selected{{end}}>{{tr .Lang "Identifiant et mot de passe"}}</option>
+    <option value="none" {{if eq .Auth "none"}}selected{{end}}>{{tr .Lang "Accès sans authentification"}}</option>
+  </select>
+</label>
+{{if not $tx}}
+<div data-auth="token" {{if ne .Auth "token"}}hidden{{end}}>
+  <label class="field">{{tr .Lang "Clé API qBittorrent"}}
+    <input name="token" type="password" autocomplete="new-password" placeholder="{{if .HasToken}}{{tr .Lang "Vide pour conserver"}}{{else}}qbt_…{{end}}">
+  </label>
+  <p>{{tr .Lang "Dans qBittorrent 5.2 ou ultérieur, copiez la clé complète depuis Options → IU Web → Clé API."}}</p>
+</div>
+{{end}}
+<div data-auth="password" class="fieldGrid" {{if ne .Auth "password"}}hidden{{end}}>
+  <label class="field">{{tr .Lang "Identifiant"}}<input name="username" type="text" value="{{.Username}}" autocomplete="off"></label>
+  <label class="field">{{tr .Lang "Mot de passe"}}<input name="password" type="password" autocomplete="new-password" placeholder="{{if .HasPassword}}{{tr .Lang "Vide pour conserver"}}{{end}}"></label>
+</div>
+<small data-auth="none" {{if ne .Auth "none"}}hidden{{end}}>{{tr .Lang "Utilisez ce mode uniquement si votre serveur autorise déjà cet accès sur un réseau de confiance."}}</small>
+{{if not $tx}}
+<label class="field">{{tr .Lang "Catégorie (facultatif)"}}<input name="category" type="text" value="{{.Category}}"></label>
+{{end}}
+<label class="field">{{tr .Lang "Étiquette"}}<input name="tag" type="text" value="{{.Tag}}" maxlength="64" pattern="[^,]+" required></label>
+<small>{{tr .Lang "Tous les nouveaux torrents portent cette seule étiquette. La catégorie reste indépendante."}}</small>
+<div class="deliveryChoice">
+  {{if $tx}}
+  <strong>{{tr .Lang "Import, mail et liseuse"}}</strong>
+  <small>{{tr .Lang "Pour récupérer les fichiers, Lectivane doit pouvoir lire le dossier de Transmission. Le test propose le chemin à renseigner."}}</small>
+  {{template "folder" .}}
+  {{else}}
+  <strong>{{tr .Lang "Import et envoi par mail"}}</strong>
+  <label class="field">{{tr .Lang "Récupération du fichier terminé"}}
+    <select name="retrieval">
+      <option value="auto" {{if eq .Retrieval "auto"}}selected{{end}}>{{tr .Lang "Automatique"}}</option>
+      <option value="api" {{if eq .Retrieval "api"}}selected{{end}}>{{tr .Lang "Directement par l’API"}}</option>
+      <option value="folder" {{if eq .Retrieval "folder"}}selected{{end}}>{{tr .Lang "Dossier partagé"}}</option>
+    </select>
+  </label>
+  <small data-retrieval="api" {{if eq .Retrieval "folder"}}hidden{{end}}>{{tr .Lang "Avec qBittorrent 5.3 ou ultérieur, Lectivane peut lire le livre directement via l’API. Le fichier d’origine reste en partage."}}</small>
+  <small data-retrieval="auto" {{if ne .Retrieval "auto"}}hidden{{end}}>{{tr .Lang "Le mode automatique conserve un dossier partagé déjà configuré et utilise l’API si le fichier n’y est pas accessible."}}</small>
+  <details data-retrieval="folder" {{if eq .Retrieval "api"}}hidden{{else if eq .Retrieval "folder"}}open{{end}}>
+    <summary>{{tr .Lang "Dossier partagé"}}</summary>
+    {{template "folder" .}}
+  </details>
+  {{end}}
+</div>
+{{if $tx}}
+<small>{{tr .Lang "Le test vérifie la connexion et l’accès au dossier de réception. Aucun torrent ne sera ajouté."}}</small>
+{{else}}
+<small>{{tr .Lang "Le test vérifie la connexion et, si possible, l’accès au dernier téléchargement de Lectivane. Aucun torrent ne sera ajouté."}}</small>
+{{end}}
+{{define "folder"}}
+<label class="field">{{tr .Lang "Dossier des téléchargements terminés dans"}} {{if eq .Client "transmission"}}Transmission{{else}}qBittorrent{{end}}
+  <input name="prefix" type="text" value="{{.Prefix}}" placeholder="/downloads/complete">
+</label>
+<small>{{if .Incoming}}{{tr .Lang "Un dossier de réception est configuré. Testez la connexion pour vérifier son accès."}}{{else}}{{tr .Lang "Définissez INCOMING_DIR sur le serveur Lectivane pour lui donner accès au dossier."}}{{end}} {{tr .Lang "Avec Docker, montez ce dossier en lecture seule dans /incoming via INCOMING_VOLUME."}}</small>
+{{end}}

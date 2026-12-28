@@ -148,8 +148,7 @@ func (a *App) processChange(ctx context.Context, u user, id int64, action string
 		return e
 	}
 	state := str(r, "status")
-	owner := number(r["user_id"]) == u.ID
-	readerCancellation := owner && action == "cancel" && (state == "pending" || state == "waiting" && r["phase"] != nil)
+	readerCancellation := action == "cancel" && requesterMayCancel(u, r, r["phase"])
 	if !canHandle(u, r) && !scopedReview && !readerCancellation || scopedReview && number(r["responsible"]) != u.ID {
 		return forbidden
 	}
@@ -183,7 +182,7 @@ func (a *App) processChange(ctx context.Context, u user, id int64, action string
 		status = "rejected"
 		reason = limit(b["reason"], 500)
 	case "cancel":
-		if !among(state, "pending", "waiting", "queued", "failed") && (state != "running" || !localTransfer(str(r, "source"))) {
+		if !cancellableState(r) {
 			return conflict("Arrêtez ce transfert depuis son client.")
 		}
 		status = "cancelled"
@@ -438,7 +437,7 @@ func (a *App) process(ctx context.Context, r M) {
 					}
 				}
 			case errNoTorrent:
-				e = bad("Torrent introuvable dans qBittorrent. Vérifiez le nom du fichier et le client avant de réessayer.")
+				e = bad(qbMissing + " Vérifiez le nom du fichier et le client avant de réessayer.")
 			}
 		}
 		if e == nil {

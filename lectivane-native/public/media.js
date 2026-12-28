@@ -1,5 +1,5 @@
-import { localize, tr } from './locale.js';
-import {bookKind, printNames, select, submit, norm} from './ui.js';
+import { tr } from './locale.js';
+import {bookKind, norm} from './ui.js';
 
 // Manga and BD remain digital books in the search API and on download.
 export const transportFormat = value => ['manga','bd','review'].includes(value) ? 'book' : value;
@@ -66,31 +66,4 @@ export function applyArchiveLabels(state) {
     const kind=editions.get(identity) || (prefix && series.get(origin+':'+prefix));
     if(kind && kind!=='book') book.relatedCategory=kind;
   }
-}
-
-export function archiveGroups(state) {
-  const groups = new Map();
-  for (const {book, origin} of state.library) {
-    if (!book.archiveGroup) continue;
-    const k=book.archiveGroup;
-    const group = groups.get(k) || {
-      id:k, name:book.seriesName || book.title || tr('Sans série'), provider:book.provider || origin, count:0,
-      label:book.archiveLabel || state.archiveLabels?.[k] || '',
-    };
-    group.count++;
-    groups.set(k,group);
-  }
-  return [...groups.values()].sort((a,b)=>a.provider.localeCompare(b.provider,'fr')||a.name.localeCompare(b.name,'fr'));
-}
-
-export function archiveForm(state) {
-  const options={'':tr('Suivre le classement automatique'),...printNames};
-  return localize`<form data-form="archiveLabels">
-    <p>Choisissez une catégorie par série ou par titre isolé. Ce choix passe avant le classement automatique pour tous les lecteurs. Les fichiers et les droits restent inchangés.</p>
-    <div class="archiveList">${archiveGroups(state).map(({id,name,provider,count,label})=>
-      select(id,`${name} · ${provider} · ${count}${count>1?tr(' notices'):tr(' notice')}`,options,label)
-    ).join('')}</div>
-    <small>En cas de doute, les titres restent visibles dans « À classer ».</small>
-    ${submit(tr('Enregistrer les catégories'),'Check')}
-  </form>`;
 }

@@ -2,6 +2,29 @@ package core
 
 import "testing"
 
+func TestMailCapabilities(t *testing.T) {
+	for _, address := range []string{"user@Kindle.com", "user@free.kindle.com", "user@kindle.cn"} {
+		row := M{"device": address, "address": "user@example.org"}
+		mailCapabilities(row, "https://example.org")
+		policy := obj(row["devicePolicy"])
+		if !yes(row["mailLink"]) || number(policy["maxBytes"]) != 50000000 || encoded(policy["formats"]) != `["epub","pdf","txt"]` {
+			t.Fatal("inconsistent reader rules")
+		}
+		if checkDevice(address, "epub", kindleLimit) != nil || checkDevice(address, "epub", kindleLimit+1) == nil {
+			t.Fatal("incorrect limit at boundary")
+		}
+	}
+	for _, c := range []M{
+		{"address": "user@kindle.cn"}, {"address": "a@sub.kindle.com"},
+		{"address": "A@example.org", "device": "a@example.org"}, {"device": "user@kindle.com.example.org"},
+	} {
+		mailCapabilities(c, "https://example.org")
+		if yes(c["mailLink"]) || c["devicePolicy"] != nil {
+			t.Fatal("unexpected recipient capability")
+		}
+	}
+}
+
 func TestDeviceRecipient(t *testing.T) {
 	a := testApp(t)
 	ctx := t.Context()
@@ -13,7 +36,7 @@ func TestDeviceRecipient(t *testing.T) {
 	call(t, a, "Alice", "profile", combine(profile, M{"device": "ALICE@example.org"}), 400)
 	call(t, a, "Alice", "profile", profile, 200)
 	mail := obj(call(t, a, "Alice", "state", nil, 200)["mail"])
-	if mail["device"] != "alice@kindle.com" || mail["address"] != "alice@example.org" {
+	if mail["device"] != "alice@kindle.com" || mail["address"] != "alice@example.org" || yes(mail["mailLink"]) || number(obj(mail["devicePolicy"])["maxBytes"]) != kindleLimit {
 		t.Fatal(mail)
 	}
 	call(t, a, "Alice", "requests", M{"id": "dune", "format": "book", "mail": true, "mailAddress": "alice@kindle.com"}, 200)

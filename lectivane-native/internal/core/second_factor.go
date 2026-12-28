@@ -119,6 +119,7 @@ func (a *App) securityAction(w http.ResponseWriter, r *http.Request) {
 	}
 	var key string
 	var remember bool
+	var actor int64
 	out := M{"ok": true}
 	err := a.write(ctx, func(tx *sql.Tx) error {
 		var id, expiry int64
@@ -134,6 +135,7 @@ func (a *App) securityAction(w http.ResponseWriter, r *http.Request) {
   FROM users u JOIN sessions s ON u.id=s.user_id WHERE s.token=? AND s.expires>? AND u.enabled=1`, current, now()).Scan(&id, &name, &stored, &expiry, &oidc, &library, &hasOTP, &num, &remaining); e != nil {
 			return unauthorized
 		}
+		actor = id
 		active := hasOTP || num > 0
 		if pending && !active {
 			return unauthorized
@@ -308,6 +310,17 @@ func (a *App) securityAction(w http.ResponseWriter, r *http.Request) {
 	if key != "" {
 		a.challengeCookie(w, "", -1)
 		a.session(w, key, !remember)
+	}
+	if !pending && r.URL.Query().Get("view") == "panel" && (op == "status" || op == "totp-start" || out["recovery"] != nil) {
+		p := panel{lang: a.interfaceLanguage(ctx, user{ID: actor})}
+		switch op {
+		case "status":
+			out = p.factorStatus(out, r.URL.Query().Get("keys") == "1", r.Host)
+		case "totp-start":
+			out = p.factorSetup(str(out, "secret"))
+		default:
+			out = p.factorRecovery(out["recovery"].([]string))
+		}
 	}
 	send(w, http.StatusOK, out)
 }

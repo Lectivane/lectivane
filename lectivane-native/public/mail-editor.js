@@ -1,29 +1,4 @@
-import { localize, tr } from './locale.js';
-import { esc, field, icon, button, submit, select, formatName } from './ui.js';
-
-export function mailEditor({values}) {
-  const tokens = ['lecteur','titre','auteur','format'].map((key) =>
-    `<button type="button" data-variable="{${key}}" aria-label="Insérer ${key}">{${key}}</button>`).join('');
-  return localize`<form data-form="mailTemplate">
-    <div class="mailColumns">
-      <div class="mailFields">
-        ${field('subject',tr('Objet du mail'),'text',values.subject,'maxlength="160" required')}
-        <label class="field">Message<textarea name="body" rows="6" maxlength="900">${esc(values.body)}</textarea></label>
-        <label class="field">Signature<textarea name="signature" rows="2" maxlength="160">${esc(values.signature)}</textarea></label>
-        <div class="mailTokens"><strong>Insérer une information</strong>
-          <div>${tokens}</div><small>Placez le curseur dans un champ, puis choisissez une information. Elle sera remplacée pour chaque envoi.</small>
-        </div>
-      </div>
-      <div class="mailProof">
-        <div class="proofTools"><strong>${icon('Eye',18)}Aperçu</strong>${select('media','',formatName,'book')}</div>
-        <div class="proofSubject"></div>
-        <div class="mailPaper" role="region" aria-label="Aperçu du mail Lectivane"></div>
-        <small role="status">Exemple fictif, aucun mail envoyé.</small>
-      </div>
-    </div>
-    <div class="actions">${button('restoreMail',tr('Réinitialiser'),'RotateCcw')}${submit(tr('Enregistrer le modèle'),'Check')}</div>
-  </form>`;
-}
+import { tr } from './locale.js';
 
 // Render the same tables as the mail, isolated from the application's type
 // and spacing rules. An inert template keeps a single responsive viewport.

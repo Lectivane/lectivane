@@ -97,25 +97,35 @@ func matchesEdition(s *shelfSeries, pos, f string, original, b M, requestedISBN 
 	return canonical(str(original, "title")) == canonical(str(b, "title"))
 }
 
-func (a *App) findEditions(ctx context.Context, u user, b M) (any, error) {
-	k := editionKey(b)
+func (a *App) readEdition(ctx context.Context, u user, k editionCopy) (M, M, error) {
 	tx, e := a.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if e != nil {
-		return nil, e
+		return nil, nil, e
 	}
-	original, _, e := a.editableCopy(ctx, tx, u, k)
+	original, correction, e := a.editableCopy(ctx, tx, u, k)
 	if err := tx.Rollback(); e == nil {
 		e = err
 	}
-	if e != nil {
-		return nil, e
-	}
+	return original, correction, e
+}
+
+func editionSeries(original M) (*shelfSeries, string) {
 	pos := volumeNumber(str(original, "seriesNumber"))
 	name := str(original, "seriesName")
 	if name == "" || pos == "" {
 		name, pos = str(original, "title"), ""
 	}
 	s := &shelfSeries{name: name, author: str(original, "author"), lang: code(original["language"]), numbered: map[string]*shelfVolume{pos: {book: original}}}
+	return s, pos
+}
+
+func (a *App) findEditions(ctx context.Context, u user, b M) (any, error) {
+	k := editionKey(b)
+	original, _, e := a.readEdition(ctx, u, k)
+	if e != nil {
+		return nil, e
+	}
+	s, pos := editionSeries(original)
 	matches, problems, e := a.referenceCandidates(ctx, u, b, s, pos, k.format, original)
 	if e != nil {
 		return nil, e

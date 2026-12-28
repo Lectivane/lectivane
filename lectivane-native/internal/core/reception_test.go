@@ -307,6 +307,9 @@ func TestCommunityReportPrivacy(t *testing.T) {
 	call(t, a, "Admin", other, nil, 200)
 	call(t, a, "Alice", other, nil, 404)
 	call(t, a, "Admin", "community/role", M{"role": "manager", "quota": 2, "user": 2, "localIssues": true}, 200)
+	if thread := call(t, a, "Alice", other, nil, 200); encoded(thread["commands"]) != `["reply","working","resolved"]` {
+		t.Fatal("missing delegated actions")
+	}
 	call(t, a, "Alice", other, M{"message": "pris en charge"}, 200)
 	call(t, a, "Admin", "community/role", M{"role": "manager", "quota": 2, "user": 2, "localIssues": false}, 200)
 	call(t, a, "Alice", other, nil, 404)
