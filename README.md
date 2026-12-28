@@ -41,6 +41,12 @@ Suppose you keep novels in Calibre, a friend runs Kavita and you have a folder o
 | Read in the browser, save a bookmark and pick up on another device. | Decide who can see a title, request a copy or download it directly. |
 | Request a missing edition and follow its progress. | Review requests and choose which books to copy into a connected library. |
 
+## How Lectivane connects your libraries
+
+Lectivane works on its own. Connect a library to search its catalogue without copying every file. For example, when you import an EPUB from Calibre-Web into Kavita, Lectivane checks permissions, the format and possible duplicates. The original stays in Calibre-Web.
+
+[![Nine optional sources feed the Lectivane catalogue. Seven destinations can receive copies. Dashed arrows show catalogue updates and solid orange arrows show file transfers.](docs/github/architecture-en.svg)](docs/github/architecture-en.svg)
+
 ## Download a book
 
 For a book you already have access to, open its details, choose a copy and select **Download**. If the edition is missing, send a request. The person handling it can search for the file directly from the book’s metadata.

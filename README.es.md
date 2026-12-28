@@ -41,6 +41,12 @@ Tienes novelas en Calibre, un amigo comparte manga desde Kavita y guardas tus c�
 | Lee en el navegador, añade un marcador y continúa en otro dispositivo. | Decide quién puede ver las fichas, pedir un ejemplar o descargarlo directamente. |
 | Solicita la edición que te falta y sigue el estado de la solicitud. | Atiende las solicitudes y elige qué libros copiar a tu biblioteca conectada. |
 
+## Cómo conecta Lectivane tus bibliotecas
+
+Lectivane funciona de forma autónoma. Conecta una biblioteca para buscar en su catálogo sin copiar todos sus archivos. Por ejemplo, al importar un EPUB de Calibre-Web a Kavita, Lectivane comprueba los permisos, el formato y los posibles duplicados. El original se queda en Calibre-Web.
+
+[![Nueve fuentes opcionales alimentan el catálogo de Lectivane. Siete destinos pueden recibir copias. Las flechas discontinuas indican la sincronización del catálogo y las naranjas la transferencia de archivos.](docs/github/architecture-es.svg)](docs/github/architecture-es.svg)
+
 ## Descargar un libro
 
 Si el libro ya está disponible, abre su ficha, elige el ejemplar y pulsa **Descargar**. Si falta la edición, envía una solicitud. La persona responsable puede buscar el archivo a partir de los datos de la ficha.

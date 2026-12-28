@@ -41,6 +41,12 @@ Guarda os seus romances no Calibre, um amigo partilha mangas através do Kavita 
 | Leia no navegador, adicione um marcador e continue noutro dispositivo. | Escolha quem pode ver as fichas, pedir um exemplar ou transferi-lo diretamente. |
 | Peça uma edição em falta e acompanhe o pedido. | Trate dos pedidos e escolha os livros a copiar para a sua biblioteca. |
 
+## Como o Lectivane liga as suas bibliotecas
+
+O Lectivane também funciona de forma autónoma. Ligue uma biblioteca para pesquisar no catálogo sem copiar todos os ficheiros. Por exemplo, ao importar um EPUB do Calibre-Web para o Kavita, o Lectivane verifica as permissões, o formato e a existência de duplicados. O original permanece no Calibre-Web.
+
+[![Nove fontes opcionais alimentam o catálogo do Lectivane. Sete destinos podem receber cópias. As setas tracejadas indicam a sincronização do catálogo e as setas cor de laranja a transferência dos ficheiros.](docs/github/architecture-pt.svg)](docs/github/architecture-pt.svg)
+
 ## Transferir um livro
 
 Se o livro já estiver disponível, abra a ficha, escolha o exemplar e selecione **Transferir**. Se não encontrar a edição, envie um pedido. A pessoa responsável pode procurar o ficheiro a partir dos dados da ficha.
