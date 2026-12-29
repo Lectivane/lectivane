@@ -23,7 +23,7 @@ func TestAdminArtSearch(t *testing.T) {
 	query := M{"q": "Dunes", "provider": "google"}
 	call(t, a, "Alice", route, query, 403)
 	call(t, a, "Admin", route, query, 400)
-	a.cfg.Offline = false
+	enableMockRequests(a)
 	call(t, a, "Admin", route, query, 400)
 	change := func(who string, opts M, status int) {
 		call(t, a, who, "discovery/defaults", M{"highlights": combine(M{"source": "local"}, opts)}, status)

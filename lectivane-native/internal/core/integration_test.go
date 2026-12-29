@@ -26,6 +26,15 @@ func testApp(t *testing.T) *App {
 	t.Cleanup(app.Close)
 	return app
 }
+
+// Tests may switch from offline checks to a simulated service. Stop the
+// background workers before changing the configuration they read on each tick.
+func enableMockRequests(a *App) {
+	a.cancel()
+	a.wg.Wait()
+	a.cfg.Offline = false
+}
+
 func call(t *testing.T, a *App, name, op string, b M, want int) M {
 	t.Helper()
 	return callWithAuth(t, a, name, "", op, b, want)

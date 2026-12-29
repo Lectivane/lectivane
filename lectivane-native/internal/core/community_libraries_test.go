@@ -74,7 +74,7 @@ func TestCommunityServerVisibilityHTTP(t *testing.T) {
 	if h := communityPageHTML(t, a, "Alice", "all"); strings.Contains(h, "cm-personal") || strings.Contains(h, "loadReaders") {
 		t.Fatal("offline directory exposed")
 	}
-	a.cfg.Offline = false
+	enableMockRequests(a)
 	for _, who := range []string{"Admin", "Alice", "Bob"} {
 		h := communityPageHTML(t, a, who, "all")
 		for _, action := range []string{"cm-personal", "Lier mon compte personnel", "loadReaders"} {

@@ -44,7 +44,7 @@ func TestCommunityDirectoryFollowsCurrentManager(t *testing.T) {
 	a := communityApp(t)
 	srv := mockReadingServer(t, "a")
 	id := registerMock(t, a, "Alice", srv.URL, "a", 2, false)
-	a.cfg.Offline = false
+	enableMockRequests(a)
 	preview := M{"provider": id, "username": "manager", "password": "mock", "server": srv.URL}
 	call(t, a, "Admin", "account-import/preview", preview, 403)
 	p := call(t, a, "Alice", "account-import/preview", preview, 200)

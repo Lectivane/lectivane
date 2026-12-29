@@ -142,7 +142,7 @@ func TestCommunityReaderLoginModes(t *testing.T) {
 	if !yes(a.config(id)["onlyImported"]) {
 		t.Fatal("New community servers must start by invitation")
 	}
-	a.cfg.Offline = false
+	enableMockRequests(a)
 	change := func(who string, extra M, status int) {
 		c := combine(M{"username": "reader", "enabled": true, "allowLogin": true, "syncMinutes": 0, "detectShelves": false}, extra)
 		call(t, a, who, "community/connection", M{"id": id, "config": c}, status)
@@ -312,7 +312,7 @@ func TestCommunityIsolation(t *testing.T) {
 	}
 	call(t, a, "Alice", "library/files?origin="+second+"&id="+byID[first]+"&format=book", nil, 403)
 	// Two imported homonyms keep distinct login and reader administration rights.
-	a.cfg.Offline = false
+	enableMockRequests(a)
 	for i, id := range []string{first, second} {
 		who := []string{"Alice", "Bob"}[i]
 		data := M{"provider": id, "username": "manager", "password": "mock", "server": []string{left.URL, right.URL}[i]}
