@@ -1,6 +1,6 @@
 import {tr} from './locale.js';
-import {accountRole, avatar, button, dataId, esc, icon, policyPayload,
-  select, serviceLogo, sourceLabel, updatePolicy} from './ui.js';
+import {accountRole, avatar, esc, icon, policyPayload,
+  serviceLogo, sourceLabel, updatePolicy} from './ui.js';
 
 const categories = {book:tr('Livre'), audio:tr('Livre audio'), manga:tr('Manga'), bd:tr('BD')};
 const modes = {request:tr('À valider'), auto:tr('Automatique'), deny:tr('Bloqué')};
@@ -21,11 +21,11 @@ const labels = {
 const formats = exts => exts?.length ? exts.join(', ').toUpperCase() : tr('Aucun format autorisé');
 const link = (key,label=names[key][0]) => `<button type="button" class="btn link" data-open="${key}">${esc(label)} ${icon('ArrowRight',16)}</button>`;
 
-export function accountContext(s,id) {
+export function accountContext(s,id,summary=s.activeAccount) {
   const c=s.community;
   const scoped=s.user.role==='manager';
   if (!scoped && !s.user.admin) return;
-  const u=(scoped?c?.readers:s.users)?.find(user=>user.id===id);
+  const u=!scoped && summary?.id===id ? summary : (scoped?c?.readers:s.users)?.find(user=>user.id===id);
   if (!u) return;
   const self=id===s.user.id;
   const admin=!scoped && !self && c?.admins?.find(a=>a.id===id);
@@ -40,38 +40,6 @@ export function accountContext(s,id) {
 
 function canReceive(s,lib) {
   return lib.approved && s.community.applications.some(app=>app.id===lib.provider && app.imports);
-}
-
-function panes(ctx,fields) {
-  const {s,id,sections,scoped,grant}=ctx;
-  const body={
-    profile:()=>fields.profile, requests:()=>fields.html,
-    deposit:()=>fields.deposit, libraries:()=>fields.libraries, admin:()=>fields.administration,
-  };
-  const scenarios=Object.fromEntries(Object.entries(categories).map(([k,label])=>[k,tr('Demande')+' · '+label]));
-  scenarios.shelf=labels.shelf;
-  for (const lib of ctx.libraries) {
-    if (canReceive(s,lib))
-      scenarios['lib-'+lib.id]=tr('Copier les livres dans {nom}').replace('{nom}',()=>lib.label);
-  }
-  if (grant) for (const ext of s.deposits.formats) scenarios['ext-'+ext]=tr('Dépôt de livres')+' · '+ext.toUpperCase();
-  const nav=sections.map(k=>`<button type="button" data-open="${k}" aria-controls="ac-${k}">${icon(names[k][1],18)}${names[k][0]}</button>`).join('');
-  return `<div class="acBody"><nav class="acNav" aria-label="${tr('Gestion du compte')}">${nav}</nav>
-    <div class="acMain">
-      ${sections.map(k=>`<section id="ac-${k}" data-pane="${k}" hidden>
-        <h3 tabindex="-1">${names[k][0]}</h3>${k==='home'?'<div class="acRows"></div>':body[k]()}</section>`).join('')}
-      <section data-pane="test" hidden><h3 tabindex="-1">${names.test[0]}</h3>
-        <small>${tr('Aperçu des réglages en cours. Les quotas et la disponibilité des sources restent à vérifier. Aucun transfert ne sera lancé.')}</small>
-        ${select('scenario',tr('Action à tester'),scenarios,'book')}
-        <div class="acResult" role="status"></div>
-        ${scoped?'':`<div class="acSeparate">${button('simulate',tr('Simuler un parcours'),'ArrowRight','',dataId(id))}<small hidden>${tr('Enregistrez ou annulez vos modifications avant de continuer.')}</small></div>`}
-      </section>
-      <section data-pane="review" hidden><h3 tabindex="-1">${names.review[0]}</h3><div class="acDiff"></div></section>
-      <section data-pane="discard" hidden><h3 tabindex="-1">${names.discard[0]}</h3>
-        <p>${tr('Les modifications de toutes les rubriques seront perdues.')}</p></section>
-    </div></div>
-    <footer class="acBar"><span role="status"></span>
-      <button type="button" class="btn" data-cancel></button><button type="button" class="btn primary" data-next></button></footer>`;
 }
 
 // Keep unedited server values intact, including older automatic permissions
@@ -119,7 +87,7 @@ function snapshot(root,ctx) {
 }
 
 function overview(ctx,d) {
-  const {sections,libraries,role,admin}=ctx;
+  const {libraries,role,admin}=ctx;
   const {policy:p}=d;
   const blocked=Object.keys(categories).filter(k=>p[k]==='deny').map(k=>categories[k]);
   const permitted=Object.keys(categories).filter(k=>p[k]!=='deny').map(k=>categories[k]);
@@ -131,8 +99,7 @@ function overview(ctx,d) {
     admin:admin?[(d.administration?.directLibraryAdd??admin.directLibraryAdd)?tr('Ajout direct'):tr('Validation du propriétaire'),
       tr('Connexions utilisées')+' · '+admin.used+' / '+(d.administration?.quota??admin.quota)].join(' · '):'',
   };
-  return sections.slice(1).map(k=>`<button type="button" class="acRow" data-open="${k}">
-    <span class="acMark">${icon(names[k][1],19)}</span><span>${names[k][0]}<small>${esc(info[k])}</small></span>${icon('ChevronRight',17)}</button>`).join('');
+  return info;
 }
 
 function review(root,ctx,changes) {
@@ -159,7 +126,7 @@ function review(root,ctx,changes) {
   return rows.join('');
 }
 
-export function previewRight(d,scenario) {
+export function previewRight(d,scenario,depositKinds={}) {
   if (d.enabled?.enabled===false) return [false,tr('Compte désactivé'),'profile'];
   if (scenario==='shelf') return [d.policy.shelf,d.policy.shelf?tr('Étagère activée'):tr('Étagère désactivée'),'profile'];
   if (scenario.startsWith('lib-')) {
@@ -169,8 +136,7 @@ export function previewRight(d,scenario) {
   if (scenario.startsWith('ext-')) {
     const ext=scenario.slice(4);
     if (!d.extensions?.[ext]) return [false,tr('Format non autorisé'),'deposit'];
-    const types=['cbz','cbr'].includes(ext)?['bd','manga']:
-      ['mp3','m4a','m4b','flac','ogg','opus','wav'].includes(ext)?['audio']:['book','bd','manga'];
+    const types=depositKinds[ext] || [];
     const allowed=types.filter(k=>d.policy[k]!=='deny').map(k=>categories[k]);
     return [!!allowed.length,allowed.join(', ')||tr('Toutes les catégories compatibles sont bloquées.'),allowed.length?'deposit':'requests'];
   }
@@ -179,7 +145,7 @@ export function previewRight(d,scenario) {
 }
 
 export function openAccountCenter(state,id,initial,fields,{api,openDialog,modal,refresh,toast,report}) {
-  const ctx=accountContext(state,id);
+  const ctx=accountContext(state,id,fields.account);
   if (!ctx || !!ctx.u.requestOnly!==fields.requestOnly ||
       !!ctx.admin!==!!fields.administration || ctx.grant!==!!fields.deposit) {
     modal.close();
@@ -187,7 +153,7 @@ export function openAccountCenter(state,id,initial,fields,{api,openDialog,modal,
   }
   if(fields.libraryRows) ctx.libraries=fields.libraryRows;
   const {u,role}=ctx;
-  openDialog(u.libraryLogin||u.name,panes(ctx,fields),true);
+  openDialog(u.libraryLogin||u.name,fields.html,true);
   modal.classList.add('accountCenter');
   const root=modal.querySelector('.acBody');
   for(const slot of root.querySelectorAll('[data-provider-logo]')) slot.outerHTML=serviceLogo(slot.dataset.providerLogo);
@@ -225,10 +191,13 @@ export function openAccountCenter(state,id,initial,fields,{api,openDialog,modal,
     const badge=find('.acStatus');
     badge.textContent=enabled?tr('Actif'):tr('Désactivé');
     badge.classList.toggle('on',enabled);
-    if (active==='home') find('.acRows').innerHTML=overview(ctx,draft);
+    if (active==='home') {
+      const info=overview(ctx,draft);
+      for(const row of root.querySelectorAll('.acRow')) row.querySelector('small').textContent=info[row.dataset.open];
+    }
     if (active==='review') find('.acDiff').innerHTML=review(root,ctx,changes);
     if (active==='test') {
-      const [ok,msg,pane]=previewRight(draft,find('[name=scenario]').value);
+      const [ok,msg,pane]=previewRight(draft,find('[name=scenario]').value,fields.depositKinds);
       find('.acResult').innerHTML=`<b>${icon(ok?'CircleCheck':'Lock',18)}${ok?tr('Autorisé'):tr('Bloqué')}</b>
         <p>${esc(msg)}</p>${link(pane)}`;
       find('.acResult').classList.toggle('allowed',ok);
@@ -301,7 +270,12 @@ export function openAccountCenter(state,id,initial,fields,{api,openDialog,modal,
     }
   }
   modal.account={
-    close,
+    id,close,
+    passwordTarget() {
+      const address=root.querySelector('[data-form="recipient"] [name="address"]');
+      if(!address || ctx.scoped || ctx.self || u.privateMail) return;
+      return {...u,address:address.defaultValue};
+    },
     checkAccess(s) {
       const fresh=accountContext(s,id);
       if (!fresh || fresh.scoped!==ctx.scoped || fresh.role!==role || fresh.u.privateMail!==u.privateMail || fresh.u.roleAction!==u.roleAction || fresh.u.requestOnly!==u.requestOnly)

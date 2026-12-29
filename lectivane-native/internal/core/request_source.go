@@ -16,6 +16,9 @@ func (a *App) requestSource(ctx context.Context, u user, r M, p *panel, title st
 	proposal := str(r, "proposal")
 	if proposal != "" {
 		p.proposedFile(r, id, proposal)
+		v := offerView{lang: p.lang, request: number(r["id"]), approving: u.Admin == 1 || yes(r["managerReview"]), pending: r["status"] == "pending"}
+		form := v.confirmation("proposal")
+		p.WriteString(`<template data-offer-proposal data-heading="` + html.EscapeString(str(form, "heading")) + `">` + str(form, "html") + "</template>")
 	}
 	book := obj(r["book"])
 	edition := obj(book[str(r, "format")+"Edition"])

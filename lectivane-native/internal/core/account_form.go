@@ -25,6 +25,9 @@ func (a *App) accountForm(ctx context.Context, u user, id int64) (M, error) {
 	profile := panel{lang: p.lang}
 	profile.accountProfile(person, u.ID == id, !owner)
 	out := M{"html": p.String(), "requestOnly": manual, "profile": profile.String()}
+	if owner {
+		out["account"] = accountSummary(person)
+	}
 	if err := a.accountOwnerFields(ctx, u, id, first(str(person, "libraryLogin"), str(person, "name")), p.lang, out); err != nil {
 		return nil, err
 	}
@@ -49,10 +52,7 @@ func (p *panel) approvals(rules M, manual, creating bool) {
 		if creating {
 			key += "Rule"
 		}
-		value := permission(rules, f.id)
-		if manual && value != "deny" {
-			value = "request"
-		}
+		value := displayPermission(rules, f.id, manual)
 		p.WriteString("<fieldset><legend>")
 		p.glyph(f.glyph, 17)
 		p.WriteString(" " + p.label(f.name) + "</legend><div>")

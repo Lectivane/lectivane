@@ -27,12 +27,7 @@ func (v communityView) navigation(pages M) {
 	p.primary("cm-new", label, "Plus", attrs)
 	pages["newServer"] = p.String()
 	p.Reset()
-	offers := 0
-	for _, d := range viewRows(v.c, "deliveries") {
-		if d["status"] == "offered" {
-			offers++
-		}
-	}
+	offers := pendingImports(v.c)
 	for _, r := range viewRows(v.c, "fileReviews") {
 		if r["state"] == "pending" {
 			offers++
@@ -69,7 +64,7 @@ func (v communityView) team() string {
 	p := panel{lang: v.lang}
 	if v.owner {
 		p.cmHeading("Responsables des bibliothèques", "Chaque administrateur gère ses serveurs, ses lecteurs importés et les lecteurs locaux qu’il accepte.")
-		if slices.ContainsFunc(viewRows(v.root, "users"), func(u M) bool { return u["roleAction"] == "promote" }) {
+		if yes(v.root["canPromote"]) || slices.ContainsFunc(viewRows(v.root, "users"), func(u M) bool { return u["roleAction"] == "promote" }) {
 			p.cmAction("promote", "", "Nommer un administrateur", "UserRoundPlus", false)
 		} else {
 			p.button("nav", "Gérer les utilisateurs", "Users", cmData("users"))

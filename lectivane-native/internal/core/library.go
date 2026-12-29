@@ -105,6 +105,10 @@ func (e *entry) prepare() error {
 // One bounded snapshot. Versions cover the current reader's own marks and all shared catalogues.
 // Checking revision and scanning books inside one transaction avoids mixed-version responses.
 func (s *Store) library(ctx context.Context, uid int64, known string) (string, []byte, error) {
+	return s.libraryView(ctx, uid, known, archiveView{})
+}
+
+func (s *Store) libraryView(ctx context.Context, uid int64, known string, view archiveView) (string, []byte, error) {
 	personal := "personal:" + strconv.FormatInt(uid, 10)
 	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
@@ -116,28 +120,39 @@ func (s *Store) library(ctx context.Context, uid int64, known string) (string, [
 		return "", nil, err
 	}
 	ver := digest(fmt.Sprintf("%s:%d:%d:%d", s.instance, uid, shared, own))
-	if ver == known {
+	if !view.changed(ver) && ver == known {
 		return ver, nil, nil
 	}
 
 	key := "shared:" + strconv.FormatInt(shared, 10)
 	s.libraryMu.Lock()
 	if s.lastVersion != key {
-		data, idx, err := inventoryBytes(ctx, tx, "")
+		var sharedArchives []archiveHint
+		data, idx, err := inventoryBytes(ctx, tx, "", &sharedArchives)
 		if err != nil {
 			s.libraryMu.Unlock()
 			return "", nil, err
 		}
 		s.lastVersion, s.lastData, s.lastIndex = key, data, idx
+		s.lastArchives = sharedArchives
 	}
-	data, index := s.lastData, s.lastIndex
+	data, index, sharedArchives := s.lastData, s.lastIndex, s.lastArchives
 	s.libraryMu.Unlock()
+	view.project(sharedArchives)
 	if own == 0 {
+		if ver == known {
+			return ver, nil, nil
+		}
 		return ver, data, nil
 	}
-	marks, positions, e := inventoryBytes(ctx, tx, personal)
+	var privateArchives []archiveHint
+	marks, positions, e := inventoryBytes(ctx, tx, personal, &privateArchives)
 	if e != nil {
 		return "", nil, e
+	}
+	view.project(privateArchives)
+	if ver == known {
+		return ver, nil, nil
 	}
 	if len(positions) == 0 {
 		return ver, data, nil
@@ -175,7 +190,7 @@ type offset struct {
 	start, end int
 }
 
-func inventoryBytes(ctx context.Context, tx *sql.Tx, personal string) ([]byte, []offset, error) {
+func inventoryBytes(ctx context.Context, tx *sql.Tx, personal string, archives *[]archiveHint) ([]byte, []offset, error) {
 	var params []any
 	where := "l.origin NOT LIKE 'personal:%'"
 	if personal != "" {
@@ -236,6 +251,7 @@ func inventoryBytes(ctx context.Context, tx *sql.Tx, personal string) ([]byte, [
 				key = "book:" + str(b, "id")
 			}
 			b["archiveGroup"] = digest(rec.Origin + ":" + key)
+			*archives = append(*archives, archiveKeys(rec.Origin, b))
 			rec.Book = []byte(encoded(b))
 		}
 		if buf.Len() > 1 {

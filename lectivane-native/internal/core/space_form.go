@@ -47,6 +47,8 @@ func (a *App) spaceForm(ctx context.Context, u user, op, id string) (M, error) {
 	}
 	p := panel{lang: a.interfaceLanguage(ctx, u)}
 	switch op {
+	case "review", "grant", "plex-remove":
+		return a.teamDecision(ctx, u, op, id, &p)
 	case "access", "new", "local", "receive", "reception":
 		return a.libraryAdminForm(ctx, u, op, id, &p)
 	case "resource", "limits", "delegate", "centralize", "approve", "suspend", "resume", "off":

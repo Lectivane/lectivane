@@ -1,32 +1,25 @@
 import { localize, tr } from './locale.js';
-import { esc, icon, button, submit, dataId, bytes, formatName, sourceLabel } from './ui.js';
+import { esc, icon, button, submit, dataId, bytes, formatName } from './ui.js';
 
-import { languageNames as languages } from './languages.js';
 import { authorHint, distantDisclosure, distantCheck } from './selection.js';
-export function noMatch(excluded = {},source = 'Prowlarr') {
-  const labels = {blocked:tr('type non autorisé'),comic:tr('BD ou manga'),format:tr('autre format'),pack:tr('lot de plusieurs titres'),edition:tr('titre, auteur ou tome différent'),language:tr('autre langue'),unknown:tr('langue non précisée'),invalid:tr('lien inutilisable')};
-  const parts = Object.entries(labels).filter(([k])=>excluded[k]).map(([k,label])=>excluded[k]+tr(' × ')+label);
-  if (!parts.length) return source+tr(' n’a renvoyé aucun fichier pour cette recherche. Essayez un titre plus court avec « Affiner ».');
-  return tr('Fichiers écartés · ')+parts.join(' · ')+'. '+(excluded.unknown ? tr('Pour vérifier les fichiers sans langue indiquée, choisissez « Toutes les langues » dans les filtres.') : tr('Utilisez « Affiner » pour essayer d’autres mots.'));
-}
 const control = (key, label, glyph, extra = '') =>
   `<button type="button" class="btn ${extra}" data-choice="${key}">${icon(glyph, 16)}${esc(label)}</button>`;
 
 function fileInfo(o) {
   const tags = [
-    languages[o.language],
+    o.lang,
     bytes(o.size),
-    sourceLabel[o.source],
+    o.source,
     o.indexer,
-    o.seeds === null ? '' : o.seeds + ' source' + (o.seeds === 1 ? '' : 's'),
+    o.seeds == null ? '' : o.seeds + ' source' + (o.seeds === 1 ? '' : 's'),
   ].filter(Boolean);
   return `<div class="fileSummary">
     <div class="matchTags">${o.ext ? `<span class="fileExt">${esc(o.ext.toUpperCase())}</span>` : ''}
-      <span class="matchReason ${['Titre et auteur', 'ISBN identique'].includes(o.match) ? 'strongMatch' : ''}">${esc(tr(o.match))}</span>
+      <span class="matchReason ${o.strongMatch ? 'strongMatch' : ''}">${esc(o.match)}</span>
       ${o.seeds === 0 ? localize('<span class="danger">Sans source</span>') : ''}
     </div>
     <strong>${esc(o.title)}</strong><small>${esc(tags.join(' · '))}</small>
-    ${o.comparison?`<small class="matchEvidence">${esc(o.comparison)}${o.reliable?'':tr(' · Vérification requise')}</small>`:''}
+    ${o.comparison?`<small class="matchEvidence">${esc(o.comparison)}</small>`:''}
   </div>`;
 }
 
@@ -34,7 +27,7 @@ export function showSuggestions(root, book, format, { api, refresh, noteField, m
   let rows = [],
     distant = [],
     expanded = false,
-    excluded = {},
+    empty = '',
     limit = 4,
     request,
     selected,
@@ -63,12 +56,12 @@ export function showSuggestions(root, book, format, { api, refresh, noteField, m
           .map(
             (o, i) => localize`<article class="matchRow">
         ${fileInfo(o)}
-        <button type="button" class="btn pickMatch" data-choice="${i}" aria-label="Choisir ${esc(o.title)} · ${esc(o.indexer || sourceLabel[o.source])}">Choisir ${icon('ChevronRight', 15)}</button>
+        <button type="button" class="btn pickMatch" data-choice="${i}" aria-label="Choisir ${esc(o.title)} · ${esc(o.indexer || o.source)}">Choisir ${icon('ChevronRight', 15)}</button>
       </article>`
           )
           .join('')}</div>
       ${rows.length > limit ? control('more', tr('Afficher plus de fichiers (') + (rows.length - limit) + ')', 'ChevronDown', 'link moreFiles') : ''}`
-      : `<div class="matchEmpty">${icon('Search', 19)}<span>${esc(noMatch(excluded))}</span></div>`;
+      : `<div class="matchEmpty">${icon('Search', 19)}<span>${esc(empty)}</span></div>`;
     if (distant.length) results.insertAdjacentHTML('beforeend', distantDisclosure(distant, distant.map((o,i) =>
       localize`<article class="matchRow">${fileInfo(o)}
         <button type="button" class="btn pickMatch" data-choice="${rows.length+i}" aria-label="Examiner ${esc(o.title)}">Examiner ${icon('ChevronRight',15)}</button>
@@ -81,7 +74,7 @@ export function showSuggestions(root, book, format, { api, refresh, noteField, m
     count.textContent = '';
     results.innerHTML = localize`<div class="matchEmpty loading">${icon('LoaderCircle', 17)} Recherche des fichiers ${format === 'audio' ? 'audio ' : ''}disponibles…</div>`;
     try {
-      const data = await api('suggestions', { id: book.id, format, q: term, refresh: force }, ctrl.signal);
+      const data = await api('suggestions', { id: book.id, format, q: term, refresh: force, view:'cards' }, ctrl.signal);
       if (!current() || ctrl.signal.aborted) return;
       const header=root.querySelector('.matchHeader h3');
       header.firstChild.textContent=data.pack?tr('Intégrale déjà téléchargée '):tr('Fichiers sur Prowlarr ');
@@ -93,7 +86,7 @@ export function showSuggestions(root, book, format, { api, refresh, noteField, m
       distant = data.distant || [];
       expanded = false;
       limit = 4;
-      excluded = data.excluded;
+      empty = data.message || tr('Aucun fichier trouvé pour cette recherche.');
       list();
     } catch (error) {
       if (!current() || ctrl.signal.aborted) return;
@@ -109,10 +102,10 @@ export function showSuggestions(root, book, format, { api, refresh, noteField, m
     results.innerHTML = `<form class="confirmMatch">
       ${control('back', tr('Retour aux résultats'), 'ArrowLeft', 'link')}
       ${fileInfo(row)}
-      ${row.review && !row.distant ? localize('<small class="authorCaution">Correspondance partielle. Vérifiez le titre et le numéro du tome avant de confirmer.</small>') : ''}
-      ${authorHint(book, row, true)}
+      ${row.partial ? localize('<small class="authorCaution">Correspondance partielle. Vérifiez le titre et le numéro du tome avant de confirmer.</small>') : ''}
+      ${authorHint(row)}
       <small>${esc(formatName[format])} · ${esc(book.title)} · ${esc(book.author)}</small>
-      ${!row.enabled ? localize('<small>Le client de téléchargement doit être configuré par l’administrateur avant le transfert.</small>') : ''}
+      ${row.unavailable ? localize('<small>Le client de téléchargement doit être configuré par l’administrateur avant le transfert.</small>') : ''}
       ${row.direct ? '' : noteField}
       ${typeof mailField==='function'?mailField(row):mailField}
       ${distantCheck(row)}

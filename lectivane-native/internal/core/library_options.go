@@ -13,6 +13,7 @@ func (a *App) fileOptions(ctx context.Context, u user, b M) (M, error) {
 	if !among(format, "book", "audio") || len(copies) == 0 || len(copies) > fileOptionsLimit {
 		return nil, invalid
 	}
+	destinations := a.copyDestinations(ctx, u)
 	files, choices := []M{}, []M{}
 	unavailable := false
 	seen := make(map[[2]string]bool, len(copies))
@@ -31,7 +32,7 @@ func (a *App) fileOptions(ctx context.Context, u user, b M) (M, error) {
 			unavailable = true
 			continue
 		}
-		options, err := a.libraryOptions(ctx, u, origin, id, format)
+		options, err := a.libraryOptions(ctx, u, origin, id, format, destinations)
 		if err != nil {
 			unavailable = true
 			continue

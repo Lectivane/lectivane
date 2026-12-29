@@ -171,6 +171,13 @@ func (a *App) automaticTitles(ctx context.Context, h M) []M {
 		}
 	}
 	d := a.discover(ctx, user{}, "any", nil, configs)
+	if source == "auto" {
+		var chosen []M
+		for _, title := range dailyCandidates(d, nil).picks("all", now()/day) {
+			chosen = append(chosen, title.book)
+		}
+		return chosen
+	}
 	byID := map[string]M{}
 	for _, v := range asList(d["books"]) {
 		b := obj(v)
@@ -185,21 +192,7 @@ func (a *App) automaticTitles(ctx context.Context, h M) []M {
 		}
 		return row
 	}
-	if source != "auto" {
-		return fromRow(source)
-	}
-	sample := func(row []M, n int) []M {
-		if len(row) <= n {
-			return row
-		}
-		i := int(now()/day) % len(row)
-		return append(append([]M{}, row[i:]...), row[:i]...)[:n]
-	}
-	var chosen []M
-	for _, name := range []string{"trending", "new", "sales", "audio"} {
-		chosen = append(chosen, sample(fromRow(name), 2)...)
-	}
-	return chosen
+	return fromRow(source)
 }
 
 func (a *App) refreshAutomaticArt(ctx context.Context) {

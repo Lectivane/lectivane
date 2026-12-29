@@ -44,6 +44,19 @@ func TestFileOptionsBatch(t *testing.T) {
 	for _, who := range []string{"Local", "Alice", "Bob", "Admin"} {
 		check(who)
 	}
+	// Scope the initial lookup as well as the final ticket. The owner
+	// doesn't inherit destinations operated by other administrators.
+	ctx := t.Context()
+	for uid, target := range map[int64]string{2: first, 3: second} {
+		destinations := a.copyDestinations(ctx, user{ID: uid, Role: "manager"})
+		if len(destinations) != 1 || destinations[0].id != target || destinations[0].label == "" {
+			t.Fatalf("wrong destination list for manager %d", uid)
+		}
+	}
+	owner := a.copyDestinations(ctx, user{ID: a.ownerID, Role: "owner"})
+	if len(owner) != len(defs.Targets) || len(a.copyDestinations(ctx, user{ID: 4, Role: "reader"})) != 0 {
+		t.Fatal("foreign destination included in lookup")
+	}
 	call(t, a, "Bob", "community/connection", M{"id": second, "config": M{"enabled": true, "username": "reader", "askFiles": true, "syncMinutes": 0}}, 200)
 	requested := func(who string) string {
 		choices := asList(check(who)["choices"])
@@ -58,6 +71,19 @@ func TestFileOptionsBatch(t *testing.T) {
 	call(t, a, "Local", "community/request-file", M{"origin": second, "book": id2, "format": "book"}, 200)
 	if requested("Local") != "pending" || requested("Lecteur") != "ask" {
 		t.Fatal("request crossed accounts")
+	}
+	bob := user{ID: 3, Role: "manager"}
+	stale := a.copyDestinations(ctx, bob)
+	if err := a.exec(ctx, "UPDATE community_servers SET receive=0 WHERE id=?", second); err != nil {
+		t.Fatal(err)
+	}
+	page, err := a.libraryOptions(ctx, bob, first, id1, "book", stale)
+	if err != nil || len(asList(page["files"])) != 1 || len(a.copyDestinations(ctx, bob)) != 0 {
+		t.Fatal("unexpected options after revocation", err)
+	}
+	file := obj(asList(page["files"])[0])
+	if len(asList(file["importTargets"])) != 0 || file["importSetup"] != nil {
+		t.Fatal("stale destination should not generate a ticket or a shortcut")
 	}
 }
 

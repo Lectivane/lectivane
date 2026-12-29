@@ -78,31 +78,43 @@ func (a *App) saveReception(ctx context.Context, u user, target string, b M) err
 	})
 }
 
-func (a *App) receptionState(ctx context.Context, u user, view M, configs map[string]M) error {
+func (a *App) receptionState(ctx context.Context, u user, view M, configs map[string]M, filter importView) error {
 	// Resolve permissions and preferences together, independently of the
 	// number of connected servers. Built-in destinations belong to the owner.
 	rows, err := a.query(ctx, `WITH mine(id, priority, position) AS (
  SELECT value,0,key FROM json_each(?1) WHERE ?2=?3 AND ?3>0
  UNION ALL SELECT s.id,1,s.id`+receivingServers+`AND s.manager=?2 AND ?3>0)
- SELECT m.id,coalesce(c.mode,'inherit') AS mode,coalesce(c.notify,0) AS notify
+ SELECT m.id,coalesce(c.mode,'inherit') AS mode,coalesce(c.notify,0) AS notify,
+ json_extract(s.config,'$.serverLabel') AS serverLabel, json_extract(d.config,'$.enabled') AS enabled
  FROM mine m LEFT JOIN reception_choices c ON c.target=m.id AND c.manager=?2
- ORDER BY m.priority,m.position`, encoded(defs.Targets), u.ID, a.ownerID)
+ LEFT JOIN services s ON s.id=m.id AND ?4
+ LEFT JOIN services d ON d.id='send'||m.id AND ?4
+ ORDER BY m.priority,m.position`, encoded(defs.Targets), u.ID, a.ownerID, filter.paged)
 	if err != nil {
 		return err
 	}
 	choices := []M{}
 	byID := map[string]M{}
-	var active []string
+	var active, notified []string
 	for _, r := range rows {
 		id := str(r, "id")
-		cfg := configs["send"+id]
+		cfg, lib := configs["send"+id], configs[id]
+		if filter.paged {
+			cfg, lib = r, r
+		}
 		if !yes(cfg["enabled"]) || !slices.Contains(defs.Targets, connector(id)) {
 			continue
 		}
-		row := M{"id": id, "label": libraryName(id, configs[id]), "mode": r["mode"], "notify": yes(r["notify"]), "ownOnly": yes(cfg["ownOnly"]), "inventory": enabled(configs[id], id)}
+		row := M{"id": id, "label": libraryName(id, lib), "mode": r["mode"], "notify": yes(r["notify"]), "ownOnly": yes(cfg["ownOnly"]), "inventory": enabled(lib, id)}
 		choices = append(choices, row)
 		byID[id] = row
 		active = append(active, id)
+		if yes(r["notify"]) {
+			notified = append(notified, id)
+		}
+	}
+	if filter.target != "" && byID[filter.target] == nil {
+		return forbidden
 	}
 	view["reception"] = choices
 	cards := []M{}
@@ -110,26 +122,17 @@ func (a *App) receptionState(ctx context.Context, u user, view M, configs map[st
 		view["deliveries"] = cards
 		return nil
 	}
-	// Fetch the large book records only after limiting history. Pending
-	// decisions must all remain visible, including the oldest ones.
-	deliveries, err := a.query(ctx, `WITH eligible AS (
- SELECT i.request_id,i.target,i.status,i.updated,i.error FROM imports i
- WHERE i.target IN (SELECT value FROM json_each(?))
- AND (i.target IN (SELECT s.id`+receivingServers+`AND s.manager=?)
- OR (?=1 AND i.target IN (SELECT value FROM json_each(?)))))
- , history AS (
- SELECT * FROM eligible WHERE status<>'offered'
- ORDER BY updated DESC,request_id DESC,target LIMIT 100
- ), inbox AS (
- SELECT * FROM eligible WHERE status='offered' UNION ALL SELECT * FROM history)
- SELECT i.request_id AS request,i.target,i.status,i.updated,i.error,b.data,r.format,r.category
- FROM inbox i JOIN requests r ON r.id=i.request_id JOIN books b ON b.id=r.book_id
- ORDER BY i.status='offered' DESC,i.updated DESC,i.request_id DESC,i.target`,
-		encoded(active), u.ID, u.ID == a.ownerID, encoded(defs.Targets))
+	deliveries, err := filter.rows(ctx, a, u, active, notified, view)
 	if err != nil {
 		return err
 	}
 	for _, d := range deliveries {
+		if d["request"] == nil || d["data"] == nil {
+			continue
+		}
+		for _, k := range []string{"pending", "filtered", "total", "page"} {
+			delete(d, k)
+		}
 		choice := byID[str(d, "target")]
 		// Only pass the public display fields, even when the recipient
 		// cannot otherwise see the requester's history.

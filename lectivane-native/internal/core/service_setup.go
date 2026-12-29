@@ -250,8 +250,10 @@ func (p *panel) loginOptions(id string, c M, owner, shared bool) {
 	p.WriteString("</div></section>")
 }
 
+var syncIntervals = []formOption{{"0", "Manuellement"}, {"15", "Toutes les 15 minutes"}, {"30", "Toutes les 30 minutes"}, {"60", "Toutes les heures"}, {"120", "Toutes les 2 heures"}, {"360", "Toutes les 6 heures"}, {"720", "Toutes les 12 heures"}, {"1440", "Tous les jours"}, {"10080", "Toutes les semaines"}}
+
 func (p *panel) syncOptions(c M) {
-	values := []formOption{{"0", "Manuellement"}, {"15", "Toutes les 15 minutes"}, {"30", "Toutes les 30 minutes"}, {"60", "Toutes les heures"}, {"120", "Toutes les 2 heures"}, {"360", "Toutes les 6 heures"}, {"720", "Toutes les 12 heures"}, {"1440", "Tous les jours"}, {"10080", "Toutes les semaines"}}
+	values := syncIntervals
 	minutes := first(str(c, "syncMinutes"), "60")
 	selected := "custom"
 	for _, v := range values {

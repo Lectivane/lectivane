@@ -7,7 +7,7 @@ import (
 
 func TestAdminOverviewVersion(t *testing.T) {
 	a := communityApp(t)
-	const path = "state?forms=lazy&overviewVersion="
+	const path = "state?forms=lazy&homeVersion=&menuVersion=&overviewVersion="
 	for _, who := range []string{"Alice", "Lecteur"} {
 		if got := call(t, a, who, path, nil, 200); got["overviewHTML"] != nil || got["overviewVersion"] != nil {
 			t.Error("owner overview", who)
@@ -27,7 +27,11 @@ func TestAdminOverviewVersion(t *testing.T) {
 			t.Error("missing", want)
 		}
 	}
-	same := call(t, a, "Admin", path+version, nil, 200)
+	cached := "state?forms=lazy&homeVersion=" + str(got, "homeVersion") + "&menuVersion=" + str(got, "menuVersion") + "&overviewVersion=" + version
+	same := call(t, a, "Admin", cached, nil, 200)
+	if same["discovery"] != nil || same["menu"] != nil || got["menuVersion"] != same["menuVersion"] {
+		t.Error("acknowledging the home selection must not change the settings menu")
+	}
 	if str(same, "overviewVersion") != version || same["overviewHTML"] != nil {
 		t.Error("unchanged overview sent twice")
 	}
@@ -40,7 +44,7 @@ func TestAdminOverviewLiveCommands(t *testing.T) {
 	root := M{"services": services, "requestTotals": M{"pending": 7, "failed": 1, "review": 2}, "navigationTotals": M{"issues": 3}, "mail": M{"enabled": true}, "paused": true}
 	owner := user{ID: 1, Admin: 1}
 	render := func(who user, lang string) string {
-		root["dashboard"] = adminOverview(services, nil, dest)
+		root["dashboard"] = adminOverview(services, 0, dest)
 		delete(root, "overviewHTML")
 		addOwnerOverview(root, who, lang, str(root, "overviewVersion"))
 		return str(root, "overviewHTML")

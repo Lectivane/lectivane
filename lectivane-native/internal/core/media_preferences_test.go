@@ -83,9 +83,20 @@ func TestLibrarySizeAndLabels(t *testing.T) {
 		t.Fatalf("public archive fields %v", b)
 	}
 	patch := M{"labels": M{group: "manga"}}
+	firstView := call(t, a, "Alice", "state?archiveVersion=", nil, 200)
+	cachedPath := "state?libraryVersion=" + str(firstView, "libraryVersion") + "&archiveVersion=" + str(firstView, "archiveVersion")
+	if same := call(t, a, "Alice", cachedPath, nil, 200); firstView["archiveRelations"] == nil || same["archiveRelations"] != nil || same["library"] != nil {
+		t.Fatal("duplicate archive snapshot")
+	}
+	if other := call(t, a, "Admin", cachedPath, nil, 200); other["archiveRelations"] == nil || other["archiveVersion"] == firstView["archiveVersion"] {
+		t.Fatal("archive revision must be scoped to the reader")
+	}
 	call(t, a, "Alice", "archive-labels", patch, 403)
 	call(t, a, "Admin", "archive-labels", M{"labels": M{group: "audio"}}, 400)
 	call(t, a, "Admin", "archive-labels", patch, 200)
+	if updated := call(t, a, "Alice", cachedPath, nil, 200); updated["archiveRelations"] == nil || updated["library"] != nil || updated["archiveVersion"] == firstView["archiveVersion"] {
+		t.Fatal("label change must refresh hints without retransmitting books")
+	}
 	checkArchiveEditor(t, a, group, server.URL)
 	state := call(t, a, "Alice", "state", nil, 200)
 	if obj(state["archiveLabels"])[group] != "manga" || yes(obj(state["classification"])["enabled"]) {

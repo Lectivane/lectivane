@@ -78,6 +78,13 @@ func (a *App) accountOwnerFields(ctx context.Context, u user, id int64, name, la
 	d := panel{lang: lang}
 	d.grantFields(id, grants)
 	out["deposit"] = d.String()
+	// Initial format compatibility is shared with the upload path.
+	// The preview can then apply unsaved policy changes without a round trip.
+	kinds := make(map[string][]string, len(depositExtensions))
+	for _, ext := range depositExtensions {
+		kinds[ext] = depositKinds(ext, nil)
+	}
+	out["depositKinds"] = kinds
 	if person["quota"] == nil {
 		return nil
 	}

@@ -37,14 +37,8 @@ func navigationTotals(u user, issues []M, community M) M {
 			reviews++
 		}
 	}
-	offers := 0
-	for _, row := range asList(community["deliveries"]) {
-		if obj(row)["status"] == "offered" {
-			offers++
-		}
-	}
 	counts["community"] = reviews
-	counts["imports"] = offers
+	counts["imports"] = pendingImports(community)
 	return counts
 }
 
@@ -67,14 +61,9 @@ func serviceSections(s M) []string {
 	}
 }
 
-func adminOverview(services, users, destinations []M) M {
+func adminOverview(services []M, accounts int, destinations []M) M {
 	active := map[string][]string{}
-	accounts, enabledCount := 0, 0
-	for _, u := range users {
-		if yes(u["enabled"]) {
-			accounts++
-		}
-	}
+	enabledCount := 0
 	var deadline int64
 	var next string
 	var problems []string

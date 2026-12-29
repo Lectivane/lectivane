@@ -22,12 +22,18 @@ const delegatedIssue = `(CASE
 // Only the reporting account and authorized administrators can follow a discussion.
 // The activity feed carries summaries, never the text of the conversation.
 func (a *App) issues(ctx context.Context, u user) ([]M, error) {
+	return a.issueDetails(ctx, u, "", nil)
+}
+
+const issueVisibility = ` (i.user_id=?1 OR ` + delegatedIssue + `) AND (i.purge_at IS NULL OR i.purge_at>?3)`
+
+func (a *App) issueDetails(ctx context.Context, u user, condition string, params []any) ([]M, error) {
+	args := append([]any{u.ID, u.Admin, now()}, params...)
 	rows, err := a.query(ctx, `SELECT i.id,i.user_id,u.name,i.format,i.category,i.origin,i.status,i.created,i.updated,i.purge_at AS purgeAt,
   (SELECT count(*) FROM issue_events e WHERE e.issue_id=i.id) AS events,b.data,`+delegatedIssue+` AS delegated,d.data AS edition,d.revision
   FROM book_issues i JOIN users u ON u.id=i.user_id JOIN books b ON b.id=i.book_id
   LEFT JOIN library_editions d ON (d.origin,d.book_id,d.format)=(i.origin,i.book_id,i.format)
-  WHERE (i.user_id=?1 OR delegated) AND (i.purge_at IS NULL OR i.purge_at>?3)
-  ORDER BY i.updated DESC,i.id DESC`, u.ID, u.Admin, now())
+  WHERE `+issueVisibility+condition+` ORDER BY i.updated DESC,i.id DESC`, args...)
 	for _, row := range rows {
 		b := visible(decode(row["data"]))
 		if row["edition"] != nil {

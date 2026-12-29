@@ -174,7 +174,7 @@ func (a *App) remoteCandidates(ctx context.Context, origin, id, format string, c
 	}
 	return files, nil
 }
-func (a *App) libraryOptions(ctx context.Context, u user, origin, id, format string) (M, error) {
+func (a *App) libraryOptions(ctx context.Context, u user, origin, id, format string, destinations []copyDestination) (M, error) {
 	files, err := a.availableFiles(ctx, u, origin, id, format)
 	if err != nil {
 		return nil, err
@@ -182,7 +182,7 @@ func (a *App) libraryOptions(ctx context.Context, u user, origin, id, format str
 	items := []M{}
 	for _, f := range files {
 		book := a.displayEdition(ctx, decode(f.row["data"]), origin, id, format)
-		targets, setup := a.copyTargets(ctx, u, origin, id, format, f)
+		targets, setup := a.copyTargets(ctx, u, origin, id, format, f, destinations)
 		item := M{"importTargets": targets, "mailAllowed": !namedServer(origin) || yes(f.config["shareMail"]), "ref": f.ref, "ext": f.ext, "title": book["title"], "author": book["author"], "isbn": book["isbn"], "language": book["language"], "bytes": number(f.row["bytes"])}
 		if len(setup) != 0 {
 			item["importSetup"] = setup

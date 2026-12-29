@@ -1,6 +1,5 @@
 import { localize, tr } from './locale.js';
-import { button, field, submit, select, esc, formatName } from './ui.js';
-import { connectionGuide } from './guides.js';
+import { field, select, esc, formatName } from './ui.js';
 import { completeLibraryURL } from './library-url.js';
 
 export function acceptsLibraryLogin(value) {
@@ -54,25 +53,6 @@ export function updateReaderLogin(form) {
   options.querySelector('[data-login-optional]').hidden=needsHTTPS;
   options.querySelector('[data-login-required]').hidden=!needsHTTPS;
   if(input.required && !input.value.trim()) input.closest('details').open=true;
-}
-
-const check = (key, label, yes) =>
-  `<label class="check"><input type="checkbox" name="${key}" ${yes ? 'checked' : ''}> ${esc(label)}</label>`;
-const controls = () =>
-  `<div id="testResult" role="status"></div><div class="actions">${button('testConnection', tr('Tester la connexion'), 'Radio')}${submit(tr('Enregistrer'), 'Check')}</div>`;
-const torrentClients = { qbittorrent: 'qBittorrent', transmission: 'Transmission' };
-
-export function torrentForm(profiles) {
-  const {client,enabled} = profiles;
-  const other = client === 'transmission' ? 'qbittorrent' : 'transmission';
-  const fields = id => connectionGuide(id==='transmission'?id:'torrent') + profiles[id];
-  return localize`<form data-form="torrent">
-    ${check('enabled', tr('Activer les téléchargements par torrent'), enabled)}
-    ${select('client', tr('Client pour les nouveaux torrents'), torrentClients, client)}
-    <small>Chaque client garde ses réglages. Les transferts en cours restent suivis dans leur client d’origine.</small>
-    <div class="torrentFields" data-client-fields>${fields(client)}</div>
-    <template>${fields(other)}</template>
-    ${controls()}</form>`;
 }
 
 // Only the selected profile participates in FormData and validation. Moving the

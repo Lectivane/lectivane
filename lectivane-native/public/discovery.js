@@ -1,9 +1,9 @@
 import { localize, tr, uiLocale } from './locale.js';
-import { button, ib, icon, dataId, esc, select, submit, date } from './ui.js';
+import { button, ib, icon, dataId, esc, select, date } from './ui.js';
 import { languages, languageNames, inLanguage } from './languages.js';
 import { matchesFormat, transportFormat } from './media.js';
 import { highlightPreferences } from './highlights.js';
-import { recentBooks, recentCaption, recentPicker, recentPreference } from './recent.js';
+import { recentBooks, recentCaption, prepareRecent, recentPreference } from './recent.js';
 
 const labels = {
   recent: [tr('Derniers ajouts')],
@@ -17,9 +17,6 @@ const labels = {
   local: [tr('Sélection Lectivane'), tr('Les classiques et les coups de cœur du catalogue intégré')],
 };
 const counts = [3, 6, 12, 18, 24];
-const providers = { hardcover: 'Hardcover', applebooks: 'Apple Books France', openlibrary: 'Open Library', lectivane: 'Lectivane', mangadex:'MangaDex', jikan:'Jikan', anilist:'AniList' };
-const feedLabels = { hcTrending: tr('Tendances'), hcRated: tr('Notes'), hcNew: tr('Nouveautés'), hcAudio: tr('Audio'),
-  trending: tr('Tendances'), rated: tr('Notes'), sales: tr('Ventes'), audio: tr('Audio'), illustrated:tr('BD et mangas'), mdTop:tr('Mangas suivis'), jkTop:tr('Mangas populaires'), alTop:tr('Mangas en tendance') };
 const guestKey = 'discoveryLayout';
 export function guestLanguage() {
   const lang = localStorage.getItem('readingLanguage');
@@ -30,9 +27,8 @@ export function localPreferences({ layout, language }) {
   if (layout === null) localStorage.removeItem(guestKey);
   else if (layout) localStorage.setItem(guestKey, JSON.stringify(layout));
 }
-function layoutFor(state, defaults = false) {
+function layoutFor(state) {
   const d = state.discovery;
-  if (defaults) return d.defaults;
   if (!state.user) {
     try {
       const layout = JSON.parse(localStorage.getItem(guestKey));
@@ -202,55 +198,27 @@ export function sourceStatus(state) {
   return localize`<div class="line"><b>Actualisation quotidienne</b>${state.user?.admin ? button('refreshDiscovery', loading ? tr('En cours…') : tr('Actualiser'), 'RefreshCw', 'link', loading ? 'disabled' : '') : ''}</div>
     ${Object.entries(status).filter(([, s]) => s.active).sort(([a],[b]) => a.localeCompare(b))
       .map(
-        ([id, s]) =>
-          `<div class="line"><span>${esc(providers[s.provider])} · ${esc(feedLabels[id])}</span><small>${(s.failed ? tr('Échec · ') : '') + (s.refreshed ? date(s.refreshed) : loading ? tr('En cours…') : tr('En attente'))}</small></div>`
+        ([, s]) =>
+          `<div class="line"><span>${esc(s.label)}</span><small>${(s.failed ? tr('Échec · ') : '') + (s.refreshed ? date(s.refreshed) : loading ? tr('En cours…') : tr('En attente'))}</small></div>`
       )
       .join('')}`;
 }
 
-function sourcePicker(state, defaults, id, source) {
-  const d = state.discovery;
-  const choices = d.sources[id]?.choices || [];
-  if (!state.user || choices.length < 2) {
-    const name = id === 'requested' ? tr('Demandes des lecteurs') : choices.length === 1 ? providers[choices[0].source] : '';
-    return name ? `<small class="fixedSource">${icon('Lock',13)} ${esc(name)}${choices.length && !d.sources[id]?.used ? tr(' · désactivé') : ''}</small>` : '';
-  }
-  const server = d.defaults.find((row) => row.id === id)?.source;
-  const serverName = providers[server] || tr('Automatique');
-  const selected = source || (defaults ? 'auto' : '');
-  const options = choices.map((c) => {
-    const active = c.feeds.some((f) => f === 'local' || d.status[f]?.active);
-    return `<option value="${esc(c.source)}" ${selected === c.source ? 'selected' : ''} ${active ? '' : 'disabled'}>${esc(providers[c.source])}${active ? '' : tr(' · désactivé')}</option>`;
-  }).join('');
-  return localize`<label class="sectionSource"><span>Source</span>
-     <select data-source aria-label="Source · ${labels[id][0]}">
-       ${defaults ? '' : `<option value="" ${!selected ? 'selected' : ''}>Serveur · ${esc(serverName)}</option>`}
-       <option value="auto" ${selected === 'auto' ? 'selected' : ''}>Automatique</option>${options}
-     </select>
-   </label>`;
-}
-
-export function discoveryForm(state, defaults, controls='') {
-  const d = state.discovery;
-  const rows = layoutFor(state, defaults);
-  return localize`<form data-form="discovery" data-scope="${defaults ? 'defaults' : 'preferences'}">
-    ${defaults ? controls : `<div class="languageField">${languageSelect(d.language)}${languageHelp}</div>`}
-    <div><h3>Rubriques de l’accueil</h3>
-    <small>${!state.user ? tr('Réglages conservés sur ce navigateur. Choisissez les rubriques, leur ordre et le nombre de titres.') : tr('Choisissez une source par rubrique ou laissez Lectivane choisir parmi les sources actives. Si une source est indisponible, une autre prend le relais dans la langue choisie. Les rubriques sans source active sont masquées.')}</small></div>
-    <div class="layoutRows">${rows
-      .map(
-        ({ id, visible, count, source, libraries }) => `<div class="layoutRow" data-section="${id}">
-      <label class="check"><input type="checkbox" ${visible ? 'checked' : ''}><span>${labels[id][0]}</span></label>
-      <select aria-label="Titres · ${labels[id][0]}">${counts.map((n) => localize`<option value="${n}" ${n === count ? 'selected' : ''}>${n} titres</option>`).join('')}</select>
-      ${ib('moveUp', 'Monter · ' + labels[id][0], 'ChevronDown', 'moveUp')}
-      ${ib('moveDown', 'Descendre · ' + labels[id][0], 'ChevronDown', 'moveDown')}
-      ${id==='recent'?recentPicker(state,defaults,libraries):sourcePicker(state, defaults, id, source)}
-    </div>`
-      )
-      .join('')}</div>
-    <div class="actions discoverySave">${button('resetDiscovery', tr('Réinitialiser'), 'RotateCcw')}${submit(defaults ? tr('Enregistrer par défaut') : tr('Enregistrer'), 'Check')}</div>
-    <div class="feedStatus" id="feedStatus">${sourceStatus(state)}</div>
-  </form>`;
+export function prepareDiscovery(form,state) {
+  // Visitors keep their layout locally, including the order of the rows.
+  if (!state.user) {
+    form.elements.language.value = state.discovery.language;
+    const container = form.querySelector('.layoutRows');
+    const rows = new Map([...container.children].map(node=>[node.dataset.section,node]));
+    for (const { id,visible,count } of layoutFor(state)) {
+      const row = rows.get(id);
+      if (!row) continue;
+      row.querySelector('input').checked = !!visible;
+      row.querySelector('select').value = count;
+      container.append(row);
+    }
+  } else prepareRecent(form,state);
+  form.querySelector('#feedStatus').innerHTML=sourceStatus(state);
 }
 export function moveRow(button, up) {
   const row = button.closest('.layoutRow');

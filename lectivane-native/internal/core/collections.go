@@ -212,6 +212,12 @@ func readSeries(ctx context.Context, tx *sql.Tx, uid int64, only string) (map[st
 }
 
 func resolveShelves(ctx context.Context, tx *sql.Tx, uid int64, probe string) (map[string]*shelfSeries, error) {
+	return resolveShelfScope(ctx, tx, uid, probe, false)
+}
+
+// Shared resolution uses the reader's language, but never reads a private
+// library or favourites. The caller must first check snapshot eligibility.
+func resolveShelfScope(ctx context.Context, tx *sql.Tx, uid int64, probe string, shared bool) (map[string]*shelfSeries, error) {
 	list := map[string]*shelfSeries{}
 	get := func(id string) *shelfSeries {
 		if list[id] == nil {
@@ -239,6 +245,10 @@ func resolveShelves(ctx context.Context, tx *sql.Tx, uid int64, probe string) (m
 	}
 
 	// Match other editions by work or ISBN as well as by an explicit series position.
+	var personal, favoriteUID any = "personal:" + text(uid), uid
+	if shared {
+		personal, favoriteUID = nil, nil
+	}
 	rows, err = tx.QueryContext(ctx, `WITH entries(book_id,kind,format,origin) AS (
   SELECT book_id,'owned',format,origin FROM library WHERE origin NOT LIKE 'personal:%' OR origin=?1
   UNION ALL SELECT book_id,'pending',format,'' FROM requests WHERE status IN ('pending','waiting','queued','running','failed')
@@ -248,7 +258,7 @@ func resolveShelves(ctx context.Context, tx *sql.Tx, uid int64, probe string) (m
  ) SELECT b.data,b.work,b.isbn,e.kind,e.format,coalesce(l.series_id,''),coalesce(l.position,''),d.data,d.revision
  FROM entries e JOIN books b ON b.id=e.book_id LEFT JOIN series_links l ON l.book_id=e.book_id
  LEFT JOIN library_editions d ON (d.origin,d.book_id,d.format)=(e.origin,e.book_id,e.format)
- ORDER BY e.kind='probe',b.id`, "personal:"+text(uid), uid, probe)
+ ORDER BY e.kind='probe',b.id`, personal, favoriteUID, probe)
 	if err != nil {
 		return nil, err
 	}

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"unicode/utf8"
 )
 
 type ticket struct {
@@ -181,6 +182,50 @@ func assess(book, r M, format, q, preferred string) (candidate, bool) {
 	score += min(16, int(number(r["seeds"])))
 	return candidate{M{"match": match, "language": lang, "ext": ext}, score, strict}, true
 }
+
+// A file name can supply a filter hint but must never override the extension
+// used for checking the transfer or the capabilities of an e-reader.
+var offerTypeHint = regexp.MustCompile(`(?i)\b(?:epub|zip|pdf|mobi|azw3|m4b|mp3|flac|cbz|cbr|opus|m4a|ogg|txt|fb2|wav)\b`)
+
+func missingOfferAuthor(book M, format, title string) string {
+	name := first(str(obj(book[format+"Edition"]), "author"), str(book, "author"))
+	key := canonical(name)
+	if key == "" || key == "auteur inconnu" {
+		return ""
+	}
+	label := canonical(title)
+	for part := range strings.FieldsSeq(key) {
+		if utf8.RuneCountInString(part) > 1 && !hasWords(label, part) {
+			return name
+		}
+	}
+	return ""
+}
+
+// Compute presentation only after checking the source and permissions. Never
+// change candidate ranking, the download ticket or eligibility for automation.
+func annotateOffer(book M, format string, row M) {
+	ext := str(row, "ext")
+	if ext == "" {
+		ext = offerTypeHint.FindString(str(row, "name"))
+	}
+	if ext != "" {
+		row["type"] = strings.ToUpper(ext)
+	}
+	match := str(row, "match")
+	if !among(match, "ISBN identique", "Édition liée") {
+		if author := missingOfferAuthor(book, format, first(str(row, "title"), str(row, "name"))); author != "" {
+			row["checkAuthor"] = author
+		}
+	}
+	if among(match, "Titre et auteur", "ISBN identique") {
+		row["strongMatch"] = true
+	}
+	if yes(row["distant"]) || yes(row["review"]) && yes(row["direct"]) {
+		row["requireAck"] = true
+	}
+}
+
 func (a *App) offers(ctx context.Context, u user, b M, id int64, suggest bool) (any, error) {
 	owner := u.ID
 	var existing M
@@ -230,7 +275,7 @@ func (a *App) offers(ctx context.Context, u user, b M, id int64, suggest bool) (
 		return nil, staleRoute
 	}
 	if !scopeAccess.active {
-		return M{"rows": []M{}, "unassigned": true}, nil
+		return M{"rows": []M{}, "errors": []string{}, "unassigned": true}, nil
 	}
 	if !scopeAccess.allowSearch(owner) {
 		return nil, slowDown
@@ -320,6 +365,7 @@ func (a *App) offers(ctx context.Context, u user, b M, id int64, suggest bool) (
 			info.row[k] = limit(r[k], 360)
 		}
 		info.row = combine(info.row, M{"ticket": t, "source": src, "size": number(r["size"]), "seeds": r["seeds"], "direct": direct, "enabled": available})
+		annotateOffer(book, format, info.row)
 		if distant {
 			diagnostics["edition"]++
 			distantRows = append(distantRows, info.row)
@@ -331,6 +377,11 @@ func (a *App) offers(ctx context.Context, u user, b M, id int64, suggest bool) (
 	out := []M{}
 	for _, c := range candidates {
 		out = append(out, c.row)
+	}
+	if b["view"] == "cards" {
+		v := offerView{lang: a.interfaceLanguage(ctx, u), request: id, inline: key == "", suggest: suggest, admin: u.Admin == 1,
+			approving: existing != nil && canHandle(u, existing), pending: existing["status"] == "pending"}
+		return v.project(out, distantRows, diagnostics, problems, lang), nil
 	}
 	return M{"rows": out, "distant": distantRows, "errors": problems, "language": lang, "excluded": diagnostics}, nil
 }

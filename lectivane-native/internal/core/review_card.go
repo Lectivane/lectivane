@@ -5,8 +5,7 @@ import (
 	"strings"
 )
 
-// A comparison is plain text. The client escapes each fragment before
-// highlighting it, both on the review card and in the confirmation dialog.
+// Comparisons stay plain text until rendered in the review panel.
 type reviewChange struct {
 	Label  string `json:"label"`
 	Prefix string `json:"prefix,omitempty"`

@@ -1,5 +1,6 @@
 import {tr} from './locale.js';
-import {button,bytes,cover,dataId,date,esc,icon} from './ui.js';
+import {button,cover,dataId,esc} from './ui.js';
+import {paintMeasurements} from './requests.js';
 
 export function koboButton(state, file) {
   const k=state.kobo;
@@ -70,45 +71,22 @@ export async function koboClick(el,state,{api,adminForm,openDialog,modal,refresh
   }
 }
 
-export function koboRows(items,books) {
-  if (!items.length) return `<div class="koboEmpty">${icon('BookOpen',30)}<h2>${tr('Choisissez votre premier EPUB')}</h2>
-    <p>${tr('Ouvrez une fiche dans la bibliothèque et choisissez « Ajouter à ma Kobo » à côté du téléchargement.')}</p>
-    ${button('nav',tr('Bibliothèque'),'Library','primary',dataId('library'))}</div>`;
-  return items.map(item=>{
-    const book=books.get(item.book);
-    const status=!item.available?tr('Accès indisponible'):item.sent?tr('Transmis'):tr('Prêt à synchroniser');
-    const title=esc(item.title||book?.title||'EPUB');
-    const info=`<span class="rqCover">${item.available&&book?cover(book,'book'):icon('BookOpen',26)}</span>
-      <span class="koboInfo"><strong>${title}</strong><small>${esc(item.author)}</small><small>EPUB · ${esc(bytes(item.bytes))}</small>
-        ${item.reselect?`<small>${tr('Pour synchroniser la progression, retirez cet ancien envoi et ajoutez à nouveau l’EPUB.')}</small>`:''}
-        ${item.available&&Number.isFinite(item.progress)?`<span class="koboPlace">
-          <progress aria-label="${tr('Progression de lecture')}" max="100" value="${item.progress}"></progress>
-          <small><b>${item.progress} %</b> · ${item.fromKobo?'Kobo':'Lectivane'} · ${date(item.changed)}</small></span>`:''}
-      </span>`;
-    return `<article class="koboRow">
-      ${book&&item.available?`<button class="koboBook" data-action="detail" ${dataId(item.book)} data-format="book">${info}</button>`:`<div class="koboBook">${info}</div>`}
-      <div class="koboState"><span class="${!item.available?'blocked':item.sent?'sent':'ready'}">${icon(!item.available?'Lock':item.sent?'Check':'RefreshCw',15)}${status}</span>
-      ${item.sent?`<small>${date(item.sent)}</small>`:''}</div>
-      ${button('kobo-remove',tr('Retirer'),'X','',dataId(item.id)+` aria-label="${tr('Retirer')} · ${title}"`)}
-    </article>`;
-  }).join('');
-}
-
-export async function renderKobo(root,{api,books,device}) {
-  root.innerHTML=`<div class="koboBar"><div>
-    <strong>${tr('Ma Kobo')} · ${device.books.length} / ${device.capacity}</strong>
-    <small>${device.synced?tr('Dernière synchronisation')+' · '+date(device.synced):tr('En attente de la première synchronisation Wi-Fi')}</small>
-    ${device.configured&&device.canProgress?`<small>${device.progress?tr('Synchronisation de la progression activée'):tr('Synchronisation de la progression désactivée')}</small>`:''}
-    </div><div class="actions">${button('kobo-refresh',tr('Actualiser'),'RefreshCw')}${button('kobo-settings',tr('Configurer'),'Settings2')}</div></div>
-    ${device.configured?`<p>${tr('Lancez la synchronisation sur votre Kobo. Retirer un titre ici ne supprime aucune copie sur la liseuse.')}</p>`:'<div data-kobo-notice></div>'}
-    <div role="status">${tr('Chargement…')}</div>`;
-  const list=root.querySelector('[role=status]');
+export async function renderKobo(root,{api,books,page,onPage}) {
+  root.setAttribute('aria-busy','true');
+  root.setAttribute('aria-live','polite');
+  root.textContent=tr('Chargement…');
   try {
-    const {items,notice}=await api('kobo');
-    const target=root.querySelector('[data-kobo-notice]');
-    if (target?.isConnected && notice) target.innerHTML=notice;
-    if (list.isConnected) list.innerHTML=koboRows(items,books);
-  } catch (error) {
-    if (list.isConnected) list.textContent=error.message;
-  }
+    const data=await api('kobo?view=shelf&page='+page);
+    if(!root.isConnected)return;
+    onPage(data.page);
+    root.innerHTML=data.html;
+    for(const el of root.querySelectorAll('button.koboBook')) {
+      const book=books.get(el.dataset.id);
+      if(book)el.querySelector('.rqCover').innerHTML=cover(book,'book');
+      else el.disabled=true;
+    }
+    paintMeasurements(root);
+  } catch(error) {
+    if(root.isConnected)root.textContent=error.message;
+  } finally {root.removeAttribute('aria-busy');}
 }

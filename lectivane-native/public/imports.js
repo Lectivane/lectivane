@@ -1,27 +1,16 @@
 import { tr } from './locale.js';
 import { button, categoryName, cover, dataId, date, empty, esc, icon, pageTitle, serviceLogo } from './ui.js';
-import { deliveryStatuses } from './community.js';
+import { decideDelivery, deliveryStatuses } from './community.js';
 
 // The unit of a decision is one request for one destination. A replacement
 // offer, even for the same title, must never inherit an earlier selection.
 const key = d => [d.target, d.request, d.updated].join(':');
-const pageSize = 50;
-export function importPage(community, history, target, page) {
-  const deliveries = community?.deliveries || [];
-  const pending = deliveries.filter(d => d.status === 'offered');
-  const source = history ? deliveries.filter(d => d.status !== 'offered') : pending;
-  const matches = target ? source.filter(d => d.target === target) : source;
-  const pages = Math.ceil(matches.length / pageSize);
-  const index = Math.max(0, Math.min(page, pages - 1));
-  return {pending:pending.length, filtered:target?pending.filter(d=>d.target===target).length:pending.length, pages, index, items:matches.slice(index*pageSize,(index+1)*pageSize)};
-}
-
 function card(d, history, selected, annotations) {
   const b = {...d.book, ...annotations?.['local:'+d.format+':'+d.book?.id]};
   const title = b.title || d.title;
   const kind = d.format === 'audio' ? 'audio' : d.category || d.format;
   const controls = history
-    ? `<span class="importState ${['confirmed','present'].includes(d.status)?'ok':''}">${esc(deliveryStatuses[d.status]||d.status)}</span>${d.status==='failed'?button('cm-decide',tr('Réexaminer'),'RefreshCw','compact',dataId(d.target)+' data-request="'+d.request+'"'):''}`
+    ? `<span class="importState ${['confirmed','present'].includes(d.status)?'ok':''}">${esc(deliveryStatuses[d.status]||d.status)}</span>${d.status==='failed'?button('inbox-review',tr('Réexaminer'),'RefreshCw','compact',dataId(key(d))):''}`
     : button('inbox-accept',tr('Importer'),'ArrowDownToLine','compact primary',dataId(key(d))) +
       button('inbox-ignore',tr('Ignorer'),'X','compact',dataId(key(d)));
   return `<article class="importCard">
@@ -38,10 +27,12 @@ function card(d, history, selected, annotations) {
   </article>`;
 }
 
-export function importInbox() {
+export function importInbox(api,report) {
+  let load;
   let target='', page=0, history=false, current=[], user;
   const selected=new Set();
   function reset() {
+    load?.abort();
     current=[];
     page=0;
     selected.clear();
@@ -56,7 +47,8 @@ export function importInbox() {
     for (const el of root.querySelectorAll('.importBar button')) el.disabled=!n;
     for (const el of root.querySelectorAll('[data-offer]')) el.checked=selected.has(el.dataset.offer);
   }
-  function render(root,state,tab) {
+  async function render(root,state,tab) {
+    load?.abort();
     const c=state.community;
     if (!c) {root.innerHTML='';return;}
     const destinations=c.reception||[];
@@ -66,7 +58,22 @@ export function importInbox() {
       history=tab==='history';
       reset();
     }
-    const view=importPage(c,history,target,page);
+    const restoreFilter=!!root.querySelector('[data-inbox-target]:focus');
+    const {signal}=load=new AbortController();
+    const query=new URLSearchParams({tab:history?'history':'all',target,page});
+    if(!current.length) root.innerHTML=`<p role="status">${tr('Chargement…')}</p>`;
+    let view;
+    try {
+      view=await api('forms/imports?'+query,undefined,signal);
+    } catch (error) {
+      if(signal.aborted) return;
+      reset();
+      target='';
+      root.innerHTML=button('inbox-reload',tr('Réessayer'),'RefreshCw');
+      report(error);
+      return;
+    }
+    if(signal.aborted) return;
     current=view.items;
     page=view.index;
     const active=new Set(current.map(key));
@@ -94,6 +101,8 @@ export function importInbox() {
         empty('Inbox',history?tr('Historique récent'):tr('Aucun livre en attente'),hint, !history && view.pending?button('inbox-reset',tr('Toutes les destinations'),'Library','compact'):'')}
       ${pagination}</section>`;
     bar(root);
+    if(restoreFilter && document.activeElement===document.body) root.querySelector('[data-inbox-target]')?.focus();
+    return true;
   }
   function change(el,root,state,tab) {
     if(el.matches('[data-inbox-target]')) {
@@ -105,15 +114,17 @@ export function importInbox() {
     for(const id of keys) el.checked?selected.add(id):selected.delete(id);
     bar(root);
   }
-  function click(el,root,state,tab,{openDialog,navigate}) {
+  async function click(el,root,state,tab,{openDialog,navigate}) {
     const {action,id}=el.dataset;
+    if(action==='inbox-reload') return render(root,state,tab);
+    if(action==='inbox-review' && history) return decideDelivery(current.find(d=>d.status==='failed' && key(d)===id),openDialog);
     if(action==='inbox-history'||action==='inbox-pending') return navigate('imports',action==='inbox-history'?'history':'all');
     if(action==='inbox-reset'||action==='inbox-prev'||action==='inbox-next'){
       if(action==='inbox-reset') target='';
       page+=action==='inbox-next'?1:action==='inbox-prev'?-1:0;
       selected.clear();
-      render(root,state,tab);
-      root.querySelector('.importNav')?.scrollIntoView({block:'nearest'});
+      current=[];
+      if(await render(root,state,tab)) root.querySelector('.importNav')?.scrollIntoView({block:'nearest'});
       return;
     }
     if(history || !['inbox-accept','inbox-ignore'].includes(action))return;

@@ -10,6 +10,35 @@ import (
 	"testing"
 )
 
+func TestOfferPresentation(t *testing.T) {
+	book := M{"author": "Adèle Dupont", "audioEdition": M{"author": "Jean Martin"}}
+	for _, tc := range []struct {
+		label, format, match, want string
+	}{
+		{"Adele.DUPONT.FR", "book", "Titre et auteur", ""},
+		{"Adèle Dupontel", "book", "Auteur à vérifier", "Adèle Dupont"},
+		{"Dupont", "book", "ISBN identique", ""},
+		{"Titre", "audio", "Édition liée", ""},
+		{"Jean MARTIN", "audio", "", ""},
+		{"Adèle Dupont", "audio", "", "Jean Martin"},
+	} {
+		row := M{"name": tc.label + ".CbZ", "match": tc.match}
+		annotateOffer(book, tc.format, row)
+		if str(row, "checkAuthor") != tc.want || row["type"] != "CBZ" || row["ext"] != nil || yes(row["strongMatch"]) != among(tc.match, "Titre et auteur", "ISBN identique") {
+			t.Error(row)
+		}
+	}
+	for _, tc := range []struct{ distant, review, direct, want bool }{
+		{true, true, false, true}, {false, true, false, false}, {false, true, true, true}, {false, false, true, false},
+	} {
+		row := M{"name": "exemple.zip", "ext": "epub", "distant": tc.distant, "review": tc.review, "direct": tc.direct}
+		annotateOffer(M{"author": "Auteur inconnu"}, "book", row)
+		if yes(row["requireAck"]) != tc.want || row["type"] != "EPUB" || row["ext"] != "epub" || row["checkAuthor"] != nil {
+			t.Error(row)
+		}
+	}
+}
+
 func TestComicReleaseScope(t *testing.T) {
 	novel := M{"title": "Le Cercle", "author": "Bernard Minier", "genre": "Policier et suspense", "isbn": "9782845636699"}
 	archive := "Le.Cercle.Bernard.Minier.FR.[CBZ]-NOTAG"
@@ -69,8 +98,22 @@ func TestFileSearchScopesAndSuggestions(t *testing.T) {
 		if len(asList(res["rows"])) != 1 || len(asList(res["distant"])) != 1 || number(obj(res["excluded"])["comic"]) != 2 {
 			t.Fatal(res)
 		}
+		near, far := obj(asList(res["rows"])[0]), obj(asList(res["distant"])[0])
+		if near["type"] != "EPUB" || near["checkAuthor"] != nil || !yes(far["requireAck"]) || far["checkAuthor"] != book["author"] {
+			t.Fatalf("%s: wrong source warnings", op)
+		}
 		if strings.Contains(strings.ToLower(encoded(res)), "cbz") || strings.Contains(strings.ToLower(encoded(res)), "cbr") {
 			t.Fatal("CBZ/CBR visible sur le roman")
+		}
+	}
+	for _, op := range []string{"suggestions", "offers"} {
+		got := call(t, a, "Admin", op, M{"id": book["id"], "format": "book", "view": "cards"}, 200)
+		rows, far := asList(got["rows"]), asList(got["distant"])
+		if len(rows) != 1 || len(far) != 1 || !yes(obj(far[0])["requireAck"]) || str(obj(rows[0]), "ticket") == "" || strings.Contains(encoded(got), "test.invalid") {
+			t.Fatal("invalid offer projection")
+		}
+		if (op == "offers") != (got["filtersHTML"] != nil) {
+			t.Error("unexpected filters")
 		}
 	}
 	for _, scope := range []string{"comics", "books"} {

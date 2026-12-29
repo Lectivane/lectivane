@@ -26,7 +26,7 @@ func (a *App) extra(w http.ResponseWriter, r *http.Request) {
 		problem(w, missing)
 		return
 	}
-	public := post && among(op, "oidc/start", "plex/start", "plex/finish") || !post && among(op, "search", "books/jacket", "books/cover", "oidc/callback")
+	public := post && among(op, "oidc/start", "plex/start", "plex/finish") || !post && among(op, "forms/discovery", "search", "books/jacket", "books/cover", "oidc/callback")
 	if u.ID == 0 && !public {
 		problem(w, unauthorized)
 		return
@@ -61,7 +61,8 @@ func (a *App) extra(w http.ResponseWriter, r *http.Request) {
 				e = slowDown
 				break
 			}
-			res, e = a.koboList(ctx, u)
+			query := r.URL.Query()
+			res, e = a.koboList(ctx, u, query.Get("view") == "shelf", number(query.Get("page")))
 		case op == "forms/deposits":
 			res, e = a.depositForm(ctx, u)
 		case op == "deposits":
@@ -85,10 +86,24 @@ func (a *App) extra(w http.ResponseWriter, r *http.Request) {
 			res, e = a.seriesRequestForm(ctx, u, r.URL.Query())
 		case op == "forms/series":
 			res, e = a.seriesForm(ctx, u, r.URL.Query())
+		case op == "forms/discovery":
+			if e = a.canBrowse(ctx, u); e == nil {
+				res, e = a.discoveryForm(ctx, u, false)
+			}
 		case op == "forms/home":
-			res, e = a.homeForm(ctx, u)
+			if r.URL.Query().Get("view") == "layout" {
+				res, e = a.discoveryForm(ctx, u, true)
+			} else {
+				res, e = a.homeForm(ctx, u)
+			}
 		case op == "forms/kobo":
 			res, e = a.koboForm(ctx, u)
+		case op == "forms/imports":
+			w.Header().Set("Cache-Control", "private, no-store")
+			res, e = a.importPage(ctx, u, r.URL.Query())
+		case op == "forms/users":
+			w.Header().Set("Cache-Control", "private, no-store")
+			res, e = a.usersForm(ctx, u, r.URL.Query().Get("version"))
 		case op == "forms/account/new":
 			res, e = a.newAccountForm(ctx, u)
 		case len(p) == 4 && p[0] == "forms" && p[1] == "request":
@@ -96,7 +111,14 @@ func (a *App) extra(w http.ResponseWriter, r *http.Request) {
 		case len(p) == 4 && p[0] == "forms" && p[1] == "role":
 			res, e = a.roleForm(ctx, u, p[2], p[3])
 		case len(p) == 3 && p[0] == "forms" && p[1] == "account":
-			res, e = a.accountForm(ctx, u, number(p[2]))
+			id := number(p[2])
+			var fields M
+			fields, e = a.accountForm(ctx, u, id)
+			if e == nil && r.URL.Query().Get("view") == "center" {
+				res = accountCenter(a.interfaceLanguage(ctx, u), id, a.canManageInstance(u), fields)
+			} else {
+				res = fields
+			}
 		case len(p) == 4 && p[0] == "forms" && p[1] == "space":
 			res, e = a.spaceForm(ctx, u, p[2], p[3])
 		case len(p) == 3 && p[0] == "forms" && p[1] == "destination":
@@ -170,7 +192,7 @@ func (a *App) extra(w http.ResponseWriter, r *http.Request) {
 			res, e = a.recentReadings(ctx, u)
 		case op == "library/files":
 			q := r.URL.Query()
-			res, e = a.libraryOptions(ctx, u, q.Get("origin"), q.Get("id"), q.Get("format"))
+			res, e = a.libraryOptions(ctx, u, q.Get("origin"), q.Get("id"), q.Get("format"), a.copyDestinations(ctx, u))
 		case op == "library/file-size":
 			if !a.rate(r, op+":"+text(u.ID), 45, time.Minute) {
 				e = slowDown
@@ -189,15 +211,27 @@ func (a *App) extra(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		case op == "series":
-			res, e = a.seriesPage(ctx, u)
+			if q := r.URL.Query(); among(q.Get("view"), "index", "volumes") {
+				res, e = a.seriesBrowser(ctx, u, q)
+			} else {
+				res, e = a.seriesPage(ctx, u)
+			}
 		case op == "series/batch" && u.Admin == 1:
 			res = a.batchStatus()
+		case op == "issues" && r.URL.Query().Get("view") == "list":
+			res, e = a.issuePage(ctx, u, r.URL.Query())
+		case len(p) == 2 && p[0] == "issues" && numeric.MatchString(p[1]) && r.URL.Query().Get("view") == "archive":
+			res, e = a.issueDialog(ctx, u, number(p[1]), r.URL.Query(), true)
 		case len(p) == 2 && p[0] == "issues" && numeric.MatchString(p[1]):
 			id := number(p[1])
 			var thread M
 			thread, e = a.issueThread(ctx, u, id)
 			if q := r.URL.Query(); e == nil && q.Get("view") == "thread" {
-				res = renderIssueThread(id, u, a.interfaceLanguage(ctx, u), thread, number(q.Get("seen")), q.Get("cursor"))
+				out := renderIssueThread(id, u, a.interfaceLanguage(ctx, u), thread, number(q.Get("seen")), q.Get("cursor"))
+				if q.Get("form") == "open" {
+					out["dialog"], e = a.issueDialog(ctx, u, id, q, false)
+				}
+				res = out
 			} else {
 				res = thread
 			}
@@ -210,12 +244,31 @@ func (a *App) extra(w http.ResponseWriter, r *http.Request) {
 			}
 			http.Redirect(w, r, "/?oidc="+result, http.StatusSeeOther)
 			return
+		case op == "activity" && r.URL.Query().Has("feed"):
+			res, e = a.activityPage(ctx, u, r.URL.Query())
 		case op == "activity":
 			var list []M
 			var seen int64
-			if list, e = a.requests(ctx, u); e == nil {
+			query := r.URL.Query()
+			if query.Get("tasks") == "brief" {
+				list, e = a.requestIndex(ctx, u, nil)
+			} else {
+				list, e = a.requests(ctx, u)
+			}
+			if e == nil {
 				e = a.db.QueryRowContext(ctx, "SELECT coalesce((SELECT seen FROM profiles WHERE user_id=?),0)", u.ID).Scan(&seen)
-				res = M{"requests": list, "requestTotals": requestTotals(list, u.Admin == 1), "requestActivity": requestActivity(list, seen)}
+				lang := r.URL.Query().Get("lang")
+				if !validInterfaceLanguage(lang) {
+					lang = a.interfaceLanguage(ctx, u)
+				}
+				data := M{"requests": list, "requestTotals": requestTotals(list, u.Admin == 1), "requestActivity": requestActivity(list, seen)}
+				if e == nil {
+					if query.Get("tasks") == "" {
+						data["deliveryLabels"] = deliveryLabels(list, lang)
+					}
+					e = a.taskPage(ctx, u, query, lang, data)
+				}
+				res = data
 			}
 		case op == "events":
 			a.events(w, r, u)
@@ -241,6 +294,11 @@ func (a *App) extra(w http.ResponseWriter, r *http.Request) {
 			}
 		default:
 			e = missing
+		}
+		if e == nil && (p[0] == "forms" || op == "torrent/setup") && r.URL.Query().Get("guides") == "inline" {
+			if form, ok := res.(M); ok {
+				e = a.attachGuide(ctx, u, p, form)
+			}
 		}
 	} else {
 		maxBody := int64(24000)
@@ -317,6 +375,8 @@ func (a *App) extra(w http.ResponseWriter, r *http.Request) {
 			e = a.setShelf(ctx, u, b)
 		case "notifications":
 			e = a.configureNotifications(ctx, u, b)
+		case "forms/users":
+			res, e = a.usersPage(ctx, u, b)
 		case "availability":
 			e = a.watchAvailability(ctx, u, b)
 		case "highlights/ranking":
@@ -448,10 +508,14 @@ func (a *App) extra(w http.ResponseWriter, r *http.Request) {
 				res, e = a.admin(ctx, op, p, u, b)
 			}
 		}
-		if e == nil && p[0] != "kobo" && !yes(b["test"]) && !among(op, "cover-cache", "deposits/discard", "deposits/lookup", "routing/preview", "account-import/preview", "highlights/ranking", "art/search", "offers", "suggestions", "plex/start", "plex/finish", "plex/invite", "oidc/start", "smtp/preview", "smtp/sample", "series/enrich", "series/references", "series/batch", "library/mail", "library/editions", "library/files", "mcp/inbox") && !strings.HasPrefix(op, "test/") && !strings.HasSuffix(op, "/releases") {
-			a.notify("refresh")
-			if p[0] != "mcp" && op != "library/space" {
-				a.wake()
+		if e == nil && p[0] != "kobo" && !yes(b["test"]) && !among(op, "reading/open", "forms/users", "cover-cache", "deposits/discard", "deposits/lookup", "routing/preview", "account-import/preview", "highlights/ranking", "art/search", "offers", "suggestions", "plex/start", "plex/finish", "plex/invite", "oidc/start", "smtp/preview", "smtp/sample", "series/enrich", "series/references", "series/batch", "library/mail", "library/editions", "library/files", "mcp/inbox") && !strings.HasPrefix(op, "test/") && !strings.HasSuffix(op, "/releases") {
+			if among(op, "shelf", "availability", "reading/save", "reading/remove") {
+				a.refreshAccount(u.ID)
+			} else {
+				a.notify("refresh")
+				if p[0] != "mcp" && op != "library/space" {
+					a.wake()
+				}
 			}
 		}
 	}

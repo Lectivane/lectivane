@@ -1,19 +1,5 @@
-import { localize, tr, uiLocale } from './locale.js';
+import { tr, uiLocale } from './locale.js';
 import { date, esc, icon } from './ui.js';
-
-const intervals = {
-  0: tr('Manuellement'),
-  15: tr('Toutes les 15 minutes'),
-  30: tr('Toutes les 30 minutes'),
-  60: tr('Toutes les heures'),
-  120: tr('Toutes les 2 heures'),
-  360: tr('Toutes les 6 heures'),
-  720: tr('Toutes les 12 heures'),
-  1440: tr('Tous les jours'),
-  10080: tr('Toutes les semaines'),
-  custom: tr('Personnaliser…'),
-};
-
 
 function syncHelp(value) {
   if (value === 'custom') return tr('De 5 minutes à 7 jours (10 080 minutes).');
@@ -34,19 +20,13 @@ const timestamp = (ms) =>
   `<time datetime="${new Date(ms).toISOString()}">${esc(date(ms))}</time>`;
 
 export function syncSummary(s) {
-  const minutes = s.config.syncMinutes ?? 60;
-  const interval = intervals[minutes] ?? localize`Toutes les ${minutes.toLocaleString(uiLocale)} minutes`;
-  const count = s.synced ? s.inventory.toLocaleString(uiLocale) + (s.inventory > 1 ? tr(' titres') : tr(' titre')) : '';
-  let next;
-  if (s.syncing) next = s.problem ? tr('Nouvelle tentative en cours…') : tr('Synchronisation en cours…');
-  else if (!minutes) next = tr('Synchronisation manuelle');
-  else if (s.syncOffline) next = tr('Planification suspendue · mode hors ligne');
-  else if (!s.nextSync || s.nextSync <= Date.now()) next = tr('Synchronisation imminente');
-  else next = (s.problem ? tr('Prochaine tentative') : tr('Prochaine synchro')) + ' · ' + timestamp(s.nextSync);
+  const count = s.synced ? s.inventory.toLocaleString(uiLocale) + ' ' + tr(s.inventory > 1 ? 'titres' : 'titre') : '';
+  const next = s.due == null ? esc(s.next) : s.due > Date.now()
+    ? esc(s.next)+' · '+timestamp(s.due) : tr('Synchronisation imminente');
   return `<div class="syncSchedule">
-    <strong>${esc([count, minutes ? interval : ''].filter(Boolean).join(' · '))}</strong>
+    <strong>${esc([count, s.interval].filter(Boolean).join(' · '))}</strong>
     <small>${icon('History', 14)}<span>${s.synced ? tr('Dernière synchro réussie · ') + timestamp(s.synced) : tr('Aucune synchronisation réussie')}</span></small>
-    <small class="syncNext">${icon(s.syncing ? 'RefreshCw' : 'Calendar', 14)}<span>${next}</span></small>
-    ${s.problem && s.failedAt ? `<small>${icon('History',14)}<span>${s.syncing?tr('Échec précédent'):tr('Dernier échec')} · ${timestamp(s.failedAt)}</span></small>` : ''}
+    <small class="syncNext">${icon(s.busy ? 'RefreshCw' : 'Calendar', 14)}<span>${next}</span></small>
+    ${s.failedAt ? `<small>${icon('History',14)}<span>${s.busy?tr('Échec précédent'):tr('Dernier échec')} · ${timestamp(s.failedAt)}</span></small>` : ''}
   </div>`;
 }

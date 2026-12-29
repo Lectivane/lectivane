@@ -1,5 +1,5 @@
 import { tr } from './locale.js';
-import { esc, targets } from './ui.js';
+import { targets } from './ui.js';
 import { originLabel, libraryLogo } from './holdings.js';
 import { inLanguage } from './languages.js';
 import { matchesFormat, displayKind } from './media.js';
@@ -33,22 +33,13 @@ export function recentBooks(state,row,format,limit) {
   return result;
 }
 
-export function recentPicker(state, defaults, libraries) {
-  if (!state.user) return '';
-  const pick = libraries?.length ? 'selection' : libraries || defaults ? 'all' : '';
-  const choices = [...new Set([...(state.discovery.recentOrigins || []),...(libraries||[])])];
-  const checked = libraries ?? defaultsFor(state);
-  const serverName = recentCaption(state,{});
-  return `<label class="sectionSource"><span>${tr('Bibliothèques')}</span>
-    <select data-recent aria-label="${tr('Bibliothèques des derniers ajouts')}">
-      ${defaults?'':`<option value="" ${!pick?'selected':''}>${tr('Serveur')} · ${esc(serverName)}</option>`}
-      <option value="all" ${pick==='all'?'selected':''}>${tr('Toutes les bibliothèques')}</option>
-      <option value="selection" ${pick==='selection'?'selected':''}>${tr('Choisir les bibliothèques')}</option>
-    </select></label>
-    <div class="recentChoices">${choices.map(id=>`<label class="check">
-      <input type="checkbox" data-origin value="${esc(id)}" ${checked.includes(id)?'checked':''}>
-      ${libraryLogo(id)}<span>${esc(label(state,id))}</span></label>`).join('')}</div>
-    <small class="fixedSource">${tr('Les titres les plus récemment ajoutés à Lectivane apparaissent en premier.')}</small>`;
+export function prepareRecent(form,state) {
+  const inherit=form.querySelector('[data-recent] option[value=""]');
+  if (inherit) inherit.textContent+=recentCaption(state,{});
+  for(const input of form.querySelectorAll('[data-origin]')){
+    input.nextElementSibling.textContent=label(state,input.value);
+    input.insertAdjacentHTML('afterend',libraryLogo(input.value));
+  }
 }
 
 export function recentPreference(row) {

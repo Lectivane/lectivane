@@ -80,7 +80,7 @@ func TestDashboardServices(t *testing.T) {
 		return combine(definitionsByID[id], M{"config": M{"enabled": true}, "nextSync": when, "problem": problem, "syncing": busy})
 	}
 	services := []M{svc("grimmory", 42, "", false), svc("kavita", 20, "retry", true), svc("komga", 20, "offline", false), svc("webshare", 1, "", false), svc("prowlarr", 0, "", false), svc("torrent", 0, "", false)}
-	got := adminOverview(services, []M{{"enabled": 1}, {"enabled": 0}}, []M{{"id": "komga", "enabled": true}, {"id": "grimmory"}})
+	got := adminOverview(services, 1, []M{{"id": "komga", "enabled": true}, {"id": "grimmory"}})
 	if got["next"] != "kavita" || got["enabled"] != 6 || got["accounts"] != 1 || !slices.Equal(stringsOf(got["problems"]), []string{"komga"}) {
 		t.Fatal(got)
 	}

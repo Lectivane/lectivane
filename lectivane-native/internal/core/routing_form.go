@@ -26,6 +26,18 @@ func (a *App) routingForm(ctx context.Context, u user, kind, id string) (M, erro
 	rules := classificationSettings(configs["classification"])
 	p := panel{lang: a.interfaceLanguage(ctx, u)}
 	result := M{}
+	var accounts []M
+	if kind == "simulate" || kind == "destination" {
+		accounts, err = a.query(ctx, `SELECT id,name,enabled,privateMail FROM (`+directoryUsers+`) AS d ORDER BY id`, u.ID)
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range accounts {
+			if u.ID == a.ownerID && yes(row["privateMail"]) {
+				hidePrivateMail(row)
+			}
+		}
+	}
 	switch kind {
 	case "classification":
 		p.WriteString(`<form data-form="classification">`)
@@ -33,7 +45,7 @@ func (a *App) routingForm(ctx context.Context, u user, kind, id string) (M, erro
 		p.button("", "Enregistrer le classement", "Check", "")
 		p.WriteString("</form>")
 	case "simulate":
-		p.simulation(false, yes(rules["enabled"]))
+		p.simulation(false, yes(rules["enabled"]), accounts)
 	case "destination":
 		var plan M
 		for _, d := range defs.Destinations {
@@ -48,7 +60,7 @@ func (a *App) routingForm(ctx context.Context, u user, kind, id string) (M, erro
 		config := configs[id]
 		inventory := onlyFields(config, "url", "username", "libraryId", "detectShelves", "shelfTypes")
 		inventory["enabled"] = enabled(config, id)
-		p.destination(id, plan, rules, inventory)
+		p.destination(id, plan, rules, inventory, accounts)
 		result["plan"] = onlyFields(plan, "id", "mode", "libraryId", "pathId", "pathLabel", "folder", "formats", "routes")
 		if yes(inventory["enabled"]) && supportsShelfSelection(id) {
 			result["inventory"] = inventory
@@ -81,7 +93,7 @@ func (p *panel) classification(c M) {
 	p.WriteString("</div></details></section>")
 }
 
-func (p *panel) destination(id string, c, rules, inventory M) {
+func (p *panel) destination(id string, c, rules, inventory M, accounts []M) {
 	name := str(definitionsByID[id], "name")
 	attrs := `data-id="` + html.EscapeString(id) + `"`
 	p.WriteString(`<form data-form="destination" class="routingEditor" ` + attrs + ">")
@@ -118,7 +130,7 @@ func (p *panel) destination(id string, c, rules, inventory M) {
 	p.WriteString(`</details><div class="routeHeading"><h3>` + p.label("Destinations par type") + "</h3><div data-load-paths>")
 	p.button("testDestination", "Charger les bibliothèques", "RefreshCw", attrs)
 	p.WriteString(`</div></div><div id="testResult" role="status"></div><div id="importRoutes"></div><small data-inactive>` + p.label("Import désactivé pour") + " " + html.EscapeString(name) + p.label(". Vous pouvez préparer les destinations à l’avance.") + "</small></section>")
-	p.simulation(true, yes(rules["enabled"]))
+	p.simulation(true, yes(rules["enabled"]), accounts)
 	if yes(inventory["enabled"]) && supportsShelfSelection(id) {
 		p.WriteString(`<details class="shelfOptions"><summary>` + p.label("Classement des titres déjà en bibliothèque") + "</summary>")
 		p.note("À la prochaine synchronisation, Lectivane peut compléter un genre manquant à partir de la bibliothèque d’origine. Aucun fichier ne sera déplacé.")

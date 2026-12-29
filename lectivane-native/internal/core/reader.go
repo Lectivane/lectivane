@@ -4,30 +4,64 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"errors"
 	"slices"
 	"strings"
 	"time"
 )
 
-func (a *App) readerState(ctx context.Context, u user, rules, m M) error {
-	m["shelfEnabled"] = rules["shelf"] != false
-	device, err := a.koboSummary(ctx, u.ID)
+// The session view needs these four settings together. Read their primary
+// keys in the same statement, without retaining any personal data between
+// requests. A missing row on the left represents a revoked account.
+type readerOverview struct {
+	language          string
+	policy, recipient M
+	paused            bool
+}
+
+const readerOverviewSQL = `SELECT coalesce(l.language,''), coalesce(p.rules,'{}'), coalesce(p.daily,0),
+ coalesce(r.address,''), coalesce(r.device,''), coalesce(r.automatic,0), n.user_id IS NOT NULL
+ FROM users u
+ LEFT JOIN reading_languages l ON l.user_id=u.id
+ LEFT JOIN policies p ON p.user_id=u.id
+ LEFT JOIN recipients r ON r.user_id=u.id
+ LEFT JOIN notification_watch_pauses n ON n.user_id=u.id
+ WHERE u.id=? AND u.enabled=1`
+
+func (s *Store) readerOverview(ctx context.Context, uid int64) (readerOverview, error) {
+	var v readerOverview
+	var rules, address, device string
+	var daily int64
+	var automatic bool
+	err := s.db.QueryRowContext(ctx, readerOverviewSQL, uid).Scan(&v.language, &rules, &daily, &address, &device, &automatic, &v.paused)
+	if errors.Is(err, sql.ErrNoRows) {
+		return v, unauthorized
+	}
+	if err != nil {
+		return v, err
+	}
+	v.language = first(v.language, "any")
+	v.policy = M{"rules": decode(rules), "daily": daily}
+	v.recipient = M{"address": address, "device": device, "automatic": automatic}
+	return v, nil
+}
+
+func (a *App) readerState(ctx context.Context, u user, overview readerOverview, m M) error {
+	enabled := obj(overview.policy["rules"])["shelf"] != false
+	m["shelfEnabled"] = enabled
+	device, err := a.koboSummaryFor(ctx, u.ID, enabled)
 	if err != nil {
 		return err
 	}
 	m["kobo"] = device
-	var paused bool
-	if err := a.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM notification_watch_pauses WHERE user_id=?)`, u.ID).Scan(&paused); err != nil {
-		return err
-	}
-	if paused {
+	if overview.paused {
 		m["watchesPaused"] = true
 	}
 	for k, q := range map[string]string{
 		"shelf":   `SELECT s.state,b.data FROM reader_shelf s JOIN books b ON b.id=s.book_id WHERE s.user_id=? ORDER BY s.updated DESC`,
 		"watches": `SELECT s.format,s.attempts,b.data FROM availability_watches s JOIN books b ON b.id=s.book_id WHERE s.user_id=? AND s.sent IS NULL ORDER BY s.created DESC`,
 	} {
-		if k == "shelf" && rules["shelf"] == false {
+		if k == "shelf" && !enabled {
 			continue
 		}
 		rows, err := a.query(ctx, q, u.ID)
@@ -200,6 +234,6 @@ func (a *App) deliverWatches(ctx context.Context, send func(context.Context, str
 			delay := int64(300000) << min(number(row["attempts"]), 7)
 			_ = a.exec(ctx, "UPDATE availability_watches SET attempts=attempts+1,next_try=?"+where, append([]any{now() + delay}, args...)...)
 		}
-		a.notify("refresh")
+		a.refreshAccount(uid)
 	}
 }

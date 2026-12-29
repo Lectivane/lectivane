@@ -54,6 +54,20 @@ func TestCommunityFollowAndShare(t *testing.T) {
 	call(t, a, "Lecteur", "community/follow", follow, 200)
 	call(t, a, "Lecteur", "community/follow", follow, 200)
 	get := func(who string) []any { return asList(call(t, a, who, "state", nil, 200)["following"]) }
+	brief := call(t, a, "Lecteur", "state?tasks=brief", nil, 200)
+	linked := asList(brief["following"])
+	if len(linked) != 1 || len(obj(linked[0])) != 1 || number(obj(linked[0])["id"]) != 50 || brief["fileRequests"] != nil {
+		t.Fatal("unnecessary follower data")
+	}
+	for _, path := range []string{"activity?tasks=requests&filter=all", "state?tasks=requests&filter=all"} {
+		page := obj(call(t, a, "Lecteur", path, nil, 200)["taskPage"])
+		if len(asList(page["followed"])) != 1 || !strings.Contains(str(page, "html"), "Ne plus suivre") || strings.Contains(encoded(page), "private-copy") {
+			t.Fatal("invalid follow list")
+		}
+		if other := obj(call(t, a, "Alice", path, nil, 200)["taskPage"]); other["followed"] != nil {
+			t.Fatal("not a follower")
+		}
+	}
 	rows := get("Lecteur")
 	if len(rows) != 1 || len(get("Alice")) != 0 || strings.Contains(encoded(rows), "private-copy") || obj(rows[0])["user_id"] != nil {
 		t.Fatal("private subscription", rows)
@@ -234,8 +248,17 @@ func TestCommunityAccessByCopy(t *testing.T) {
 		t.Fatal("reviewer scope")
 	}
 	grant := M{"id": id, "ticket": obj(reviews("Alice")[0])["id"], "answer": "allowed"}
+	dialog := "forms/space/grant/" + str(grant, "ticket")
+	call(t, a, "Bob", dialog, nil, 404)
+	call(t, a, "Lecteur", dialog, nil, 403)
+	if html := str(call(t, a, "Alice", dialog, nil, 200), "html"); !strings.Contains(html, `data-form="cm-grant"`) || !strings.Contains(html, "Autoriser pendant 7 jours") {
+		t.Error(html)
+	}
 	call(t, a, "Bob", "community/grant", grant, 403)
 	call(t, a, "Alice", "community/grant", grant, 200)
+	if html := str(call(t, a, "Alice", dialog, nil, 200), "html"); strings.Contains(html, `name="answer"`) || !strings.Contains(html, "Retirer l’accès") {
+		t.Error(html)
+	}
 	call(t, a, "Alice", "community/grant", grant, 409)
 	if a.availableOrigin(ctx, 4, book, "book") == "" || a.availableOrigin(ctx, 5, book, "book") != "" {
 		t.Fatal("wrong notification scope")

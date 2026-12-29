@@ -34,7 +34,7 @@ func selectionOptions(in, out M) error {
 	out["provider"], out["mode"], out["renew"] = provider, mode, yes(in["renew"])
 	if v, ok := in["count"]; ok {
 		n := number(v)
-		if n < 1 || n > 24 {
+		if n < 1 || n > highlightLimit {
 			return bad("Choisissez entre 1 et 24 titres.")
 		}
 		out["count"] = n

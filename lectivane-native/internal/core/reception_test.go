@@ -58,7 +58,7 @@ func TestCommunityBDReceptionSetup(t *testing.T) {
 		t.Helper()
 		f := options("Alice")
 		setup := asList(f["importSetup"])
-		if len(asList(f["importTargets"])) != 0 || len(setup) != 1 || encoded(setup[0]) != encoded(M{"id": dst, "kind": "bd"}) {
+		if len(asList(f["importTargets"])) != 0 || len(setup) != 1 || encoded(setup[0]) != encoded(M{"id": dst, "kind": "bd", "label": "Kavita Toto", "needsFolder": os.Getenv(mount) == ""}) {
 			t.Fatal("expected only the BD reception shortcut", f)
 		}
 		call(t, a, "Alice", "library/import", M{"target": dst, "format": "book", "id": book, "origin": src, "ref": f["ref"], "confirm": true}, 400)
@@ -253,7 +253,7 @@ func TestReceptionBoundedHistory(t *testing.T) {
 	view := M{}
 	check := func(who int64, want string) {
 		t.Helper()
-		if err := a.receptionState(ctx, user{ID: who}, view, configs); err != nil {
+		if err := a.receptionState(ctx, user{ID: who}, view, configs, importView{}); err != nil {
 			t.Fatal(err)
 		}
 		rows := view["deliveries"].([]M)
@@ -272,11 +272,76 @@ func TestReceptionBoundedHistory(t *testing.T) {
 	}
 	check(2, alice)
 	check(3, bob)
+	for id, cfg := range configs {
+		if err := a.put(ctx, id, cfg); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const pagePath = "forms/imports?"
+	for _, test := range []struct {
+		name, id, params                string
+		index, pages, size, first, last int
+	}{
+		{"Alice", alice, "page=0", 0, 3, 50, 134, 85},
+		{"Alice", alice, "page=1&target=" + alice, 1, 3, 50, 84, 35},
+		{"Bob", bob, "page=300", 2, 3, 25, 34, 10},
+		{"Alice", alice, "page=1&tab=history", 1, 2, 50, 209, 160},
+	} {
+		result := call(t, a, test.name, pagePath+test.params, nil, 200)
+		items := asList(result["items"])
+		if len(items) != test.size || number(result["index"]) != int64(test.index) || number(result["pages"]) != int64(test.pages) || number(result["filtered"]) != 125 || number(result["pending"]) != 125 {
+			t.Fatalf("invalid page for %s: %d rows, page %v", test.name, len(items), result["index"])
+		}
+		if number(obj(items[0])["request"]) != int64(test.first) || number(obj(items[len(items)-1])["request"]) != int64(test.last) {
+			t.Fatal("unstable page")
+		}
+		for _, entry := range items {
+			row := obj(entry)
+			if row["target"] != test.id || row["data"] != nil || row["total"] != nil || row["page"] != nil || obj(row["book"])["id"] != "dune" {
+				t.Fatal("foreign or unfiltered card")
+			}
+		}
+	}
+	for _, actor := range []string{"Admin", "Bob", "Lecteur"} {
+		call(t, a, actor, pagePath+"target="+alice, nil, 403)
+	}
+	call(t, a, "Lecteur", pagePath, nil, 403)
+	call(t, a, "", pagePath, nil, 401)
+	for _, bad := range []string{"page=-1", "page=9999999999999999", "page=yes", "tab=unknown"} {
+		call(t, a, "Alice", pagePath+bad, nil, 400)
+	}
+	brief := call(t, a, "Alice", "state?imports=lazy", nil, 200)
+	community := obj(brief["community"])
+	if number(obj(brief["navigationTotals"])["imports"]) != 125 || len(asList(community["deliveries"])) != 0 {
+		t.Fatal("muted inbox should send only counts")
+	}
+	full := call(t, a, "Alice", "state", nil, 200)
+	firstPage := call(t, a, "Alice", pagePath, nil, 200)
+	fullBytes, briefBytes, pageBytes := len(encoded(full)), len(encoded(brief)), len(encoded(firstPage))
+	t.Logf("JSON bytes with delivery notifications off: state %d, compact %d, first page %d", fullBytes, briefBytes, pageBytes)
+	if len(asList(obj(full["community"])["deliveries"])) != 225 || briefBytes+pageBytes >= fullBytes {
+		t.Fatal("loading one page should be cheaper than returning the full inbox")
+	}
+	if err := a.exec(ctx, "INSERT OR REPLACE INTO reception_choices(target,manager,mode,notify) VALUES(?,2,'ask',1)", alice); err != nil {
+		t.Fatal(err)
+	}
+	notices := obj(call(t, a, "Alice", "state?imports=lazy", nil, 200)["community"])
+	if len(asList(notices["deliveries"])) != 225 || number(notices["pendingImports"]) != 125 {
+		t.Fatal("notifications must not be paginated with decisions")
+	}
+	if err := a.exec(ctx, "UPDATE imports SET status='declined' WHERE target=? AND status='offered'", alice); err != nil {
+		t.Fatal(err)
+	}
+	empty := call(t, a, "Alice", pagePath+"page=1", nil, 200)
+	if len(asList(empty["items"])) != 0 || number(empty["pages"]) != 0 || number(empty["pending"]) != 0 {
+		t.Fatal("missing empty page")
+	}
 	if err := a.exec(ctx, "UPDATE community_servers SET receive=0 WHERE id=?", alice); err != nil {
 		t.Fatal(err)
 	}
+	call(t, a, "Alice", pagePath+"target="+alice, nil, 403)
 	for _, who := range []int64{2, a.ownerID, 4} {
-		if err := a.receptionState(ctx, user{ID: who}, view, configs); err != nil {
+		if err := a.receptionState(ctx, user{ID: who}, view, configs, importView{}); err != nil {
 			t.Fatal(err)
 		}
 		if len(view["deliveries"].([]M)) != 0 {

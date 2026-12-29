@@ -49,7 +49,7 @@ export const categoryName = {...printNames,...formatName,review:tr('À classer')
 export function detailHeading(format, edition, classification, kind=bookKind(format,edition,classification)) {
   return ({ audio:tr('Fiche du livre audio'), manga:tr('Fiche du manga'), bd:tr('Fiche de la bande dessinée') })[kind] || tr('Fiche du livre');
 }
-export const permission = (rules,k) => rules?.[k] || (['bd','manga'].includes(k) && rules?.book) || 'request';
+export const permission = (rules,k) => rules?.[k] || 'request';
 // Match identifiedTitle on the server. A shared record's print ISBN is
 // not the identifier of its audio edition.
 export function formatEdition(book,format) {
@@ -77,15 +77,6 @@ export function categoryField(state,b={},file={}) {
   const choices=Object.fromEntries(Object.entries(printNames).filter(([k])=>permission(state.policy?.rules,k)!=='deny'));
   return select('category',tr('Type de livre'),choices,kind);
 }
-const approvals = {
-  request: tr('Approbation manuelle'),
-  auto: tr('Approbation automatique'),
-  deny: tr('Demandes bloquées'),
-};
-export const modeSummary = (rules) =>
-  Object.entries({...formatName,manga:tr('Manga'),bd:tr('BD')})
-    .map(([k, v]) => v + ' · ' + approvals[permission(rules,k)].toLowerCase())
-    .join(' / ');
 export const formatIcon = { book: 'BookOpen', audio: 'Headphones', manga:'BookCopy', bd:'LayoutGrid',review:'Folder' };
 export const statusLabel = {
   pending: tr('À valider'),
@@ -189,13 +180,7 @@ export function segments(action, options, selected, icons = {}, counts = {}) {
     .join('')}</div>`;
 }
 
-const permissionModes = {
-  request: [tr('À valider'), 'Clock'],
-  auto: [tr('Automatique'), 'CheckCheck'],
-  deny: [tr('Bloqué'), 'Lock'],
-};
 const permissionFormats = { book: tr('Livres numériques'), audio: tr('Livres audio'), manga:tr('Mangas'), bd:tr('Bandes dessinées') };
-const effectiveMode=(rules,f,manual)=>manual && permission(rules,f)!=='deny'?'request':permission(rules,f);
 export function resetByMailForm(u, mail) {
   if (u.libraryProvider || u.oidcManaged) return '';
   const reason = !u.enabled ? tr('Réactivez le compte avant de lui envoyer un mot de passe.')
@@ -211,65 +196,11 @@ export function resetByMailForm(u, mail) {
          ${submit(tr('Générer et envoyer par mail'),'Mail')}
        </form></details>`;
 }
-function accountOrigin(u) {
-  return u.libraryProvider || (u.oidcManaged === 1 ? 'oidc' : 'local');
-}
-function directoryBadge(source) {
-  if (!source) return '';
-  const logo = source.logo ? serviceLogo(source.logo) : icon('Users');
-  return `<span class="accountSource">${logo}<span><strong>${esc(source.name)}</strong><small>${esc(source.detail)}</small></span></span>`;
-}
 export function accountRole(u) {
   return u.directoryRole==='owner' ? tr('Propriétaire')
     : u.directoryRole==='manager' ? tr('Administrateur') : tr('Lecteur');
 }
 
-export function manageButton(u,section='home') {
-  return button('manage-account',tr('Gérer'),'Settings2','',
-    dataId(u.id)+' data-section="'+section+'" aria-haspopup="dialog" aria-label="'+esc(tr('Gérer')+' · '+(u.libraryLogin||u.name))+'"');
-}
-export function usersView(s) {
-  const sources = new Map((s.directoryOrigins || []).map(source=>[source.key,source]));
-  const filters = [...sources.values()].map(({key,name,count})=>
-    `<option value="${esc(key)}">${esc(name)} · ${esc(count)}</option>`).join('');
-  return pageTitle(tr('Utilisateurs'), `<div class="actions directoryActions">
-    ${button('importReaders', tr('Importer des utilisateurs'), 'ArrowDownToLine')}
-    ${button('newUser', tr('Ajouter un compte'), 'UserRoundPlus', 'primary')}</div>`) +
-    localize`<div class="directoryTools">
-      <label class="directoryQuery">${icon('Search',18)}
-        <input id="directorySearch" type="search" class="directorySearch" aria-label="Rechercher un utilisateur" placeholder="Nom, e-mail ou bibliothèque…" autocomplete="off">
-      </label>
-      <label class="directoryFilter"><span aria-hidden="true">${icon('Library',18)}</span>
-        <select id="directorySource" aria-label="Filtrer par origine"><option value="all">Toutes les origines</option>${filters}</select>
-      </label>
-      <small id="directoryCount" role="status"></small>
-    </div><div class="rows readerList">${s.users.map(u => {
-      const key=accountOrigin(u);
-      const origins=u.oidcManaged===0 ? [key,'oidc'] : [key];
-      const badges=origins.map(id=>directoryBadge(sources.get(id))).join('');
-      const search=[u.name,u.address,u.libraryLogin,...origins.flatMap(id=>[sources.get(id)?.name,sources.get(id)?.detail])];
-      return `<article class="row cmEntry cmReader" data-user-source="${esc(origins.join(' '))}" data-search="${esc(search.join(' '))}">
-        ${avatar(u)}
-        <div class="userIdentity">
-          <div class="cmReaderName">
-            <h3 class="userHeading">${esc(u.libraryLogin || u.name)}${u.id === s.user.id ? tr(' (vous)') : ''}</h3>
-            <span class="cmTag${u.enabled?' ok':''}">${u.enabled?tr('Actif'):tr('Désactivé')}</span>
-          </div>
-          <small>${accountRole(u)}${u.daily?' · '+esc(u.daily)+tr(' demandes par jour'):''}</small>
-          ${u.libraryLogin && u.libraryLogin!==u.name ? '<small>'+tr('Profil Lectivane · ')+esc(u.name)+'</small>' : ''}
-          ${u.address ? `<small>${esc(u.address)}${u.automatic ? tr(' · Envoi automatique') : ''}</small>` : ''}
-        </div>
-        <div class="userOrigins">${badges}</div>
-        <div class="cmActions">${manageButton(u)}</div>
-        <div class="readerModes">${Object.entries({...formatName,manga:tr('Manga'),bd:tr('BD')}).map(([f,label]) => {
-          const mode = effectiveMode(u.rules,f,u.requestOnly);
-          return `<span class="mode-${esc(mode)}">${icon(formatIcon[f],15)} ${esc(label)} · ${permissionModes[mode][0]}</span>`;
-        }).join('')}
-        ${s.deposits?.grants?.[u.id]?.length?`<small class="grantSummary">${tr('Dépôt de livres')} · ${esc(s.deposits.grants[u.id].join(', ').toUpperCase())}</small>`:''}</div>
-      </article>`;
-    }).join('')}</div>
-      <p class="notice" id="emptyDirectory" hidden>Aucun utilisateur ne correspond à ces filtres.</p>`;
-}
 const connectorIcons = {
   "bookorbit": "Library",
   "calibre": "Library",
@@ -282,7 +213,6 @@ const connectorIcons = {
   "librivox": "Headphones",
   "oidc": "KeyRound",
   "plex": "KeyRound",
-  "comicvine": "LayoutGrid",
   "anilist": "Search",
   "applebooks": "Search",
   "bnf": "Search",
@@ -304,6 +234,7 @@ const connectorIcons = {
 export const torrentLogoId = client => client === 'transmission' ? 'transmission' : 'torrent';
 export function serviceLogoPath(id) {
   if (id === 'local' || id === 'lectivane') return '/assets/mark.svg';
+  if (id === 'comicvine') return '/assets/logos/comicvine.png';
   const glyph = Object.hasOwn(connectorIcons,id) ? connectorIcons[id] : 'Server';
   return '/assets/logos/'+glyph+'.svg';
 }
@@ -327,34 +258,8 @@ export const targets = {
   komga: 'Komga',
   email: 'Mail',
 };
-export function deliveryState(item) {
-  const name = targets[item.target] || tr('la bibliothèque');
-  const mail = item.target === 'email';
-  const status = item.status;
-  const labels = {
-    offered:tr('En attente d’accord · ')+name, declined:tr('Import non retenu · ')+name,
-    mailed: tr('Mail envoyé'),
-    linked: tr('Lien envoyé par mail'),
-    oversize: tr('Pièce jointe trop grande · Mail non envoyé'),
-    accepted: tr('Envoyé à ') + name,
-    delivered: tr('Déposé pour ') + name,
-    present: tr('Déjà présent dans ') + name,
-    confirmed: tr('Importé dans ') + name,
-    running: mail ? tr('Envoi du mail en cours') : tr('Import en cours · ') + name,
-    deferred: tr('Import après synchronisation · ') + name,
-    queued: mail ? tr('Mail en attente') : tr('Import en attente · ') + name,
-    failed: mail ? tr('Échec de l’envoi du mail') : tr('Échec de l’import · ') + name,
-  };
-  const hints = {
-    mailed: tr('Le serveur de messagerie a accepté le mail et sa pièce jointe.'),
-    linked: tr('Le lien est réservé au compte destinataire pendant 48 h.'),
-    accepted: name + tr(' a accepté le fichier. La présence au catalogue reste à confirmer.'),
-    delivered: tr('Le fichier est dans le dossier surveillé par ') + name + '.',
-    confirmed: tr('La synchronisation a confirmé la présence du livre dans le catalogue.'),
-  };
-  const success = ['mailed', 'linked', 'present', 'confirmed'].includes(status);
-  if(['accepted','delivered','deferred'].includes(status))return {label:labels[status], hint:hints[status],tone:'waiting'};
-  return { label: labels[status] || name, hint: hints[status], tone: success ? 'done' : status };
+export function deliveryState(item, labels) {
+  return labels?.[item.target+':'+item.status] || {label:targets[item.target] || tr('la bibliothèque'), tone:item.status};
 }
 const checkbox = (name, text, checked) =>
   `<label class="check"><input type="checkbox" name="${name}" ${checked ? 'checked' : ''}> ${esc(text)}</label>`;

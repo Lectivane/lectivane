@@ -1,5 +1,5 @@
 import { localize, tr } from './locale.js';
-import { cover, icon, esc, button, formatName, formatIcon, formatEdition, norm, bytes, sourceLabel, audioLength } from './ui.js';
+import { cover, icon, esc, formatName, formatIcon, formatEdition, bytes, audioLength } from './ui.js';
 import { languageCode, languageNames } from './languages.js';
 
 function reference(book, format, language, note) {
@@ -37,16 +37,10 @@ export function sourceLayout(content, book, format, language, note) {
   </div>`;
 }
 
-// Do not treat a partial author name or a title match as proof of the edition.
-export function authorHint(book, file, detailed = false) {
-  if (!book?.author || ['ISBN identique', 'Édition liée'].includes(file.match) || norm(book.author) === 'auteur inconnu') return '';
-  const label = new Set(norm(file.title || file.name).split(' '));
-  const parts = norm(book.author).split(' ').filter((word) => word.length > 1);
-  if (!parts.length || parts.every((word) => label.has(word))) return '';
-  const text = detailed
-    ? localize`Le nom « ${esc(book.author)} » ne figure pas en entier dans ce résultat. Vérifiez l’auteur sur la couverture avant de continuer.`
-    : tr('Auteur à vérifier');
-  return `<span class="authorCaution${detailed ? ' detailed' : ''}">${icon('CircleAlert', 15)}<span>${text}</span></span>`;
+export function authorHint(file) {
+  if (!file.checkAuthor) return '';
+  const text = localize`Le nom « ${esc(file.checkAuthor)} » ne figure pas en entier dans ce résultat. Vérifiez l’auteur sur la couverture avant de continuer.`;
+  return `<span class="authorCaution detailed">${icon('CircleAlert', 15)}<span>${text}</span></span>`;
 }
 
 export function distantDisclosure(rows, content, open = false) {
@@ -58,29 +52,38 @@ export function distantDisclosure(rows, content, open = false) {
   </details>`;
 }
 export function distantCheck(file) {
-  return file.distant || (file.review && file.direct) ? localize`<label class="check confirmDistant"><input type="checkbox" name="acknowledge" required>
+  return file.requireAck ? localize`<label class="check confirmDistant"><input type="checkbox" name="acknowledge" required>
     <span>J’ai vérifié le titre, l’auteur et le tome de ce fichier.${file.direct ? '' : tr(' Un administrateur devra valider la demande.')}</span></label>` : '';
 }
 export function fileLabel(file) {
-  const { size, seeds, type, source, indexer, match, language } = file;
-  const tags = [sourceLabel[source], indexer, languageNames[language], bytes(size),
+  const { size, seeds, type, source, indexer, match, lang } = file;
+  const tags = [source, indexer, lang, bytes(size),
     seeds != null ? seeds + (seeds === 1 ? ' source' : ' sources') : ''].filter(Boolean);
   return `<span class="releaseTags">
     ${type ? `<span class="fileExt">${esc(type)}</span>` : ''}
-    ${match ? `<span class="matchReason ${['Titre et auteur', 'ISBN identique'].includes(match) ? 'strongMatch' : ''}">${esc(tr(match))}</span>` : ''}
+    ${match ? `<span class="matchReason ${file.strongMatch ? 'strongMatch' : ''}">${esc(match)}</span>` : ''}
     <span>${esc(tags.join(' · '))}</span>
-    ${file.comparison?`<small class="matchEvidence">${esc(file.comparison)}${file.reliable?'':tr(' · Vérification requise')}</small>`:''}
+    ${file.comparison?`<small class="matchEvidence">${esc(file.comparison)}</small>`:''}
   </span>`;
 }
 
-export function reviewFile(file, book, action) {
-  return localize`${button('backToFiles', tr('Retour aux résultats'), 'ArrowLeft', 'link')}
-    <div class="fileReview"><h3>Fichier sélectionné</h3>
-      <strong>${esc(file.title || file.name)}</strong>
-      ${fileLabel(file)}
-    </div>
-    ${authorHint(book, file, true)}
-    ${file.enabled === false
-      ? localize`<p class="notice">Configurez et activez le client ${esc(sourceLabel[file.source])} dans les connexions pour transférer ce fichier.</p>`
-      : action}`;
+export function reviewFile(view,file,mail,fallback) {
+  const root=document.createElement('div');
+  root.innerHTML=view.html;
+  root.querySelector('.fileReview strong').textContent=file.title || file.name;
+  root.querySelector('.fileReview').insertAdjacentHTML('beforeend',fileLabel(file));
+  root.querySelector('[data-file-warning]').innerHTML=authorHint(file);
+  const form=root.querySelector('form');
+  if (!form) root.querySelector('[data-client]').textContent=file.source;
+  else {
+    if(form.elements.ticket) form.elements.ticket.setAttribute('value',file.ticket);
+    if(form.elements.title) {
+      form.elements.title.setAttribute('value',file.title||fallback);
+      form.elements.author.setAttribute('value',file.author||'');
+    }
+    form.querySelector('[data-ack]').innerHTML=distantCheck(file);
+    const delivery=form.querySelector('[data-delivery]');
+    if(delivery)delivery.innerHTML=mail;
+  }
+  return root.innerHTML;
 }

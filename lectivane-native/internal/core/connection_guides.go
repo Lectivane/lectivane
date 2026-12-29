@@ -124,18 +124,18 @@ type guideKey struct {
 }
 
 type guideBundle struct {
-	version string
-	data    json.RawMessage
+	version        string
+	data           json.RawMessage
+	compactVersion string
+	compact        json.RawMessage
+	guides         connectionGuides
 }
 
 // At most two immutable bundles per supported language. A change of role or
 // interface language invalidates the client's version, even across sessions.
 var guideBundles sync.Map
 
-func addConnectionGuides(root M, u user, lang, known string) error {
-	if u.ID == 0 || u.Admin != 1 && u.Role != "manager" {
-		return nil
-	}
+func guidesFor(u user, lang string) (guideBundle, error) {
 	if !validInterfaceLanguage(lang) {
 		lang = "fr"
 	}
@@ -144,11 +144,33 @@ func addConnectionGuides(root M, u user, lang, known string) error {
 	if !ok {
 		data, err := buildConnectionGuides(lang, key.manager)
 		if err != nil {
-			return err
+			return guideBundle{}, err
 		}
-		stored, _ = guideBundles.LoadOrStore(key, guideBundle{version: digest(string(data)), data: data})
+		var guides connectionGuides
+		if err := json.Unmarshal(data, &guides); err != nil {
+			return guideBundle{}, err
+		}
+		compact, err := json.Marshal(M{"directory": guides.Directory})
+		if err != nil {
+			return guideBundle{}, err
+		}
+		stored, _ = guideBundles.LoadOrStore(key, guideBundle{version: digest(string(data)), data: data,
+			compactVersion: digest("inline:" + string(data)), compact: compact, guides: guides})
 	}
-	bundle := stored.(guideBundle)
+	return stored.(guideBundle), nil
+}
+
+func addConnectionGuides(root M, u user, lang, known string, inline bool) error {
+	if u.ID == 0 || u.Admin != 1 && u.Role != "manager" {
+		return nil
+	}
+	bundle, err := guidesFor(u, lang)
+	if err != nil {
+		return err
+	}
+	if inline {
+		bundle.version, bundle.data = bundle.compactVersion, bundle.compact
+	}
 	root["guideVersion"] = bundle.version
 	if bundle.version != known {
 		root["connectionGuides"] = bundle.data

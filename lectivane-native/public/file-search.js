@@ -1,17 +1,9 @@
 import { localize, tr } from './locale.js';
-import {button, dataId, esc, icon, pageTitle, permission, segments, select, sourceLabel} from './ui.js';
-import {languageCode, languageNames} from './languages.js';
+import {button, dataId, esc, icon, pageTitle, segments} from './ui.js';
+import {languageNames} from './languages.js';
 import {fileLabel, distantDisclosure} from './selection.js';
-import {noMatch} from './suggestions.js';
 
-export function fileScopes(rules) {
-  const scopes = {};
-  if (permission(rules,'book') !== 'deny') scopes.books = tr('Livres');
-  if (permission(rules,'audio') !== 'deny') scopes.audio = tr('Livres audio');
-  const manga = permission(rules,'manga') !== 'deny', bd = permission(rules,'bd') !== 'deny';
-  if (manga || bd) scopes.comics = manga && bd ? tr('Mangas et BD') : manga ? tr('Mangas') : tr('BD');
-  return scopes;
-}
+export const fileScopes = policy => Object.fromEntries(policy.scopes);
 
 export function initialScope(scopes, format) {
   const preferred = format === 'audio' ? 'audio' : ['manga','bd','review'].includes(format) ? 'comics' : 'books';
@@ -25,18 +17,15 @@ export function searchTabs(files = false) {
   </div>`;
 }
 
-const extension = /\b(epub|zip|pdf|mobi|azw3|m4b|mp3|flac|cbz|cbr|opus|m4a|ogg|txt|fb2|wav)\b/i;
 export function prepareOffers(data) {
-  for (const o of [...data.rows, ...(data.distant || [])]) {
-    o.type = (o.ext || o.name?.match(extension)?.[1] || '').toUpperCase();
-    o.lang = languageNames[languageCode(o.language)] || o.language || tr('Inconnue');
-  }
+  data.errors ||= [];
+  data.byTicket = new Map([...data.rows,...(data.distant||[])].map(row=>[row.ticket,row]));
   return data;
 }
 
 export function filterOffers(rows, {bySource, byType, byLanguage, byOrder} = {}) {
   const list = rows.filter(o =>
-    (!bySource || sourceLabel[o.source] === bySource) &&
+    (!bySource || o.source === bySource) &&
     (!byType || o.type === byType) && (!byLanguage || o.lang === byLanguage)
   );
   if (byOrder === 'small') list.sort((a,b) => (a.size || Infinity) - (b.size || Infinity));
@@ -45,58 +34,57 @@ export function filterOffers(rows, {bySource, byType, byLanguage, byOrder} = {})
   return list;
 }
 
-function offerButton(o, id, admin, inline) {
-  const label = !o.enabled && (id || admin) ? tr('Client à configurer') : o.distant ? tr('Examiner') :
-    !inline ? tr('Choisir') : o.direct ? tr('Télécharger') : tr('Demander');
+function offerButton(o, id, inline) {
   return `<button type="button" class="release" data-action="${id ? 'pick' : inline ? 'reviewFile' : 'chooseFile'}" ${dataId(id || '')} data-ticket="${esc(o.ticket)}">
     <span class="releaseCopy"><b>${esc(o.title || o.name)}</b>${fileLabel(o)}</span>
-    <span class="pickFile">${label}${icon('ChevronRight', 16)}</span></button>`;
+    <span class="pickFile">${esc(o.label)}${icon('ChevronRight', 16)}</span></button>`;
 }
 
-export function offersList(data, admin, inline = false) {
+const windowSize=40;
+function offerWindow(list,data,inline,distant) {
+  const size=distant ? data.farLimit : data.limit;
+  const shown=list.slice(0,size||windowSize);
+  const more=list.length-shown.length;
+  return shown.map(o=>offerButton(o,data.id,inline)).join('')+
+    (more ? button(distant?'moreDistant':'moreOffers',tr('Afficher plus de fichiers (')+more+')','ChevronDown','link moreFiles') : '');
+}
+export function offersList(data, inline = false) {
   const list = filterOffers(data.rows, data.filters);
-  return list.map(o => offerButton(o, data.id, admin, inline)).join('') ||
+  return offerWindow(list,data,inline,false) ||
     localize`<div class="noFiles"><p>Aucun fichier ne correspond aux filtres.</p>${button('resetOffers',tr('Effacer les filtres'),'RotateCcw','link')}</div>`;
 }
 
-function offerFilters(data, inline) {
-  const field = (name, label, values, all) => {
-    const choices = values.map ? {
-      '': all, ...Object.fromEntries([...new Set(values.filter(Boolean))].sort().map(v => [v,v]))
-    } : values;
-    return select(name, label, choices, data.filters?.[name] || '');
-  };
-  return `<div ${inline ? '' : 'id="resultFilters"'} class="offerFilters">
-    ${field('bySource',tr('Source'),data.rows.map(o => sourceLabel[o.source]),tr('Toutes'))}
-    ${field('byType',tr('Fichier'),data.rows.map(o => o.type),tr('Tous'))}
-    ${field('byLanguage',tr('Langue estimée'),data.rows.map(o => o.lang),tr('Toutes'))}
-    ${field('byOrder',tr('Trier par'),{default:tr('Pertinence'), small:tr('Taille croissante'), large:tr('Taille décroissante'), seeds:tr('Sources torrent')})}
-  </div>`;
+export function expandOffers(panel,data,inline,distant) {
+  const key=distant?'farLimit':'limit';
+  const at=data[key]||windowSize;
+  data[key]=at+windowSize;
+  const area=panel.querySelector(distant?'.distantList':'.offerList');
+  area.innerHTML=distant?offerWindow(data.distant,data,inline,true):offersList(data,inline);
+  area.querySelectorAll('.release')[at]?.focus({preventScroll:true});
 }
 
-export function offersHTML(data, admin, inline = false) {
+export function offersHTML(data, inline = false) {
   const count = data.rows.length;
   const refine = button(inline ? 'editQuery' : 'refineFiles', count ? tr('Affiner') : tr('Affiner la recherche'), 'Search', 'link');
-  const message = data.book ? noMatch(data.excluded,tr('La recherche')) : !count && data.errors.length
-    ? tr('Aucun fichier trouvé auprès des sources disponibles.') : tr('Aucun fichier trouvé pour cette recherche.');
+  const message = data.message || tr('Aucun fichier trouvé pour cette recherche.');
   const caption = count + (count === 1 ? tr(' fichier') : tr(' fichiers'));
   return (languageNames[data.language] && !inline
     ? localize`<small class="languageHint">${icon('Languages',15)} ${languageNames[data.language]} uniquement</small>` : '') +
     (data.errors.length ? `<p class="notice">Indisponible · ${esc(data.errors.join(', '))}</p>` : '') +
     (count
       ? `<div class="line resultCount"><b role="status">${caption}${inline ? tr(' pour « ') + esc(data.q) + ' »' : ''}</b>${refine}</div>
-        ${offerFilters(data,inline)}
-        <div ${inline ? '' : 'id="offerRows"'} class="offerList">${offersList(data, admin, inline)}</div>`
+        ${data.filtersHTML}
+        <div ${inline ? '' : 'id="offerRows"'} class="offerList">${offersList(data, inline)}</div>`
       : `<div class="noFiles" role="status">${icon('SearchX',23)}<p>${esc(message)}</p>${refine}</div>`) +
-    (data.distant?.length ? distantDisclosure(data.distant, data.distant.map(o => offerButton(o,data.id,admin,inline)).join('')) : '');
+    (data.distant?.length ? distantDisclosure(data.distant, offerWindow(data.distant,data,inline,true)) : '');
 }
 
-export function filesPage(view, scopes, admin, language) {
+export function filesPage(view, scopes, language) {
   let body;
   if (view.pending) {
     body = localize`<div class="loading" role="status">${icon('LoaderCircle',17)} Recherche des fichiers pour « ${esc(view.q)} »…</div>`;
   } else if (view.result) {
-    body = offersHTML(view.result, admin, true);
+    body = offersHTML(view.result, true);
   } else {
     const valid = [...view.q].length >= 2;
     const hint = view.error || (valid ? tr('Rechercher des fichiers pour « ') + view.q + ' »' : tr('Saisissez au moins deux caractères dans la barre de recherche.'));

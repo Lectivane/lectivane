@@ -1,5 +1,3 @@
-import { showFileSizes, showCoverCache } from './cover-cache.js';
-import {openAccountCenter} from './account-center.js';
 import { localeNames, localizeServices, interfaceLanguage, localize, tr, uiLocale } from './locale.js';
 import { editableCopies, editionActions, editionCard, editionConfirm } from './collections.js';
 import {
@@ -9,13 +7,11 @@ import {
   button,
   ib,
   dataId,
-  avatar,
   field,
   select,
   submit,
   formatName,
   printNames, permission, bookKind, detailHeading, resetByMailForm, categoryField,
-  modeSummary,
   formatIcon,
   sourceLabel,
   norm,
@@ -32,43 +28,39 @@ import {
   torrentLogoId,
   updatePolicy,
 } from './ui.js';
-import { seriesResults, seriesView, checkVolumes, batchInfo, previewMerge } from './collections.js';
-import { requestsView, filterTorrentChoices } from './requests.js';
-import { issueLink, issueOptions, reportForm, issuesView, threadForm, updateIssueView, issueArchiveForm } from './issues.js';
-import { connectionGuide, setConnectionGuides } from './guides.js';
-import { connectionsView } from './connections.js';
-import { displayRecord, collections, collectionSelect, showMCP, reviewAction } from './mcp.js';
-import { showConnector } from './mcp-setup.js';
+import { seriesResults, seriesView, paintVolumes, checkVolumes, batchInfo, previewMerge } from './collections.js';
+import { taskQuery, paintTasks, filterTorrentChoices } from './requests.js';
+import { issueLink, issueOptions, reportForm, paintIssuePage, paintIssue, updateIssueView } from './issues.js';
+import { setConnectionGuides } from './guides.js';
+import { displayRecord, collectionSelect } from './collections.js';
 import { spaceTotal, removeCopies } from './storage.js';
 import {catalogueRank,localSearch,catalogueSelection,searchResults} from './catalogue-search.js';
 import {openRequestSearch,editionSummary} from './request-search.js';
 import {pageLink,readPage} from './navigation.js';
 import {classificationData,destinationData,initializeRouting,initializeSimulation,simulationExample,invalidateSimulation,redrawRoutes,routingPayload,simulationData,updateRouting} from './routing.js';
 import { changeSyncInterval } from './sync.js';
-import { previewEditor } from './mail-editor.js';
 import { showSuggestions } from './suggestions.js';
 import { highlights, slideBackground, framing, prepareArtwork, previewArtwork, updateArtwork, artworkPayload, slideIndicators, highlightHelp, renderSelection, prepareHighlights, chartFields, highlightPreferences, searchArtwork, selectArtwork, stepArtwork, clearArtwork } from './highlights.js';
-import { buildHoldings, availabilityBadge, libraryOrigins, libraryLogo, originLabel } from './holdings.js';
+import { buildHoldings, pendingLookup, availabilityBadge, libraryOrigins, libraryLogo, originLabel } from './holdings.js';
 import { closeReading, renderReadings } from './reading.js';
 import { koboClick, renderKobo } from './kobo.js';
 import { readerActions, shelfBooks, shelfFilters } from './shelf.js';
 import { userDirectory, directoryLogos, bindSelection } from './account-import.js';
-import { importInbox } from './imports.js';
 import {showDeposits} from './deposits.js';
 import { updateServicesForm } from './spaces.js';
 import { returnFromPlex } from './plex.js';
-import { communityView, hydrateCommunity, followingView, communityClick, finishPlexSetup, communitySubmit, changeServerProvider, accountPayload, directoryServer, roleName, setServerLabels } from './community.js';
+import { communityView, hydrateCommunity, communityClick, finishPlexSetup, communitySubmit, changeServerProvider, accountPayload, directoryServer, setServerLabels } from './community.js';
 import { detailByline, localSummary, showSummary } from './summary.js';
 import { displayKind, transportFormat, matchesFormat, applyArchiveLabels, archiveEvidence } from './media.js';
 import { followChanges } from './live.js';
 import { libraryActions, mailPreference } from './book-delivery.js';
-import { sourceLayout, reviewFile, distantCheck } from './selection.js';
-import {fileScopes, initialScope, searchTabs, prepareOffers, offersHTML, offersList, filesPage} from './file-search.js';
+import { sourceLayout, reviewFile } from './selection.js';
+import {fileScopes, initialScope, searchTabs, prepareOffers, offersHTML, offersList, filesPage, expandOffers} from './file-search.js';
 import { languageCode, languageNames, inLanguage } from './languages.js';
 import { completeLibraryURL } from './library-url.js';
 import {
   discoveryView,
-  discoveryForm,
+  prepareDiscovery,
   guestLanguage,
   localPreferences,
   moveRow,
@@ -77,9 +69,9 @@ import {
   languageSelect,
   languageHelp,
 } from './discovery.js';
-import { torrentForm, changeTorrentClient, settingsPayload, updateReaderLogin, refreshLibraryPicker, shelfFields, shelfValues } from './settings.js';
+import { changeTorrentClient, settingsPayload, updateReaderLogin, refreshLibraryPicker, shelfFields, shelfValues } from './settings.js';
 import { smtpHostError, updateSender } from './smtp.js';
-import { profileHead, preview, preparePhoto, profilePayload, unread, activityView, accountRemoval } from './personal.js';
+import { profileCounts, preview, preparePhoto, profilePayload, unread, paintActivity } from './personal.js';
 
 const modal = $('#modal'),
   box = $('#content'),
@@ -114,32 +106,15 @@ let discoveryTimer;
 const readingLanguage = () => state.discovery?.language || 'any';
 const languageLabel = (lang) => languageNames[languageCode(lang)] || lang;
 let slides = [], slideSignature = '';
-let shelfTab='favorites';
+let shelfTab='favorites', koboPage=0;
 const hasShelf=()=>state.shelfEnabled || state.kobo?.linked;
 const shelfAccessible=tab=>tab==='kobo' ? state.kobo?.linked : state.shelfEnabled || ['favorites','alerts'].includes(tab);
 let virtualCollection='';
 // Shuffle once per page load. Refreshes from the queue must leave the current book in place.
-const nav = {
-  home: [tr('Découvrir'), 'Compass'],
-  library: [tr('Bibliothèque'), 'LibraryBig'],
-  series: [tr('Séries'), 'BookCopy'],
-  favorites: [tr('Mes favoris'), 'Bookmark'],
-  requests: [tr('Demandes'), 'ClipboardList'],
-  queue: [tr('Téléchargements'), 'Download'],
-  issues: [tr('Signalements'), 'CircleAlert'],
-};
-const inbox=importInbox();
+let inbox, connectionsView;
 const communityPage=id=>id==='imports'||id==='community';
-const manage = { admin: [tr('Vue d’ensemble'), 'LayoutGrid'], community: [tr('Communauté'), 'Users'], imports: [tr('À importer'), 'Inbox'], services: [tr('Connexions'), 'Link2'], users: [tr('Utilisateurs'), 'Users'] };
-const colors = {
-  'Science-fiction': '#8080cf',
-  Roman: '#e7925f',
-  Thriller: '#438c91',
-  Fantastique: '#d07792',
-  Aventure: '#66a27b',
-  Jeunesse: '#e7b045',
-  Romance: '#cb7278',
-};
+const managedPage=id=>['admin','community','imports','services','users'].includes(id);
+const genres=['Science-fiction','Roman','Thriller','Fantastique','Aventure','Jeunesse','Romance'];
 const theme = () => document.documentElement.dataset.theme;
 document.documentElement.dataset.theme = localStorage.getItem('theme') || 'light';
 
@@ -193,12 +168,13 @@ function connect() {
     online: live, refresh, report,
     sync: () => communityPage(route) || (route === 'services' || route === 'admin') && state.user?.admin,
     fullActivity: () => communityPage(route) || (route === 'requests' && state.following?.length) || state.community?.reception?.length,
-    activity: () => api('activity'),
-    onActivity({requests,requestTotals,requestActivity}) {
-      if (requestActivity.seen !== state.profile?.seen) return refresh().catch(report);
+    activity: () => api('activity?lang='+interfaceLanguage+'&'+taskQuery(route,tab,taskIndex,taskFocus)),
+    onActivity({requests,requestTotals,requestActivity,taskPage}) {
+      if (requestActivity.seen !== state.profile?.seen || requestTotals.grimmoryWarning !== state.requestTotals?.grimmoryWarning) return refresh().catch(report);
       state.requestActivity = requestActivity;
       state.requestTotals = requestTotals;
       state.requests = requests;
+      state.taskPage = taskPage;
       for (const section of ['requests','queue']) {
         const count=requestTotals[section];
         const badge = $(`#side .navItem[data-id="${section}"] .count`);
@@ -215,17 +191,27 @@ function refresh() {
 }
 async function refreshState(no) {
   const previous = state.libraryVersion;
+  const activeAccount = modal.account?.id;
   const data = await api(
     'state?lang=' + guestLanguage() + (previous ? '&libraryVersion=' + encodeURIComponent(previous) : '') +
       (state.volumeVersion ? '&volumeVersion='+encodeURIComponent(state.volumeVersion) : '') +
-      '&forms=lazy&guideVersion=' + encodeURIComponent(state.guideVersion || '') +
+      '&archiveVersion=' + encodeURIComponent(state.archiveVersion || '') +
+      '&'+taskQuery(route,tab,taskIndex,taskFocus)+'&forms=lazy&directory=lazy&policy=display&imports=lazy&issues=brief' + (activeAccount?'&activeAccount='+encodeURIComponent(activeAccount):'') +
+      '&connectors=cards&guides=inline&guideVersion=' + encodeURIComponent(state.guideVersion || '') +
+      '&homeVersion=' + encodeURIComponent(state.homeVersion || '') +
+      '&pendingVersion=' + encodeURIComponent(state.pendingVersion || '') +
+      '&menuVersion=' + encodeURIComponent(state.menuVersion || '') +
       '&overviewVersion=' + encodeURIComponent(state.overviewVersion || '') +
       '&connectorVersion=' + encodeURIComponent(state.connectorVersion || '') +
-      '&communityVersion=' + (route==='community'?encodeURIComponent(state.communityVersion||''):'brief')
+      '&team=dialogs&communityVersion=' + (route==='community'?encodeURIComponent(state.communityVersion||''):'brief')
   );
   // A live update can supersede the reload after a save. Its caller still
   // needs to wait for the newest state before reopening a settings form.
   if (no !== refreshNo) return latestRefresh;
+  // A directory refresh can start before a dialog opens. Request the new
+  // account's authority before treating a missing record as revoked.
+  if (modal.open && modal.account && activeAccount !== modal.account.id &&
+      data.user?.admin && data.user.id === state.user?.id) return refresh();
   if ((data.profile?.interfaceLanguage || data.defaultInterfaceLanguage || 'fr') !== interfaceLanguage && !modal.open) {
     location.reload();
     return;
@@ -234,6 +220,14 @@ async function refreshState(no) {
   if (data.connectionGuides || !data.guideVersion) setConnectionGuides(data.connectionGuides);
   updates?.invalidate();
   const changed = state.user?.id !== data.user?.id;
+  if(!changed && data.homeVersion && state.homeVersion===data.homeVersion){
+    data.catalogue=state.catalogue;
+    data.discovery=state.discovery;
+    data.highlights=state.highlights;
+  }
+  if(!changed && data.pendingVersion && state.pendingVersion===data.pendingVersion)data.pending=state.pending;
+  else pending=pendingLookup(data.pending||[]);
+  if(!changed && data.menuVersion && state.menuVersion===data.menuVersion)data.menu=state.menu;
   if(!changed && data.connectorVersion && state.connectorVersion===data.connectorVersion && !data.services){
     data.services=state.services;
     data.destinations=state.destinations;
@@ -243,7 +237,7 @@ async function refreshState(no) {
   if(!changed && data.communityVersion && data.communityVersion===state.communityVersion)
     data.communityHTML=state.communityHTML;
   if (changed) closeReading();
-  const permissionsChanged = JSON.stringify(state.policy?.rules) !== JSON.stringify(data.policy?.rules) || state.user?.admin !== data.user?.admin;
+  const permissionsChanged = state.policy?.version !== data.policy?.version || state.user?.admin !== data.user?.admin;
   if (changed) {
     seriesList = [];
     seriesOptions = seriesDefaults();
@@ -251,10 +245,11 @@ async function refreshState(no) {
   seriesLoad++;
   const reuseLibrary = !changed && !!previous && data.libraryVersion === previous && !data.library;
   if (reuseLibrary) data.library = state.library;
+  if (reuseLibrary && data.archiveVersion && data.archiveVersion===state.archiveVersion && !data.archiveRelations)
+    data.archiveRelations=state.archiveRelations;
   const reuseVolumes=reuseLibrary && data.volumeVersion===state.volumeVersion && !data.libraryVolumes;
   if (reuseVolumes) {
     data.libraryVolumes=state.libraryVolumes;
-    data.requestCopies=state.requestCopies;
   }
   const languageChanged = state.discovery && readingLanguage() !== data.discovery?.language;
   if (changed || languageChanged || permissionsChanged) stopFileSearch();
@@ -276,9 +271,10 @@ async function refreshState(no) {
   modal.account?.checkAccess(state);
   if (state.requestOnly && fileView) stopFileSearch();
   setServerLabels(state.serverLabels);
-  if(changed || !state.community)inbox.reset();
+  if(changed || !state.community)inbox?.reset();
   if(communityPage(route)&&!state.community)route='home';
   if (changed || !shelfAccessible(shelfTab)) shelfTab='favorites';
+  if (changed || !state.kobo?.linked) koboPage=0;
   if (state.user && modal.open) updateThread().catch(report);
   if (state.profile) {
     const preferred = state.profile.theme;
@@ -306,9 +302,8 @@ async function refreshState(no) {
     ...(state.discovery?.books || []),
     ...state.catalogue,
     ...state.favorites,
-    ...[...(state.following||[]),...(state.shelf||[]),...(state.watches||[])].map(item=>item.book),
+    ...[...(state.shelf||[]),...(state.watches||[])].map(item=>item.book),
     ...(reuseLibrary ? [] : state.library.map((x) => x.book)),
-    ...state.requests.map((x) => x.book),
   ])
     books.set(b.id, b);
   if (changed) connect();
@@ -344,8 +339,7 @@ const ownCopy = (b, f) =>
   copies(b, f).find(
     (c) => c.origin === 'personal:' + state.user?.id || (state.user?.admin && c.origin === 'local' && !state.localCopies?.[f+':'+c.book.id])
   );
-const pending = (b, f) =>
-  state.pending.find((r) => r.format === f && sameWork(b,r));
+let pending=pendingLookup([]);
 const fmt = (b) =>
   format !== 'all' && b.formats.includes(transportFormat(format))
     ? transportFormat(format)
@@ -367,44 +361,32 @@ const formatSwitch = () => segments('format', { all: tr('Tous'), book: tr('Livre
 function shell() {
   const user = state.user;
   $('#vineCredit').hidden = !state.providers?.includes('comicvine') && ![...books.keys()].some(id=>String(id).startsWith('cv:'));
-  document.body.classList.toggle('adminView', !!manage[route] && (!!user?.admin || !!state.community));
-  const counts = {...state.requestTotals, ...state.navigationTotals};
-  const item = ([k, [name, glyph]]) =>
-    `<button data-action="nav" data-id="${k}" class="navItem ${k === route ? 'active' : ''}">${icon(glyph, 21)}${esc(name)}${Object.hasOwn(counts, k) ? `<span class="count">${counts[k] || ''}</span>` : ''}</button>`;
-  // Opening the live stream can refresh the sidebar while a reader is tabbing to the source offer.
-  const restoreSourceFocus = document.activeElement?.matches('#side .sourceLink');
-  $('#side').innerHTML =
-    localize`<div class="brandRow"><button class="brand" data-action="nav" data-id="home"><img src="/assets/mark.svg" alt="">Lectivane</button>${ib('menu', tr('Fermer le menu'), 'X', 'hideWide')}</div>
-    <div class="sideScroll">
-      <nav>${Object.entries(nav).filter(([id]) => (id!=='queue'||user?.admin) && (!['issues', 'series'].includes(id) || user)).map(pair=>item(pair[0]==='favorites' && hasShelf() ? ['favorites',[tr('Mon étagère'),'Bookmark']] : pair[0]==='requests' && !user?.admin?['requests',[tr('Mes demandes'),'ClipboardList']]:pair)).join('')}</nav>
-      ${(user?.admin || state.community) ? localize`<div class="genres admin"><h3>Administration</h3>${Object.entries(manage).filter(([k])=>communityPage(k)?!!state.community:!!user?.admin).map(item).join('')}</div>` : ''}
-      <div class="genres genreShortcuts"><h3>Genres</h3>${Object.entries(colors)
-        .slice(0, 5)
-        .map(
-          ([g, c]) =>
-            `<button class="navItem ${genre === g ? 'chosen' : ''}" data-action="genre" ${dataId(g)}><i style="background:${c}"></i>${esc(tr(g))}</button>`
-        )
-        .join('')}
-        <button class="navItem more" data-action="genres">${icon('LayoutGrid',18)}<span>${genre?esc(tr(genre)):tr('Tous les genres')}</span> ${icon('ChevronRight', 16)}</button>
-      </div>
-    </div>
-    <div class="sideFoot">
-      ${button('settings', tr('Paramètres'), 'Settings', 'navItem')}
-      <div class="live">
-        <i></i><span id="serverText">${document.body.classList.contains('offline') ? tr('Reconnexion…') : tr('Serveur en ligne')}</span>
-        ${state.version ? localize`<small class="appVersion" title="Version de Lectivane">v${esc(state.version)}</small>` : ''}
-      </div>
-      <a class="sourceLink" href="/licence?lang=${interfaceLanguage}" target="_blank" rel="noopener noreferrer">${esc(tr('Licence et code source'))} ${icon('ExternalLink', 13)}</a>
-    </div>`;
-  if (restoreSourceFocus) $('#side .sourceLink').focus({preventScroll:true});
-  $('#account').innerHTML =
-    `${ib('theme', theme() === 'dark' ? tr('Mode clair') : tr('Mode sombre'), theme() === 'dark' ? 'Sun' : 'Moon', 'theme')}
-    ${user ? ib('notifications', tr('Activité récente'), 'Bell', 'bell' + (unread(state) ? ' dot' : '')) : ''}
-    <span class="separator"></span>${
-      user
-        ? localize`<button class="profile" data-action="profile" aria-label="Mon profil">${avatar({ ...user, ...state.profile })}<span>${esc(state.profile?.displayName || user.name)}<small>${roleName(user)}</small></span>${icon('ChevronDown', 16)}</button>`
-        : localize`<a class="btn login" href="/connexion">${icon('UserRound', 18)} Se connecter</a>`
-    }`;
+  document.body.classList.toggle('adminView',managedPage(route) && (!!user?.admin||!!state.community));
+  const counts={...state.requestTotals,...state.navigationTotals};
+  const side=$('#side');
+  if(side.view!==state.menu.side){
+    const focus=document.activeElement?.matches('#side .sourceLink');
+    side.innerHTML=side.view=state.menu.side;
+    if(focus)side.querySelector('.sourceLink').focus({preventScroll:true});
+  }
+  for(const link of side.querySelectorAll('.navItem[data-action=nav]')){
+    const id=link.dataset.id;
+    link.classList.toggle('active',id===route);
+    const count=link.querySelector('.count');
+    if(count)count.textContent=counts[id]||'';
+  }
+  for(const link of side.querySelectorAll('[data-action=genre]'))link.classList.toggle('chosen',link.dataset.id===genre);
+  side.querySelector('[data-action=genres] span').textContent=tr(genre||'Tous les genres');
+  $('#serverText').textContent=document.body.classList.contains('offline')?tr('Reconnexion…'):tr('Serveur en ligne');
+  const account=$('#account');
+  if(account.view!==state.menu.account||account.theme!==theme()||!account.hasChildNodes()){
+    account.view=state.menu.account;
+    account.theme=theme();
+    account.innerHTML=ib('theme',theme()==='dark'?tr('Mode clair'):tr('Mode sombre'),theme()==='dark'?'Sun':'Moon','theme')+
+      (user?ib('notifications',tr('Activité récente'),'Bell','bell'):'')+'<span class="separator"></span>'+
+      (state.menu.account||'<a class="btn login" href="/connexion">'+icon('UserRound',18)+esc(tr('Se connecter'))+'</a>');
+  }
+  account.querySelector('.bell')?.classList.toggle('dot',!!unread(state));
   $('#filters').classList.toggle(
     'applied',
     readingLanguage() !== 'any' || (!fileView && (!!genre || sorting !== 'default' || available || format !== 'all'))
@@ -518,7 +500,7 @@ function libraryTools() {
 function renderCollection() {
   const library = route === 'library',
     fav = route === 'favorites';
-  const groups=library?collections(state):[];
+  const groups=library && state.virtualCollections ? [...state.virtualCollections].sort((a,b)=>a.localeCompare(b)):[];
   if(!groups.includes(virtualCollection)) virtualCollection='';
   const base = library
     ? state.library.filter(({book})=>!virtualCollection || book.annotation?.collection===virtualCollection).map((r) => ({ ...r.book, formats: [r.format], preferred: r.format }))
@@ -542,7 +524,7 @@ function renderCollection() {
   }
   if (sorting === 'title') list.sort((a, b) => a.title.localeCompare(b.title, 'fr'));
   if (sorting === 'recent') list.sort((a, b) => (Number(b.year) || 0) - (Number(a.year) || 0));
-  const canFindFiles = !state.requestOnly && !library && !fav && !available && state.user && [...query].length >= 2 && Object.keys(fileScopes(state.policy?.rules)).length > 0;
+  const canFindFiles = !state.requestOnly && !library && !fav && !available && state.user && [...query].length >= 2 && state.policy.scopes.length > 0;
   const title = library
     ? tr('Bibliothèque')
     : fav
@@ -589,9 +571,9 @@ function rememberPage() {
   if(!navigationReady || fileView || document.body.hidden)return;
   const hash=pageLink({route,format,tab,shelfTab,seriesOptions,genre,sorting,available});
   const saved={user:state.user?.id,route,query:route==='browse'?query:'',search:route==='series'?seriesOptions.search:'',limit,
-    seriesLimit:seriesOptions.limit,id:route==='series'?seriesOptions.id:''};
+    seriesLimit:seriesOptions.limit,volumePage:seriesOptions.volumePage||0,id:route==='series'?seriesOptions.id:''};
   const old=history.state;
-  if(location.hash===hash && old && old.query===saved.query && old.search===saved.search && old.limit===limit && old.seriesLimit===saved.seriesLimit && old.user===saved.user)return;
+  if(location.hash===hash && old && old.query===saved.query && old.search===saved.search && old.limit===limit && old.seriesLimit===saved.seriesLimit && old.volumePage===saved.volumePage && old.user===saved.user)return;
   const push=old && old.user===saved.user && (old.route!==route || old.id!==saved.id || ['services','imports'].includes(route) && hash!==location.hash);
   history[push?'pushState':'replaceState'](saved,'',hash);
 }
@@ -606,7 +588,7 @@ function restorePage() {
       return;
     }
   }
-  const page=readPage(location.hash,state.user,Object.keys(colors));
+  const page=readPage(location.hash,state.user,genres);
   if(!page){navigate('home');return}
   const saved=history.state?.user===state.user?.id && history.state?.route===page.route?history.state:{};
   stopFileSearch();
@@ -615,10 +597,10 @@ function restorePage() {
   activeSearch?.abort();
   modal.close();
   document.body.classList.remove('menuOpen');
-  if(page.route!==route)inbox.reset();
+  if(page.route!==route)inbox?.reset();
   ({route,format,genre,available,sorting,shelfTab,tab}=page);
   if(!shelfAccessible(shelfTab))shelfTab='favorites';
-  seriesOptions={...seriesDefaults(),...page.series,search:saved.search||'',limit:saved.seriesLimit||36};
+  seriesOptions={...seriesDefaults(),...page.series,search:saved.search||'',limit:saved.seriesLimit||36,volumePage:saved.volumePage||0};
   limit=saved.limit||48;
   query=route==='browse'?saved.query||'':'';
   searchInput.value=query;
@@ -628,13 +610,77 @@ function restorePage() {
   render();
 }
 window.addEventListener('popstate',restorePage);
+// Keep admin-only code out of the reader's initial module graph.
+async function renderAdminView() {
+  const snapshot=state, view=route, section=tab;
+  const current=()=>snapshot===state && view===route && section===tab;
+  if (view==='services' && connectionsView) return connectionsView(box,state,tab);
+  if (view==='imports' && inbox) return inbox.render(box,state,tab);
+  if (!box.querySelector('#serviceQuery') || view!=='services')
+    box.innerHTML=localize('<p role="status">Chargement…</p>');
+  try {
+    if (view==='imports') {
+      const {importInbox}=await import('./imports.js');
+      if(!current()) return;
+      inbox??=importInbox(api,report);
+      await inbox.render(box,state,tab);
+    } else {
+      ({connectionsView}=await import('./connections.js'));
+      if(current()) connectionsView(box,state,tab);
+    }
+  } catch(error) {
+    if(!current()) return;
+    box.replaceChildren();
+    report(error);
+  }
+}
 let communityPending;
+let directoryLoad, importedOrigin, directoryTimer;
+function cancelDirectory(){
+  clearTimeout(directoryTimer);
+  directoryLoad?.abort();
+  directoryLoad=undefined;
+}
+function renderUsers(page,delay=0) {
+  cancelDirectory();
+  const snapshot=state,controller=directoryLoad=new AbortController();
+  const current=()=>!controller.signal.aborted && snapshot===state && route==='users';
+  const search=box.querySelector('#directorySearch');
+  const query=importedOrigin?'':search?.value||'';
+  const origin=importedOrigin||box.querySelector('#directorySource')?.value||'all';
+  const version=importedOrigin?undefined:search?.dataset.version;
+  const body={query,origin,version,page:page??(importedOrigin?0:Number(search?.dataset.page||0))};
+  if (!search) box.innerHTML=localize('<p role="status">Chargement…</p>');
+  directoryTimer=setTimeout(async()=>{
+    if(!current())return;
+    try {
+      const result=await api('forms/users',body,controller.signal);
+      if(!current() || (search && !importedOrigin && search.value!==query))return;
+      if (result.version!==version && result.account===snapshot.user.id) {
+        userDirectory(box,result,query,renderUsers);
+        box.querySelector('#directorySearch').dataset.version=result.version;
+      }
+      importedOrigin=undefined;
+    } catch (error) {
+      if(!current())return;
+      box.replaceChildren();
+      report(error);
+    }
+  },delay);
+}
 function render() {
+  if(route!=='imports')inbox?.reset();
+  taskLoad?.abort();
+  issueLoad?.abort();
   searchObserver?.disconnect();
   searchObserver=undefined;
+  if(route!=='users') {
+    cancelDirectory();
+    importedOrigin=undefined;
+  }
   rememberPage();
-  document.title = `${nav[route]?.[0] || manage[route]?.[0] || tr('Catalogue')} · Lectivane`;
-  if (route === 'favorites' && hasShelf()) document.title = tr('Mon étagère · Lectivane');
+  const heading=[...$('#side').querySelectorAll('.navItem[data-action=nav]')].find(link=>link.dataset.id===route);
+  document.title=(heading?.dataset.title||tr('Catalogue'))+' · Lectivane';
   if (route==='favorites' && shelfTab==='reading' && state.shelfEnabled) {
     box.innerHTML=pageTitle(tr('Mon étagère'))+shelfFilters(state,shelfTab)+'<section class="readingShelf" aria-live="polite"></section>';
     renderReadings(box.querySelector('.readingShelf'),{api,getState:()=>state,report}).catch(report);
@@ -642,12 +688,12 @@ function render() {
   }
   if (route==='favorites' && shelfTab==='kobo' && state.kobo?.linked) {
     box.innerHTML=pageTitle(tr('Mon étagère'))+shelfFilters(state,shelfTab)+'<section class="koboShelf"></section>';
-    renderKobo(box.querySelector('.koboShelf'),{api,books,device:state.kobo}).catch(report);
+    renderKobo(box.querySelector('.koboShelf'),{api,books,page:koboPage,onPage:index=>{koboPage=index;}}).catch(report);
     return;
   }
   if (route === 'browse' && fileView) {
     document.title = tr('Fichiers à télécharger · Lectivane');
-    box.innerHTML = filesPage(fileView, fileScopes(state.policy?.rules), state.user.admin, readingLanguage());
+    box.innerHTML = filesPage(fileView, fileScopes(state.policy), readingLanguage());
     return;
   }
   if (route === 'home') {
@@ -657,15 +703,15 @@ function render() {
         ? discoveryView(state, format, formatSwitch(), card, expanded, recentLimit)
         : titleLine(tr('Sélection Lectivane'), formatSwitch()) + grid(state.catalogue));
   } else if (['library', 'favorites', 'browse'].includes(route)) renderCollection();
-  else if (['requests', 'queue'].includes(route)) renderRequests();
-  else if (route === 'issues') box.innerHTML = issuesView(state, tab);
+  else if (['requests', 'queue'].includes(route)) renderRequests().catch(report);
+  else if (route === 'issues') renderIssues().catch(report);
   else if (route === 'series') loadSeries().catch(report);
   else if (route === 'admin') {
     box.innerHTML=state.overviewHTML || '';
     const next=box.querySelector('time[data-next]');
     if(next) next.textContent=date(Number(next.dataset.next));
   }
-  else if (route === 'imports') inbox.render(box,state,tab);
+  else if (route === 'imports' || route === 'services') renderAdminView().catch(report);
   else if (route === 'community') {
     if (!state.communityHTML) {
       box.innerHTML=localize('<p role="status">Chargement…</p>');
@@ -676,20 +722,22 @@ function render() {
     box.innerHTML=communityView(state,tab);
     hydrateCommunity(box,tab,previousSource);
   }
-  else if (route === 'users') userDirectory(box,state);
-  else if (route === 'services') connectionsView(box, state, tab);
+  else if (route === 'users') renderUsers();
 }
 const seriesDefaults = () => ({ id: '', search: '', filter:'all', f:'all', onlyMissing:false, limit:36 });
 let seriesList = [], seriesOptions = seriesDefaults(), seriesLoad = 0;
-const seriesById = id => seriesList.find(s => s.id === id) || seriesList.find(s=>s.aliases?.some(a=>a.id===id));
+const seriesById = id => seriesList.find(s => s.id === id) || seriesList.find(s=>s.aliases?.includes(id));
+function seriesIndex(data) {
+  return data.series.map(s=>({...s,search:norm(s.search)}));
+}
 let seriesRead;
 async function ensureSeries(){
   if (!state.user || seriesList.length) return;
   const generation=seriesLoad;
-  if (!seriesRead || seriesRead.generation!==generation) seriesRead={generation,promise:api('series')};
+  if (!seriesRead || seriesRead.generation!==generation) seriesRead={generation,promise:api('series?view=index')};
   try {
     const data=await seriesRead.promise;
-    if(generation===seriesLoad) seriesList=data.series;
+    if(generation===seriesLoad) seriesList=seriesIndex(data);
   } finally { if(seriesRead?.generation===generation) seriesRead=null; }
 }
 const linkFor = id => state.seriesLinks?.find(v => v.bookId === id);
@@ -700,18 +748,15 @@ async function updateSeries(s, force = false) {
   const key = seriesKey(s);
   if (seriesUpdates.get(key)?.busy) return;
   seriesUpdates.set(key,{busy:true});
-  drawSeries();
+  showEnrichment(s);
   try {
-    const updated = await api('series/enrich',{id:s.id,force});
-    const current = seriesById(s.id);
-    if (current && seriesKey(current) === key)
-      seriesList = seriesList.map(v => v.id === s.id ? updated : v);
-    seriesUpdates.delete(key);
+    await api('series/enrich',{id:s.id,force});
+    seriesUpdates.set(key,{retry:Date.now()+60000});
     if (route==='series' && seriesOptions.id===s.id) {await loadSeries();return;}
   } catch (e) {
     seriesUpdates.set(key,{error:e.message, retry:Date.now()+60000});
   }
-  if (route === 'series' && state.user && seriesOptions.id === s.id) drawSeries();
+  showEnrichment(s);
 }
 async function watchSeriesBatch(job) {
   clearTimeout(seriesBatchTimer);
@@ -726,31 +771,50 @@ async function watchSeriesBatch(job) {
     if (job.active) seriesBatchTimer = setTimeout(() => watchSeriesBatch(),4000);
   } catch (e) { toast(e.message); }
 }
+function showEnrichment(s) {
+  if(route!=='series' || !state.user || seriesOptions.id!==s.id)return;
+  const pending=seriesUpdates.get(seriesKey(s));
+  const status=box.querySelector('[data-enrichment]');
+  if(status && (pending?.busy || pending?.error))status.textContent=pending.error||tr('Recherche des éditions…');
+  const reload=box.querySelector('[data-action=seriesRefresh]');
+  if(reload)reload.disabled=!!pending?.busy;
+}
 function drawSeries() {
   rememberPage();
+  if(seriesOptions.id)return loadSeries(false);
+  seriesLoad++;
   const active = document.activeElement?.id === 'seriesSearch' && document.activeElement;
-  const s = state.seriesProvider && seriesById(seriesOptions.id);
-  const pending = s && seriesUpdates.get(seriesKey(s));
-  if (s && !pending?.busy && !(pending?.retry > Date.now()) && !(s.metadata?.retry > Date.now())) {
-    void updateSeries(s);
-    return;
-  }
-  box.innerHTML = seriesView(seriesList,{...seriesOptions,...pending},state,books);
+  box.innerHTML = seriesView(seriesList,seriesOptions,state);
   const search = $('#seriesSearch');
   if (active && search) {
     search.focus({preventScroll:true});
     search.setSelectionRange(active.selectionStart,active.selectionEnd);
   }
 }
-async function loadSeries() {
-  const n = ++seriesLoad;
+let seriesController;
+async function loadSeries(index=true) {
+  const n=++seriesLoad;
+  seriesController?.abort();
+  const controller=seriesController=new AbortController();
   if (!box.querySelector('.seriesView')) box.innerHTML = pageTitle(tr('Séries'))+localize('<p class="muted" role="status">Lecture des séries…</p>');
+  const {id,f,onlyMissing,volumePage}=seriesOptions;
+  const params=new URLSearchParams({view:index?'index':'volumes',id,format:f==='audio'?'audio':'book',only:onlyMissing?'missing':'all',page:volumePage||0});
   try {
-    const data = await api('series');
-    if (n !== seriesLoad || route !== 'series') return;
-    seriesList = data.series;
-    if (seriesOptions.id && seriesById(seriesOptions.id)) seriesOptions.id=seriesById(seriesOptions.id).id;
-    if (seriesOptions.id && !seriesById(seriesOptions.id)) {
+    const data=await api('series?'+params,undefined,controller.signal);
+    if(n!==seriesLoad||route!=='series'||state.user?.id!==data.account)return;
+    if(index)seriesList=seriesIndex(data);
+    const s=data.detail&&seriesById(data.detail.id);
+    if(s){
+      seriesOptions.id=s.id;
+      seriesOptions.volumePage=data.detail.page;
+      paintVolumes(box,data.detail,books);
+      rememberPage();
+      const pending=seriesUpdates.get(seriesKey(s));
+      if(state.seriesProvider&&!pending?.busy&&!(pending?.retry>Date.now())&&!(s.retry>Date.now()))void updateSeries(s);
+      else showEnrichment(s);
+      return;
+    }
+    if (id) {
       seriesOptions.id = '';
       toast(tr('Série absente du catalogue. Ajoutez le titre à vos favoris pour la suivre.'));
     }
@@ -763,8 +827,7 @@ async function loadSeries() {
 }
 function bookSeries(b, f) {
   if (!state.user) return '';
-  const series=seriesList.find(s=>s.volumes.some(v=>v.copies?.[f]?.id===b.id));
-  const link = linkFor(b.id) || (series && {id:series.id,name:series.name,number:series.volumes.find(v=>v.copies?.[f]?.id===b.id).number});
+  const link=linkFor(b.id)||copies.series(b.id,f);
   const name = link?.name || b.seriesName;
   const number = link?.number ?? b.seriesNumber;
   return `<div class="bookSeries">
@@ -779,8 +842,50 @@ box.addEventListener('input',e => {
   rememberPage();
   $('#seriesResults').innerHTML = seriesResults(seriesList,seriesOptions);
 });
-function renderRequests() {
-  renderWithActions(requestsView(state, route === 'queue', tab) + (route==='requests'&&tab==='all'?followingView(state):''));
+let taskIndex=0,taskFocus,taskLoad;
+async function renderRequests() {
+  const snapshot=state, currentRoute=route, currentTab=tab, rows=state.requests;
+  let page=state.taskPage;
+  let list=rows;
+  const previous=box.querySelector('.taskList');
+  if(!page || page.route!==route || page.tab!==tab || page.index!==taskIndex || taskFocus){
+    const loading=taskLoad=new AbortController();
+    const current=()=>!loading.signal.aborted && state===snapshot && route===currentRoute && tab===currentTab && state.requests===rows;
+    if(!previous)box.innerHTML=localize('<p role="status">Chargement…</p>');
+    try{
+      const data=await api('activity?lang='+interfaceLanguage+'&'+taskQuery(route,tab,taskIndex,taskFocus),undefined,loading.signal);
+      if(!current())return;
+      page=data.taskPage;
+      list=data.requests;
+      if(!page || page.account!==state.user?.id) return refresh();
+      state.taskPage=page;
+      state.requests=list;
+      state.requestTotals=data.requestTotals;
+    } catch(error) {
+      if(current()){
+        box.innerHTML='<p role="alert">'+esc(error.message)+'</p>';
+        report(error);
+      }
+      return;
+    }
+  }
+  if(page.account!==state.user?.id)return;
+  taskIndex=page.index;
+  tab=page.tab;
+  const focused=taskFocus;
+  taskFocus=undefined;
+  const tabFocus=box.querySelector('.segments button:focus');
+  for(const row of list) books.set(row.book.id,row.book);
+  for(const book of page.followed||[]) books.set(book.id,book);
+  renderWithActions(page.html);
+  paintTasks(box,list);
+  if(tabFocus)box.querySelector('.segments [aria-pressed="true"]')?.focus({preventScroll:true});
+  if(focused) {
+    const item=box.querySelector(`[data-task="${Number(focused)}"]`);
+    item?.classList.add('focused');
+    item?.focus({preventScroll:true});
+    item?.scrollIntoView({block:'center'});
+  }
 }
 function renderWithActions(html) {
   // Live updates may rebuild the library or request cards during keyboard navigation.
@@ -799,15 +904,18 @@ function renderWithActions(html) {
     (option || menu.querySelector('summary')).focus({ preventScroll: true });
   }
 }
-function navigate(id, initialTab = 'all') {
+function navigate(id, initialTab = 'all', focusRequest) {
+  taskIndex=0;
+  taskFocus=focusRequest;
+  issueIndex=0;
   if(id==='queue'&&!state.user?.admin) id='requests';
   stopFileSearch();
   limit = 48;
   document.body.classList.remove('menuOpen');
   if (!['home', 'browse'].includes(id) && !state.user) return login(() => navigate(id));
-  if (communityPage(id) ? !state.community : manage[id] && !state.user.admin) return;
+  if (communityPage(id) ? !state.community : managedPage(id) && !state.user?.admin) return;
   modal.close();
-  if(route!==id) inbox.reset();
+  if(route!==id) inbox?.reset();
   route = id;
   genre = '';
   query = '';
@@ -836,7 +944,7 @@ function stopFileSearch() {
 async function findFiles(scope) {
   if (!state.user || state.requestOnly || route !== 'browse' || available) return;
   clearTimeout(debounce);
-  const scopes = fileScopes(state.policy?.rules);
+  const scopes = fileScopes(state.policy);
   if (!scope) scope = initialScope(scopes, format);
   if (!Object.hasOwn(scopes, scope)) return blocked();
   stopFileSearch();
@@ -847,7 +955,7 @@ async function findFiles(scope) {
   if (!view.pending) return;
   const params = scope === 'audio' ? {format:'audio'} : {format:'book',scope};
   try {
-    const data = await api('offers', {q, ...params}, view.controller.signal);
+    const data = await api('offers', {q, ...params, view:'cards'}, view.controller.signal);
     if (fileView !== view) return;
     view.result = prepareOffers({...data, q, format:params.format});
   } catch (e) {
@@ -920,15 +1028,13 @@ modal.addEventListener('close', () => {
     if (modal.account) { modal.account.dispose(); modal.replaceChildren(); }
   }
 });
-function openDialog(title, html, wide = false, service = '', importing = false) {
+function openDialog(title, html, wide = false, service = '') {
   modal.account?.dispose();
   stopSuggestions();
   previousResult = null;
   dialogVersion++;
   modal.className = wide ? 'wide' : '';
-  // The torrent form switches its own guide along with the active profile.
-  const guide = service && !['torrent','transmission'].includes(service) ? connectionGuide(service, importing) : '';
-  modal.innerHTML = `<div class="modalHead">${service ? serviceLogo(service) : ''}<h2 id="modalHeading">${esc(title)}</h2>${ib('close', tr('Fermer'), 'X')}</div>${guide}${html}<p class="danger" id="formError" role="alert"></p>`;
+  modal.innerHTML = `<div class="modalHead">${service ? serviceLogo(service) : ''}<h2 id="modalHeading">${esc(title)}</h2>${ib('close', tr('Fermer'), 'X')}</div>${html}<p class="danger" id="formError" role="alert"></p>`;
   updateReaderLogin(modal.querySelector('.readerLogin')?.closest('form'));
   modal.showModal();
   modal.scrollTop = 0;
@@ -971,13 +1077,8 @@ function login(next) {
     ${!state.setup && state.oidc?.enabled ? button('singleSignOn', state.oidc.label, 'ShieldCheck') : ''}</form>`
   );
 }
-const ruleFor = (f,b) => {
-  const rules=state.policy?.rules;
-  if(!b && f==='book' && Object.keys(printNames).some(k=>permission(rules,k)!=='deny') && permission(rules,'book')==='deny') return 'request';
-  return permission(rules,bookKind(f,b,state.classification));
-};
-const allowedFormats = () =>
-  Object.fromEntries(Object.entries(formatName).filter(([f]) => ruleFor(f) !== 'deny'));
+const ruleFor = (f,b) => permission(state.policy?.rules,bookKind(f,b,state.classification));
+const allowedFormats = () => Object.fromEntries(state.policy.formats.map(k=>[k,formatName[k]]));
 const blocked = () =>
   openDialog(
     tr('Demandes bloquées'),
@@ -1001,7 +1102,7 @@ function details(b, f) {
     requested = pending(b, f);
   const differentEdition = have && b.isbn && have.book.isbn && !copies(b,f).some(c=>c.book.isbn===b.isbn);
   const mode=ruleFor(f,b);
-  const transfer = !have && state.requests?.find(r=>r.bookNotice && r.book.id===b.id && r.format===f);
+  const transfer = !have && state.requests?.find(r=>r.bookNotice && (r.bookId||r.book?.id)===b.id && r.format===f);
   const recover = transfer?.canPickTorrent && mode!=='deny';
   const pack = transfer?.bookNotice==='pack';
   const suggest = state.user && state.prowlarr && !b.provisional && !recover && !have && !requested && mode !== 'deny';
@@ -1057,7 +1158,7 @@ function details(b, f) {
     </div>` : ''}
     ${transfer ? `<section class="packNote">
       <strong>${pack?tr('Tome repéré dans une intégrale'):tr('Transfert terminé · Copie en bibliothèque à vérifier')}</strong>
-      <small>${pack?tr('Plusieurs éditions sont possibles. Un administrateur doit confirmer le fichier.'):tr('Aucun fichier disponible ici pour le moment. ')+(transfer.imports.some(i=>i.status==='failed')?tr('Une livraison a échoué. '):'')+(recover?tr('Récupérez le fichier depuis qBittorrent sans relancer le torrent.'):tr('Un administrateur peut vérifier le transfert.'))}</small>
+      <small>${pack?tr('Plusieurs éditions sont possibles. Un administrateur doit confirmer le fichier.'):tr('Aucun fichier disponible ici pour le moment. ')+(transfer.deliveryFailed?tr('Une livraison a échoué. '):'')+(recover?tr('Récupérez le fichier depuis qBittorrent sans relancer le torrent.'):tr('Un administrateur peut vérifier le transfert.'))}</small>
       ${recover ? button('pickTorrent',tr('Choisir le fichier du tome'),'Download','primary',dataId(transfer.id)):''}
     </section>`:''}
     ${bookSeries(b,f)}
@@ -1115,12 +1216,6 @@ function details(b, f) {
   const summaryBox = modal.querySelector('.bookSummary');
   if (summaryBox) cancelSummary = showSummary(summaryBox, summary, record, api, state.summaryLanguage, !!state.user && !b.editionSource && !record.annotation?.description);
   const delivery = modal.querySelector('.copyActions');
-  const seriesBox=modal.querySelector('.bookSeries');
-  if(have && seriesBox && !seriesList.length){
-    void ensureSeries().then(()=>{
-      if(seriesBox.isConnected && seriesList.length) seriesBox.outerHTML=bookSeries(b,f);
-    }).catch(report);
-  }
   if (delivery) {
     copyLookup = new AbortController();
     void libraryActions(delivery, b, f, {
@@ -1164,23 +1259,53 @@ function manualRequestForm(title) {
   const initial=Object.hasOwn(allowed,preferred)?preferred:Object.keys(allowed)[0];
   return localize`<form data-form="request">
     ${field('title', tr('Titre'), 'text', title, 'required maxlength="250"')}${field('author', tr('Auteur'), 'text', '', 'required maxlength="200"')}
-    ${select('format', tr('Format'), allowed, initial)}<small>${modeSummary(state.policy.rules)}</small>${noteField}
+    ${select('format', tr('Format'), allowed, initial)}<small>${esc(state.policy.summary)}</small>${noteField}
     <div id="manualMail">${requestMail(initial)}</div>
     <label class="check confirmSearch"><input type="checkbox" name="searchConfirmed" required>
       <span>${state.requestOnly?tr('J’ai vérifié que ce titre est absent de la bibliothèque dans le format souhaité.'):tr('J’ai cherché ce titre dans la bibliothèque et dans « Fichiers à télécharger » sans le trouver dans le format souhaité.')}</span></label>
     ${submit(tr('Envoyer la demande'), 'Plus')}</form>`;
 }
+let issueIndex=0,issueLoad;
+async function renderIssues() {
+  const controller=issueLoad=new AbortController();
+  const current=()=>!controller.signal.aborted && route==='issues';
+  if(!box.querySelector('.issueList'))box.innerHTML=localize('<p role="status">Chargement…</p>');
+  try {
+    const params=new URLSearchParams({view:'list',filter:tab,page:issueIndex});
+    const page=await api('issues?'+params,undefined,controller.signal);
+    if(!current()||page.account!==state.user?.id)return;
+    issueIndex=page.index;
+    paintIssuePage(box,page);
+  } catch(error) {
+    if(current())box.innerHTML='<p role="alert">'+esc(error.message)+'</p>';
+  }
+}
+
 const issueById = (id) => state.issues.find(i => i.id === Number(id));
-async function openIssue(id) {
-  const item = issueById(id);
-  if (!item) return toast(tr('Ce signalement est indisponible.'));
+async function openIssue(id,op='',updated='') {
+  const title=op ? (op==='restore'?tr('Restaurer le signalement'):tr('Archiver le signalement')) : tr('Signalement n° ')+id;
+  openDialog(title,localize('<p role="status">Chargement…</p>'),!op);
+  const version=dialogVersion;
+  const query=new URLSearchParams(op?{view:'archive',op,updated}:{view:'thread',form:'open'});
+  let result;
+  try {
+    result=await api('issues/'+id+'?'+query);
+  }catch(error){
+    if(modal.open&&version===dialogVersion){modal.close();report(error)}
+    return;
+  }
+  const item=op?result:result.dialog;
+  if(!modal.open||version!==dialogVersion||item.account!==state.user?.id)return;
+  openDialog(title,item.html,!op);
+  paintIssue(modal,item);
+  if(op)return;
   const book = books.get(item.book.id);
   const link = book && state.links.some(l => l.id === item.origin) && copies(book, item.format)
     .some(c => c.origin === item.origin && c.book.id === book.id)
     ? originLink(book, item.format, item.origin) : '';
   const correction=item.category==='edition' ? editionActions(state,state.library.filter(c=>c.origin===item.origin && c.book.id===item.book.id && c.format===item.format),originName) : '';
-  openDialog(tr('Signalement n° ') + id, threadForm(item, link+correction), true);
-  await updateThread();
+  modal.querySelector('[data-issue-tools]').outerHTML=link+correction;
+  updateIssueView(modal.querySelector('[data-form="issue"]'),item,result);
 }
 async function updateThread() {
   const form = modal.querySelector('[data-form="issue"]');
@@ -1197,21 +1322,34 @@ async function updateThread() {
   updateIssueView(form,item,result);
 }
 let activityFilter = 'all',
-  activityLimit = 12;
+  activityPage = 0, activityLoad;
 function updateActivity() {
   const bell = $('#account .bell');
   if (bell) bell.classList.toggle('dot', !!unread(state));
   const list = $('#activityContent');
   if (!list || !modal.open || !state.user) return;
-  const focus = list.contains(document.activeElement) ? document.activeElement?.dataset : null;
-  const scroll = modal.scrollTop;
-  list.innerHTML = activityView(state, activityFilter, activityLimit);
-  if (focus?.action) {
-    const active=[...list.querySelectorAll('button:enabled')]
-      .find((el) => el.dataset.action === focus.action && el.dataset.id === focus.id);
-    (active || list.querySelector('[data-action=noticeSettings]'))?.focus({preventScroll:true});
-  }
-  modal.scrollTop = scroll;
+  activityLoad?.abort();
+  const controller=activityLoad=new AbortController();
+  const current=()=>!controller.signal.aborted && modal.open && list.isConnected && state.user?.id===account;
+  const account=state.user.id;
+  list.setAttribute('aria-busy','true');
+  if(!list.childElementCount)list.innerHTML=localize('<p role="status">Chargement…</p>');
+  api('activity?feed='+encodeURIComponent(activityFilter)+'&page='+activityPage,undefined,controller.signal).then(page=>{
+    if(!current()||page.account!==account)return;
+    const focus = list.contains(document.activeElement) ? document.activeElement?.dataset : null;
+    const scroll = modal.scrollTop;
+    activityPage=page.index;
+    list.dataset.latest=page.latest;
+    paintActivity(list,page);
+    if (focus?.action) {
+      const active=[...list.querySelectorAll('button:enabled')]
+        .find((el) => el.dataset.action === focus.action && el.dataset.id === focus.id);
+      (active || list.querySelector('[data-action=noticeSettings]'))?.focus({preventScroll:true});
+    }
+    modal.scrollTop = scroll;
+  }).catch(error=>{
+    if(current())list.innerHTML='<p role="alert">'+esc(error.message)+'</p>';
+  }).finally(()=>{if(current())list.removeAttribute('aria-busy')});
 }
 function selfForm(kind,title,focusMail=false) {
   return adminForm('self',title,kind==='profile',null,{service:'',params:[kind],setup:form=>{
@@ -1220,25 +1358,9 @@ function selfForm(kind,title,focusMail=false) {
 }
 function profile() {
   if (!state.user) return login();
-  const kobo=button('kobo-settings',state.kobo?.linked?tr('Ma Kobo'):tr('Associer ma Kobo'),'BookOpen');
-  if (state.user.proxy)
-    return openDialog(
-      tr('Mon profil'),
-      localize`${profileHead(state)}<p>Connexion par proxy. Déconnectez-vous auprès du fournisseur d’identité.</p><div class="stack">${button('personal', tr('Personnaliser mon profil'), 'UserRound')}${kobo}${button('personalMail', tr('Mon adresse de réception'), 'Mail')}${button('notifications', tr('Activité récente'), 'Bell')}${button('settings', tr('Paramètres'), 'Settings')}</div>${accountRemoval(state)}`
-    );
-  openDialog(
-    tr('Mon profil'),
-    `${profileHead(state)}
-    ${state.mail.address ? `<p>${esc(state.mail.address)} · ${state.mail.automatic ? tr('Envoi automatique') : tr('Envoi sur demande')}</p>` : ''}
-    ${state.mail.device ? `<p>Liseuse · ${esc(state.mail.device)}</p>` : ''}
-    <div class="stack">${button('personal', tr('Personnaliser mon profil'), 'UserRound')}${kobo}
-    ${button('notifications', tr('Activité récente'), 'Bell')}
-    ${state.profile?.canRename ? button('rename', tr('Changer mon identifiant'), 'Settings2') : ''}
-    ${button('security',tr('Double authentification'),'ShieldCheck')}
-    ${state.user.libraryProvider ? localize`<small>Connexion via ${esc(state.loginProviders?.find(p=>p.id===state.user.libraryProvider)?.name || state.user.libraryProvider)}. Modifiez le mot de passe dans votre bibliothèque.</small>` : state.user.oidcSession ? localize('<small>Session OpenID Connect. La déconnexion ferme cette session Lectivane.</small>') : button('changePass', tr('Modifier le mot de passe'), 'KeyRound')}
-    ${!state.user.libraryProvider && !state.user.oidcSession && (state.oidc.enabled || state.user.oidcManaged === 0) ? button('linkAccount', state.user.oidcManaged === 0 ? tr('Dissocier mon identité OIDC') : tr('Associer mon identité OIDC'), 'ShieldCheck') : ''}
-    ${button('settings', tr('Paramètres'), 'Settings')}${button('logout', tr('Se déconnecter'), 'LogOut')}</div>${accountRemoval(state)}`
-  );
+  openDialog(tr('Mon profil'),state.menu.profile);
+  const counters=profileCounts(state);
+  modal.querySelectorAll('.profileStats b').forEach((el,i)=>el.textContent=counters[i]);
 }
 function drawSelection(form) {
   renderSelection(form,state,books,readingLanguage());
@@ -1281,57 +1403,58 @@ function restoreDiscovery(draft) {
   draft.form.querySelector('.featureDisclosure summary').focus({preventScroll:true});
 }
 function settings() {
-  openDialog(
-    tr('Paramètres'),
-    localize`<div class="stack"><h3>Mes préférences</h3>${state.discovery ? button('discovery', tr('Découverte et langue'), 'Compass') : ''}
-    ${button('theme', theme() === 'dark' ? tr('Passer en mode clair') : tr('Passer en mode sombre'), theme() === 'dark' ? 'Sun' : 'Moon')}
-    ${state.user ? button('profile', tr('Mon profil'), 'UserRound') : button('login', state.setup ? tr('Créer le premier compte') : tr('Se connecter'), 'UserRound')}
-    ${state.user?.admin?localize('<h3>Serveur</h3>')+(state.canSetInterfaceDefault?button('interfaceDefault',tr('Langue par défaut du serveur'),'Languages'):'')+button('nav',tr('Administration'),'LayoutGrid','',dataId('admin'))+(state.discovery?button('defaultDiscovery',tr('Accueil par défaut du serveur'),'Compass'):'')+button('nav',tr('Connexions'),'Link2','',dataId('services'))+button('nav',tr('Utilisateurs'),'Users','',dataId('users')):''}</div>`
-  );
+  openDialog(tr('Paramètres'),state.menu.settings);
+  const dark=theme()==='dark';
+  modal.querySelector('[data-theme-control]').outerHTML=button('theme',dark?tr('Passer en mode clair'):tr('Passer en mode sombre'),dark?'Sun':'Moon');
 }
 function filters() {
   if (fileView) return openDialog(tr('Filtres des fichiers'), `<form data-form="fileFilters">
-    ${select('scope',tr('Type de fichier'),fileScopes(state.policy?.rules),fileView.scope)}
+    ${select('scope',tr('Type de fichier'),fileScopes(state.policy),fileView.scope)}
     ${languageSelect(readingLanguage())}${languageHelp}
     ${submit(tr('Appliquer les filtres'),'Check')}</form>`);
-  const genres = Object.fromEntries(Object.keys(colors).map((k) => [k, tr(k)]));
+  const options = Object.fromEntries(genres.map((k) => [k, tr(k)]));
   openDialog(
     tr('Filtres'),
     `<form data-form="filters">${select('format', tr('Format'), { all: tr('Tous les formats'), ...formatName, manga:tr('Manga'), bd:tr('Bande dessinée'), ...(unclassified()?{review:tr('À classer')}:{}) }, format)}
     ${state.discovery && ['home', 'browse'].includes(route) ? `<div class="languageField">${languageSelect(readingLanguage())}${languageHelp}</div>` : ''}
-    ${select('genre', tr('Genre'), { '': tr('Tous les genres'), ...genres }, genre)}
+    ${select('genre', tr('Genre'), { '': tr('Tous les genres'), ...options }, genre)}
     ${select('sort', tr('Trier par'), { default: tr('Pertinence'), title: tr('Titre de A à Z'), recent: tr('Année de parution décroissante') }, sorting)}
     ${state.user ? localize`<label class="check"><input type="checkbox" name="available" ${available ? 'checked' : ''}> Dans ma bibliothèque uniquement</label>` : ''}
     <div class="actions">${button('clear', tr('Réinitialiser'))}${submit(tr('Appliquer les filtres'), 'Check')}</div></form>`
   );
 }
 async function adminForm(id, title, wide = true, wrap = null, options = {}) {
-  const account = state.user.id, importing = id === 'destination';
-  const display = (html) => openDialog(title, html, wide, options.service ?? (wrap || id === 'mailTemplate' ? '' : id), importing);
+  const account = state.user?.id, importing = id === 'destination';
+  const display = (html) => openDialog(title, html, wide, options.service ?? (wrap || id === 'mailTemplate' ? '' : id));
   display(localize('<p role="status">Chargement…</p>'));
   const version = dialogVersion;
   const parts = importing ? [id,options.service] : [id,...(options.params || [])];
-  const path = 'forms/' + parts.map(encodeURIComponent).join('/') + (options.query?'?'+new URLSearchParams(options.query):'');
+  const params=new URLSearchParams(options.query);
+  if(options.service!=='' || (id==='space' && parts[1]==='new')) params.set('guides','inline');
+  const path='forms/' + parts.map(encodeURIComponent).join('/') + (params.size?'?'+params:'');
   const current = () => modal.open && version === dialogVersion && state.user?.id === account;
-  let result;
+  let result, editor;
   try {
-    result = await api(path);
+    const module = id==='mailTemplate' ? import('./mail-editor.js') :
+      id==='account' && options.open ? import('./account-center.js') : undefined;
+    [result,editor]=await Promise.all([api(path),module]);
   } catch (error) {
     if (!current()) return;
     display('');
     throw error;
   }
   if (!current()) return;
-  if (options.open) return options.open(result);
+  if (options.open) return options.open(result,editor);
   if(result.title) title=result.title;
-  display(wrap ? wrap(result.html) : result.html);
+  const fields=(result.guide || '')+result.html;
+  display(wrap ? wrap(fields) : fields);
   const form = modal.querySelector('form');
   if (options.setup) options.setup(form,result);
   refreshLibraryPicker(form);
   if (id === 'mailTemplate') {
     modal.classList.add('mailEditor');
     form.mailDefaults = result.defaults;
-    previewEditor(form,api);
+    editor.previewEditor(form,api);
   }
   if (id === 'smtp') updateSender(form);
   if (id === 'simulate') initializeSimulation(form,state,options.user);
@@ -1367,12 +1490,12 @@ async function adminForm(id, title, wide = true, wrap = null, options = {}) {
 }
 async function editService(id) {
   const item = state.services.find((s) => s.id === id);
-  const library = item.group === 'Bibliothèques';
+  const library = item.group === 'libraries';
   if (id === 'torrent') {
-    openDialog(item.name,localize('<p role="status">Chargement…</p>'),true,torrentLogoId(item.config.client));
+    openDialog(item.name,localize('<p role="status">Chargement…</p>'),true,item.logo || item.id);
     const version=dialogVersion;
-    const profiles=await api('torrent/setup');
-    if(modal.open && version===dialogVersion) openDialog(item.name,torrentForm(profiles),true,torrentLogoId(profiles.client));
+    const profiles=await api('torrent/setup?guides=inline');
+    if(modal.open && version===dialogVersion) openDialog(item.name,profiles.html,true,torrentLogoId(profiles.client));
     return;
   }
   return adminForm(id,item.name,library || ['hardcover','google','comicvine'].includes(id));
@@ -1475,7 +1598,7 @@ async function searchFiles(form) {
   const book = books.get(form.dataset.id);
   $('#results').innerHTML = localize`<div class="loading">${icon('LoaderCircle', 17)} Recherche des fichiers…</div>`;
   try {
-    const result = await api('offers', { id: book?.id, q, format });
+    const result = await api('offers', { id: book?.id, q, format, view:'cards' });
     if (no === currentSearch && form.isConnected) showOffers({ ...result, book, q, format });
   } catch (e) {
     if (no === currentSearch && form.isConnected) {
@@ -1486,7 +1609,7 @@ async function searchFiles(form) {
 }
 function showOffers(data) {
   selection = prepareOffers(data);
-  $('#results').innerHTML = offersHTML(selection, state.user.admin);
+  $('#results').innerHTML = offersHTML(selection);
 }
 function filterFileList(el, reset = false) {
   const panel = el.closest('.sourceWork');
@@ -1495,11 +1618,12 @@ function filterFileList(el, reset = false) {
   const data = inline ? fileView?.result : selection;
   if (!data) return;
   data.filters = {};
+  data.limit = 0;
   for (const select of panel.querySelectorAll('.offerFilters select')) {
     if (reset) select.selectedIndex = 0;
     data.filters[select.name] = select.value;
   }
-  panel.querySelector('.offerList').innerHTML = offersList(data, state.user.admin, inline);
+  panel.querySelector('.offerList').innerHTML = offersList(data, inline);
   if (reset) panel.querySelector('select')?.focus();
 }
 document.addEventListener('change', e => {
@@ -1509,28 +1633,15 @@ document.addEventListener('change', e => {
 });
 let previousResult;
 function confirmOffer(ticket, request, proposal = false, results = selection) {
-  const file = proposal
-    ? { name: request.proposal, source: request.source, direct: true, distant:request.distantProposal }
-    : [...results.rows, ...(results.distant||[])].find((row) => row.ticket === ticket);
-  if (!file) throw new Error(tr('Résultat expiré. Relancez la recherche.'));
-  const book = request ? request.book : results.book;
-  const approving=request && (state.user.admin || request.managerReview);
-  const label = approving && request.status === 'pending' ? tr('Approuver et lancer') : approving ? tr('Lancer le transfert') : file.direct ? tr('Télécharger') : tr('Envoyer la demande');
-  const action = `<p>${approving || file.direct
-    ? tr('Après confirmation, ce fichier sera ajouté à la file de téléchargement.')
-    : tr('Ce fichier sera proposé à l’administrateur pour validation.')}</p>
-    <form data-form="${request ? 'start' : 'selectOffer'}" ${request ? dataId(request.id) : ''}>
-    ${proposal ? '<input type="hidden" name="proposal" value="1">' : `<input type="hidden" name="ticket" value="${esc(ticket)}">`}
-    ${book ? '' : field('title', tr('Titre'), 'text', file.title || results.q, 'required maxlength="300"') +
-      field('author', tr('Auteur'), 'text', file.author, 'required maxlength="250"')}
-    ${request || file.direct ? '' : noteField}
-    ${distantCheck(file)}
-    ${request ? '' : requestMail(results.format,book||file,file)}
-    ${submit(label, approving || file.direct ? 'Download' : 'Plus')}
-  </form>`;
-  const heading = approving || file.direct ? tr('Confirmer le transfert') : tr('Proposer ce fichier');
-  const needsClient = !file.enabled && !proposal && state.user.admin;
-  const content = reviewFile({ ...file, enabled: !needsClient }, book, action);
+  const template=proposal && modal.querySelector('[data-offer-proposal]');
+  const file=proposal && request
+    ? {name:request.proposal,source:sourceLabel[request.source],direct:true,requireAck:request.distantProposal,checkAuthor:request.proposalAuthor}
+    : results?.byTicket.get(ticket);
+  const view=template ? {heading:template.dataset.heading,html:template.innerHTML} : results?.forms?.[file?.mode];
+  if (!file || !view || (proposal && !template)) throw new Error(tr('Résultat expiré. Relancez la recherche.'));
+  const {heading}=view;
+  const book=request ? request.book : results.book;
+  const content=reviewFile(view,file,request?'':requestMail(results.format,book||file,file),results?.q);
   if (!book && !request) {
     openDialog(heading, `<div class="sourceWork"><div id="sourceReview">${content}</div></div>`, true);
     return;
@@ -1584,7 +1695,7 @@ async function loadReleases(id, q) {
   const no = ++currentSearch,
     version = dialogVersion;
   $('#results').innerHTML = localize`<div class="loading">${icon('LoaderCircle', 17)} Recherche des fichiers…</div>`;
-  const response = await api('requests/' + id + '/releases', { q });
+  const response = await api('requests/' + id + '/releases', { q, view:'cards' });
   if (no !== currentSearch || version !== dialogVersion || !modal.open) return;
   showOffers({ id, ...response, book: task(id)?.book });
 }
@@ -1654,16 +1765,32 @@ async function lookupVolume(form,refresh=false) {
     if(!controller.signal.aborted && form.isConnected) panel.textContent=e.message;
   }
 }
+async function openReview(){
+  const version=dialogVersion, account=state.user.id, page=route, wasOpen=modal.open;
+  const {showMCP}=await import('./mcp.js');
+  if(version===dialogVersion && page===route && account===state.user?.id && state.mcp && wasOpen===modal.open)
+    return showMCP(state,{api,openDialog,modal});
+}
 async function click(el) {
   const { action: a, id, format: f, ticket } = el.dataset;
   const b = books.get(id);
+  if(a==='kobo-page'){
+    koboPage=Number(id);
+    render();
+    return;
+  }
   if(a.startsWith('kobo-'))return koboClick(el,state,{api,adminForm,openDialog,modal,refresh,mutate,showShelf:()=>{
+    koboPage=0;
     shelfTab='kobo';
     navigate('favorites');
   }});
   if(a.startsWith('inbox-') && route==='imports')return inbox.click(el,box,state,tab,{openDialog,navigate});
   if(a.startsWith('cm-'))return communityClick(el,state,{api,openDialog,adminForm,mutate,navigate,toast,refresh,modal});
-  if(a.startsWith('mcp-')&&a!=='mcp-off')return reviewAction(el,state,{api,modal,refresh,toast});
+  if(a.startsWith('mcp-')&&a!=='mcp-off'){
+    const {reviewAction}=await import('./mcp.js');
+    if(el.isConnected && modal.open) return reviewAction(el,state,{api,modal,refresh,toast});
+    return;
+  }
   switch (a) {
     case 'source-check':
       updatePolicy(el.form,el.dataset.check);
@@ -1671,13 +1798,13 @@ async function click(el) {
       return;
     case 'deposits':return adminForm('deposits',tr('Importer dans Lectivane'),true,null,{service:'',setup:(_,data)=>showDeposits(data,{api,modal,refresh})});
     case 'mcp': {
-      if(route==='library')return showMCP(state,{api,openDialog,modal});
+      if(route==='library')return openReview();
       const version=dialogVersion, account=state.user.id, page=route;
-      const setup=await api('mcp/setup');
+      const [setup,{showConnector}]=await Promise.all([api('mcp/setup'),import('./mcp-setup.js')]);
       if(version===dialogVersion && page===route && account===state.user?.id && state.mcp) showConnector(setup,{modal,openDialog});
       return;
     }
-    case 'openAnalysis': return showMCP(state,{api,openDialog,modal});
+    case 'openAnalysis': return openReview();
     case 'mcp-off': return mutate('mcp/access',{mode:'off'},tr('Accès MCP désactivé'));
     case 'menu':
       document.body.classList.toggle('menuOpen');
@@ -1711,10 +1838,15 @@ async function click(el) {
     case 'seriesBack':
       if(a==='seriesOpen') seriesOptions.listFormat=seriesOptions.f;
       else if(seriesOptions.listFormat) seriesOptions.f=seriesOptions.listFormat;
-      Object.assign(seriesOptions,{id:id || '',onlyMissing:false,limit:36});
+      Object.assign(seriesOptions,{id:id || '',onlyMissing:false,volumePage:0,limit:36});
       if (f) seriesOptions.f = f;
       if (route !== 'series') navigate('series');
       else { modal.close(); drawSeries(); window.scrollTo(0,0); }
+      break;
+    case 'seriesVolumePage':
+      seriesOptions.volumePage=Number(id);
+      await drawSeries();
+      box.querySelector('.seriesTools')?.scrollIntoView({block:'start'});
       break;
     case 'seriesMedium':
     case 'seriesFormat':
@@ -1724,6 +1856,7 @@ async function click(el) {
       if (a === 'seriesFormat'||a==='seriesMedium') seriesOptions.f = id;
       if (a === 'seriesFilter') seriesOptions.filter = id;
       if (a === 'seriesMissing') seriesOptions.onlyMissing = id === 'missing';
+      seriesOptions.volumePage=0;
       seriesOptions.limit = a === 'seriesMore' ? seriesOptions.limit+48 : 36;
       drawSeries();
       break;
@@ -1805,7 +1938,7 @@ async function click(el) {
     case 'genres':
       openDialog(
         tr('Tous les genres'),
-        `<div class="stack">${Object.keys(colors)
+        `<div class="stack">${genres
           .map((g) => button('genre', tr(g), 'BookOpen', '', dataId(g)))
           .join('')}</div>`
       );
@@ -1871,7 +2004,19 @@ async function click(el) {
       render();
       $('.serviceNav [aria-pressed="true"]').focus({ preventScroll: true });
       break;
+    case 'issuePage':
+      issueIndex=Number(id);
+      render();
+      window.scrollTo(0,0);
+      break;
+    case 'taskPage':
+      taskIndex=Number(id);
+      render();
+      window.scrollTo(0,0);
+      break;
     case 'tab':
+      issueIndex=0;
+      taskIndex=0;
       tab = id;
       render();
       box.querySelector('.segments [aria-pressed="true"]')?.focus({ preventScroll: true });
@@ -1927,13 +2072,13 @@ async function click(el) {
     case 'defaultDiscovery':
       if(a==='defaultDiscovery'){
         return adminForm('home',tr('Accueil par défaut du serveur'),true,
-          html=>discoveryForm(state,true,html),{service:'',setup:form=>{
+          null,{service:'',query:{view:'layout'},setup:form=>{
+            prepareDiscovery(form,state);
             prepareHighlights(form);
             drawSelection(form);
           }});
       }
-      openDialog(tr('Découverte et langue'),discoveryForm(state,false),true);
-      break;
+      return adminForm('discovery',tr('Découverte et langue'),true,null,{service:'',setup:form=>prepareDiscovery(form,state)});
     case 'refreshRanking':
       await loadSelection(el.form,true);
       break;
@@ -1972,21 +2117,22 @@ async function click(el) {
       return selfForm('rename',tr('Changer mon identifiant'));
     case 'notifications':
       activityFilter = 'all';
-      activityLimit = 12;
+      activityPage = 0;
       openDialog(tr('Activité récente'), '<div id="activityContent"></div>', true);
       updateActivity();
       break;
     case 'activityFilter':
       activityFilter = id;
-      activityLimit = 12;
+      activityPage = 0;
       updateActivity();
       break;
-    case 'moreActivity':
-      activityLimit += 12;
+    case 'activityPage':
+      activityPage=Number(id);
+      modal.scrollTop=0;
       updateActivity();
       break;
     case 'readAll': {
-      const seen = Math.max(state.requestActivity.latest, state.inboxActivity.latest);
+      const seen = Number($('#activityContent')?.dataset.latest);
       if (seen) {
         await api('activity/read', { seen });
         await refresh();
@@ -1996,11 +2142,7 @@ async function click(el) {
     case 'activityItem': {
       const r = task(id);
       if (!r) break;
-      navigate(['pending', 'rejected', 'cancelled'].includes(r.status) ? 'requests' : 'queue');
-      const item = $(`[data-task="${r.id}"]`);
-      item?.classList.add('focused');
-      item?.focus({ preventScroll: true });
-      item?.scrollIntoView({ block: 'center' });
+      navigate(['pending', 'rejected', 'cancelled'].includes(r.status) ? 'requests' : 'queue','all',r.id);
       break;
     }
     case 'detail':
@@ -2061,9 +2203,8 @@ async function click(el) {
       await openIssue(id);
       break;
     case 'archiveIssue': {
-      const item=issueById(id), {op,updated}=el.dataset;
-      if (!item || !op) return toast(tr('Ce signalement est indisponible.'));
-      openDialog(op==='restore'?tr('Restaurer le signalement'):tr('Archiver le signalement'), issueArchiveForm({...item,archiveAction:op,updated}));
+      const {op,updated}=el.dataset;
+      if(op) await openIssue(id,op,updated);
       break;
     }
     case 'shelfTab':
@@ -2132,7 +2273,8 @@ async function click(el) {
     case 'newUser':
       return adminForm('account',tr('Ajouter un compte'),true,null,{service:'',params:['new']});
     case 'editUser': {
-      const u = state.users.find((u) => u.id === Number(id));
+      const u=modal.account?.passwordTarget();
+      if(!u || u.id!==Number(id)) return;
       openDialog(
         u.name,
         localize`<form data-form="editUser" ${dataId(id)}>${field('password',tr('Nouveau mot de passe'),'password','','required autocomplete="new-password" minlength="10" maxlength="256"')}<small>Enregistrer ces changements fermera les sessions actuelles du compte.</small>${submit(tr('Enregistrer'))}</form>${resetByMailForm(u,state.mail)}`
@@ -2166,7 +2308,7 @@ async function click(el) {
     case 'coverCache':
     case 'coverPreview': {
       const current = dialogVersion, preview = a === 'coverPreview';
-      const {html} = await api('cover-cache', {action:'preview',view:preview?'confirm':'settings'});
+      const [{html},{showCoverCache}]=await Promise.all([api('cover-cache', {action:'preview',view:preview?'confirm':'settings'}),import('./cover-cache.js')]);
       if (current !== dialogVersion || preview && !modal.open) break;
       showCoverCache(modal,openDialog,preview ? tr('Vider le cache des jaquettes ?') : tr('Cache des jaquettes'),html);
       break;
@@ -2254,7 +2396,7 @@ async function click(el) {
       openDialog(title,localize('<p role="status">Lecture des fichiers terminés dans qBittorrent…</p>'));
       const version=dialogVersion;
       try {
-        const {html}=await api('torrent/files?view=choice&request='+r.id);
+        const [{html},{showFileSizes}]=await Promise.all([api('torrent/files?view=choice&request='+r.id),import('./cover-cache.js')]);
         if(modal.open && version===dialogVersion) {
           openDialog(title,html,true);
           showFileSizes(modal);
@@ -2267,7 +2409,7 @@ async function click(el) {
     case 'storage': {
       openDialog(tr('Faire de la place'),localize`<p role="status">Vérification en cours…</p>`);
       const version=dialogVersion;
-      const {html}=await api('library/space?view=form');
+      const [{html},{showFileSizes}]=await Promise.all([api('library/space?view=form'),import('./cover-cache.js')]);
       if(version!==dialogVersion || !modal.open) return;
       openDialog(tr('Faire de la place'),html);
       showFileSizes(modal);
@@ -2295,8 +2437,8 @@ async function click(el) {
     case 'policy':
     case 'manage-account':
       return adminForm('account',tr('Gestion du compte'),true,null,{
-        service:'',params:[id],
-        open:fields=>openAccountCenter(state,Number(id),el.dataset.section||'requests',fields,{api,openDialog,modal,refresh,toast,report}),
+        service:'',params:[id],query:{view:'center'},
+        open:(fields,{openAccountCenter})=>openAccountCenter(state,Number(id),el.dataset.section||'requests',fields,{api,openDialog,modal,refresh,toast,report}),
       });
     case 'author':
       navigate('browse');
@@ -2322,6 +2464,13 @@ async function click(el) {
       searchInput.focus();
       searchInput.select();
       break;
+    case 'moreDistant':
+    case 'moreOffers': {
+      const area=el.closest('.sourceWork');
+      const inline=area.classList.contains('filePage');
+      expandOffers(area,inline?fileView.result:selection,inline,a==='moreDistant');
+      break;
+    }
     case 'resetOffers':
       filterFileList(el, true);
       break;
@@ -2443,7 +2592,7 @@ async function submitForm(form, submitter) {
       await api('mcp/access',{mode:'lookup',online});
       await refresh();
       if(version===dialogVersion && modal.open){
-        const setup=await api('mcp/setup');
+        const [setup,{showConnector}]=await Promise.all([api('mcp/setup'),import('./mcp-setup.js')]);
         if(version===dialogVersion && modal.open) showConnector(setup,{modal,openDialog},'',0);
       }
       toast(tr('Accès mis à jour. La clé reste la même.'));
@@ -2452,6 +2601,7 @@ async function submitForm(form, submitter) {
     case 'mcp-access': {
       const version=dialogVersion;
       const online=state.mcp.enabled ? state.mcp.online : !!form.elements.online?.checked;
+      const {showConnector}=await import('./mcp-setup.js');
       const result=await api('mcp/access',{mode:data.mode,online,setup:true});
       if(version===dialogVersion && modal.open) showConnector(result,{modal,openDialog},result.key);
       await refresh();
@@ -2507,6 +2657,7 @@ async function submitForm(form, submitter) {
       modal.close();
       seriesOptions.id = remove ? '' : result.id;
       seriesOptions.onlyMissing = false;
+      seriesOptions.volumePage=0;
       await refresh();
       if (route !== 'series') navigate('series');
       toast(remove ? tr('Réglages manuels retirés') : tr('Série enregistrée'));
@@ -2688,11 +2839,10 @@ async function submitForm(form, submitter) {
       const showImported = modal.open && version===dialogVersion;
       if(showImported) modal.close();
       await refresh();
-      if(showImported && route==='services' && !modal.open && version===dialogVersion) navigate('users');
-      if(showImported && route==='users' && $('#directorySource')){
-        $('#directorySource').value=id;
-        $('#directorySearch').value='';
-        $('#directorySource').dispatchEvent(new Event('change'));
+      if(showImported && !modal.open && version===dialogVersion && ['services','users'].includes(route)){
+        importedOrigin=id;
+        if(route==='services') navigate('users');
+        else render();
       }
       toast(added+' profil'+(added>1?tr('s importés'):tr(' importé'))+(existing?' · '+existing+tr(' déjà présent')+(existing>1?'s':''):''));
       break;
@@ -2711,7 +2861,7 @@ async function submitForm(form, submitter) {
       break;
     case 'coverClear': {
       const current = dialogVersion;
-      const {html} = await api('cover-cache', {action:'clear',through:Number(data.through),confirm:true,view:'result'});
+      const [{html},{showCoverCache}]=await Promise.all([api('cover-cache', {action:'clear',through:Number(data.through),confirm:true,view:'result'}),import('./cover-cache.js')]);
       if (current===dialogVersion && modal.open) showCoverCache(modal,openDialog,tr('Cache des jaquettes'),html);
       break;
     }
@@ -3000,7 +3150,7 @@ modal.addEventListener('change', (e) => {
   if (input.form?.dataset.form === 'seriesSave' && input.name === 'name') {
     const known = seriesList.find(s => norm(s.name) === norm(input.value));
     if (known) {
-      fields.total.value = (known.metadata?.localTotal ?? known.total) || '';
+      fields.total.value = (known.localTotal ?? known.total) || '';
       if (fields.reference) fields.reference.value = known.reference || '';
       fields.author.value = known.author || fields.author.value;
     }
@@ -3067,7 +3217,7 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     if (modal.account && modal.open) return;
     modal.close();
-    if (manage[route]) navigate('browse');
+    if (managedPage(route)) navigate('browse');
     searchInput.focus();
     searchInput.select();
   }

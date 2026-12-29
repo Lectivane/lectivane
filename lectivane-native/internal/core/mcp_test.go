@@ -102,14 +102,18 @@ func TestMCPIsolatedWorkflow(t *testing.T) {
 		t.Fatal("overwritten pending proposal")
 	}
 	state := call(t, a, "Admin", "state", nil, 200)
-	if state["annotations"] != nil || number(obj(state["mcp"])["pending"]) != 1 {
+	if state["annotations"] != nil || state["virtualCollections"] != nil || number(obj(state["mcp"])["pending"]) != 1 {
 		t.Fatal("not pending")
 	}
 	change := M{"id": 1, "decision": "accept"}
 	call(t, a, "Alice", "mcp/review", change, 403)
 	call(t, a, "Admin", "mcp/review", change, 200)
 	call(t, a, "Admin", "mcp/review", change, 404)
-	applied := obj(obj(call(t, a, "Lecteur", "state", nil, 200)["annotations"])["grimmory:book:grimmory:test"])
+	reader := call(t, a, "Lecteur", "state", nil, 200)
+	if got := stringsOf(reader["virtualCollections"]); len(got) != 1 || got[0] != "Aventures" {
+		t.Fatal("approved collection", got)
+	}
+	applied := obj(obj(reader["annotations"])["grimmory:book:grimmory:test"])
 	if applied["category"] != "bd" || applied["collection"] != "Aventures" || applied["cover"] != refBook["cover"] || applied["reason"] != nil {
 		t.Fatal("bad projection", applied)
 	}
@@ -118,7 +122,7 @@ func TestMCPIsolatedWorkflow(t *testing.T) {
 		t.Fatal("source changed")
 	}
 	call(t, a, "Admin", "mcp/review", M{"id": 1, "decision": "undo"}, 200)
-	if call(t, a, "Lecteur", "state", nil, 200)["annotations"] != nil {
+	if after := call(t, a, "Lecteur", "state?libraryVersion="+str(reader, "libraryVersion"), nil, 200); after["annotations"] != nil || after["virtualCollections"] != nil {
 		t.Fatal("undo")
 	}
 	batch := func(items ...M) bool {

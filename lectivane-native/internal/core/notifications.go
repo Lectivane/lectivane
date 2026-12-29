@@ -18,14 +18,7 @@ func (activity *activityCount) add(at int64) {
 func requestActivity(requests []M, seen int64) activityCount {
 	count := activityCount{Seen: seen}
 	for _, request := range requests {
-		at := number(request["updated"])
-		if latest, ok := request["latestImport"].(int); ok {
-			imports, _ := request["imports"].([]M)
-			if latest >= 0 && latest < len(imports) {
-				at = number(imports[latest]["updated"])
-			}
-		}
-		count.add(at)
+		count.add(activityTimestamp(request))
 	}
 	return count
 }

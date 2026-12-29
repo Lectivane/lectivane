@@ -10,15 +10,22 @@ var simulationExamples = []struct{ kind, title, glyph, file, genre string }{
 	{"review", "À classer", "Folder", "Archive.cbz", ""},
 }
 
-func (p *panel) simulation(editing, automatic bool) {
+func (p *panel) simulation(editing, automatic bool, accounts []M) {
 	if editing {
 		p.WriteString(`<details class="simulation"><summary>` + p.label("Simuler avant d’enregistrer") + "</summary>")
 		p.note("Choisissez un exemple ou saisissez un nom de fichier. La simulation utilise vos modifications et les droits du compte, sans transfert.")
 	} else {
 		p.WriteString(`<form data-form="simulate" class="simulation"><p>` + p.label("Vérifiez les règles enregistrées pour une nouvelle demande. Aucun fichier ne sera téléchargé ou envoyé.") + "</p>")
 	}
-	// The browser already holds the authorized directory with masked names.
-	p.WriteString(`<div class="fieldGrid"><label class="field">` + p.label("Compte") + `<select name="user" required></select></label>`)
+	p.WriteString(`<div class="fieldGrid"><label class="field">` + p.label("Compte") + `<select name="user" required>`)
+	for _, row := range accounts {
+		name := html.EscapeString(str(row, "name"))
+		if !yes(row["enabled"]) {
+			name += p.label(" · désactivé")
+		}
+		p.WriteString(`<option value="` + text(number(row["id"])) + `">` + name + "</option>")
+	}
+	p.WriteString("</select></label>")
 	p.choose("source", "Source", "torrent", formOption{"web", "Web"}, formOption{"irc", "IRC / XDCC"}, formOption{"torrent", "Torrent"}, formOption{"usenet", "Usenet"}, formOption{"webshare", "Webshare.cz"}, formOption{"soulseek", "Soulseek"})
 	p.WriteString(`</div><div class="simExamples" role="group" aria-label="` + p.label("Exemples") + `">`)
 	for _, e := range simulationExamples {

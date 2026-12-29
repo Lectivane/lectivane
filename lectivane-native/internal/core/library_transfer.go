@@ -47,15 +47,36 @@ func (a *App) copyRoute(ctx context.Context, u user, origin, id, format string, 
 	return c, digest(encoded([]any{u.ID, origin, id, format, f.ref, kind, target, key})), nil
 }
 
-func (a *App) copyTargets(ctx context.Context, u user, origin, id, format string, f libraryAsset) (ready, setup []M) {
-	if !among(u.Role, "owner", "manager") {
-		return nil, nil
+type copyDestination struct {
+	id, label string
+}
+
+// One query per page of files, not a settings lookup on every server
+// for every format. copyRoute still checks the current rights for each
+// proposed destination, both here and again at transfer time.
+func (a *App) copyDestinations(ctx context.Context, u user) []copyDestination {
+	if a.ownerID == 0 || !among(u.Role, "owner", "manager") {
+		return nil
 	}
-	targets, err := a.targetKeys(ctx)
+	rows, err := a.query(ctx, "SELECT s.id,s.label"+receivingServers+"AND s.manager=? ORDER BY s.id", u.ID)
 	if err != nil {
-		return nil, nil
+		return nil
 	}
-	for _, target := range targets {
+	var targets []copyDestination
+	if u.ID == a.ownerID {
+		for _, id := range defs.Targets {
+			targets = append(targets, copyDestination{id: id})
+		}
+	}
+	for _, row := range rows {
+		targets = append(targets, copyDestination{id: str(row, "id"), label: str(row, "label")})
+	}
+	return targets
+}
+
+func (a *App) copyTargets(ctx context.Context, u user, origin, id, format string, f libraryAsset, targets []copyDestination) (ready, setup []M) {
+	for _, dst := range targets {
+		target := dst.id
 		_, ticket, e := a.copyRoute(ctx, u, origin, id, format, f, target)
 		if e == nil {
 			ready = append(ready, M{"id": target, "ticket": ticket, "label": libraryName(target, a.config(target))})
@@ -67,7 +88,12 @@ func (a *App) copyTargets(ctx context.Context, u user, origin, id, format string
 			continue
 		}
 		if present, err := a.targetHasCopy(ctx, M{"book_id": id, "format": format}, target); err == nil && !present {
-			setup = append(setup, M{"id": target, "kind": a.copyKind(u, format, f)})
+			kind := a.copyKind(u, format, f)
+			if !among(kind, "book", "audio", "manga", "bd") {
+				continue
+			}
+			setup = append(setup, M{"id": target, "kind": kind, "label": dst.label,
+				"needsFolder": folderReceiver(connector(target)) && folder(target) == ""})
 		}
 	}
 	return ready, setup

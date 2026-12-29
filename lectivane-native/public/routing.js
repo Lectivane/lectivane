@@ -1,4 +1,3 @@
-import { tr } from './locale.js';
 import { routeFields } from './ui.js';
 import {shelfFields, shelfValues} from './settings.js';
 
@@ -6,11 +5,9 @@ const types=['book','manga','bd','audio'];
 const supportsPaths = (id,mode) => mode==='upload' && ['grimmory','bookorbit'].includes(id);
 
 export function initializeSimulation(form, state, selected) {
-  const account = form.elements.user;
-  for (const user of state.users) {
-    const name=user.name+(user.enabled?'':tr(' · désactivé'));
-    account.add(new Option(name, user.id, false, user.id===Number(selected || state.user.id)));
-  }
+  const account=form.elements.user;
+  account.value=selected || state.user.id;
+  if(account.selectedIndex<0) account.selectedIndex=0;
   form.oninput=()=>invalidateSimulation(form);
 }
 

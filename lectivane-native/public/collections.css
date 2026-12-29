@@ -34,6 +34,8 @@
 .accountRole small {display:block; margin-top:8px}
 .accountRole :checked + span {color:var(--accent)}
 .directoryTools {margin:0 0 20px}
+.directoryPager:not([hidden]) {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+.directoryPager span {font-size:13px;font-variant-numeric:tabular-nums}
 .directoryTools label {display:flex;align-items:center;min-width:0;position:relative}
 .directoryTools .directoryQuery {flex:1 1 270px;max-width:475px}
 .directoryTools .directoryFilter {max-width:min(100%,310px)}

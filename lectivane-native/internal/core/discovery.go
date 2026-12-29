@@ -3,7 +3,6 @@ package core
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"net/url"
 	"regexp"
 	"slices"
@@ -202,38 +201,8 @@ func recommend(favs, pool []M) []M {
 }
 func (a *App) discover(ctx context.Context, u user, lang string, favorites []M, configs map[string]M) M {
 	lang = first(lang, "any")
-	defaults, layout := defs.Layout, []M{}
-	prefs, _ := a.query(ctx, "SELECT owner,layout FROM discovery_layouts WHERE owner=0 OR owner=?", u.ID)
-	for _, p := range prefs {
-		var rows []M
-		if json.Unmarshal([]byte(str(p, "layout")), &rows) == nil {
-			if number(p["owner"]) == 0 {
-				defaults = rows
-			} else {
-				layout = rows
-			}
-		}
-	}
-	defaults = recentLayout(defaults, u.ID != 0)
-	if len(layout) == 0 {
-		for _, row := range defaults {
-			inherited := combine(row)
-			delete(inherited, "source")
-			delete(inherited, "libraries")
-			layout = append(layout, inherited)
-		}
-	} else {
-		layout = recentLayout(layout, u.ID != 0)
-	}
-	origins := []string{}
-	if u.ID != 0 {
-		origins = append(origins, "local")
-		for _, key := range libraryKeys(configs) {
-			if enabled(configs[key], key) {
-				origins = append(origins, key)
-			}
-		}
-	}
+	defaults, layout, _ := a.discoveryLayout(ctx, u)
+	origins := discoveryOrigins(u, configs)
 	status := M{}
 	raw := map[string][]M{}
 	for _, b := range defs.Catalogue {

@@ -92,7 +92,7 @@ func (p *panel) featureControls(h homeSettings) {
 	p.WriteString(`><details class="featureDisclosure" open><summary>` + p.label("Source et fonds") + ` <span id="currentSource"></span></summary><div class="featureBody"><div class="featureFields">`)
 	p.choose("highlightProvider", "Source des titres", provider, formOption{"local", "Illustrations Lectivane"}, formOption{"applebooks", "Apple Books France"}, formOption{"hardcover", "Hardcover"}, formOption{"openlibrary", "Open Library"}, formOption{"home", "Rubriques de l’accueil"}, formOption{"gallery", "Mes fonds personnalisés"}, formOption{"feed", "Liste externe"})
 	p.WriteString(`<label class="field">` + p.label("Maximum à afficher") + `<select name="highlightCount">`)
-	for n := 1; n <= 24; n++ {
+	for n := 1; n <= highlightLimit; n++ {
 		s := strconv.Itoa(n)
 		p.WriteString(`<option value="` + s + `"`)
 		if n == h.limit {

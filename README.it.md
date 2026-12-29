@@ -87,12 +87,12 @@ In un terminale POSIX, conserva `.env` e i due volumi con nome. Se usi un client
 
 ```sh
 touch .env
-docker pull ghcr.io/lectivane/lectivane:1.5.1-go.1
+docker pull ghcr.io/lectivane/lectivane:1.5.2-go.1
 docker run -d --name lectivane --init --restart unless-stopped --stop-timeout 25 \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
   --env-file .env -p 127.0.0.1:8792:8792 \
   -v lectivane_data:/data -v lectivane_downloads:/downloads \
-  ghcr.io/lectivane/lectivane:1.5.1-go.1
+  ghcr.io/lectivane/lectivane:1.5.2-go.1
 docker ps --filter name=lectivane
 ```
 

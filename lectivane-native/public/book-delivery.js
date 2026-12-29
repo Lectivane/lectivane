@@ -35,15 +35,12 @@ export function downloadLabels(files,managers,languageLabel){
   });
 }
 
-export function receptionLinks(item, state, book, format) {
-  if (!item.importSetup?.length || !['owner','manager'].includes(state.user.role)) return '';
+function receptionLinks(item, book, format) {
+  if (!item.importSetup?.length) return '';
   const categories={book:tr('Livres numériques'),audio:tr('Livres audio'),manga:tr('Mangas'),bd:tr('Bandes dessinées')};
-  return item.importSetup.map(({id,kind})=>{
-    const server=state.community?.servers?.find(s=>s.id===id);
-    if (!server?.approved || !server.receive || server.manager!==state.user.id || !Object.hasOwn(categories,kind)) return '';
-    const needsFolder=['kavita','komga','jellyfin','audiobookshelf'].includes(server.provider) && !server.mounted;
+  return item.importSetup.map(({id,kind,label:server,needsFolder})=>{
     const reason=needsFolder ? tr('Configurez le dossier partagé sur le serveur.') : categories[kind]+' · '+tr('Imports désactivés');
-    const label=tr('Configurer les imports dans {nom}').replace('{nom}',()=>server.label);
+    const label=tr('Configurer les imports dans {nom}').replace('{nom}',()=>server);
     const attrs=dataId(id)+` data-kind="${kind}" data-book="${esc(book.id)}" data-format="${esc(format)}"`;
     return `<div class="copySetup"><small>${esc(reason)}</small>${button('cm-receive',label,'Settings2','link',attrs)}</div>`;
   }).join('');
@@ -114,7 +111,7 @@ export async function libraryActions(root, b, format, {
       ${enabled && mail.device && format==='book'?localize`<button type="button" class="btn" data-send-copy="device" aria-describedby="mailSize" disabled>${icon('BookOpen',16)} Envoyer sur la liseuse</button>`:''}
       </div><small id="mailSize" class="sizeNote" role="status"></small><div class="deliveryConfirm" role="status"></div>
       ${!picker ? `<small class="editionNote">${esc(metadata(item))}</small>`:''}
-      ${receptionLinks(item,getState(),b,format)}`;
+      ${receptionLinks(item,b,format)}`;
     area.querySelector('[data-open-reader]')?.addEventListener('click',()=>{
       if(current())openReading(item,{api,getState,report}).catch(report);
     });

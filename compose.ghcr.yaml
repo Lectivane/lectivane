@@ -1,7 +1,7 @@
 name: lectivane-native
 services:
   lectivane:
-    image: &lectivane_image ghcr.io/lectivane/lectivane:1.5.1-go.1
+    image: &lectivane_image ghcr.io/lectivane/lectivane:1.5.2-go.1
     init: true
     stop_grace_period: 25s
     restart: unless-stopped
@@ -18,7 +18,7 @@ services:
       LECTIVANE_COVER_CACHE_MAX_MB: "${LECTIVANE_COVER_CACHE_MAX_MB:-256}"
       LECTIVANE_MAIL_MAX_MB: "${LECTIVANE_MAIL_MAX_MB:-20}"
       LECTIVANE_PUBLIC_URL: "${LECTIVANE_PUBLIC_URL:-}"
-      LECTIVANE_SOURCE_URL: "${LECTIVANE_SOURCE_URL:-https://github.com/Lectivane/lectivane/archive/refs/tags/v1.5.1-go.1.zip}"
+      LECTIVANE_SOURCE_URL: "${LECTIVANE_SOURCE_URL:-https://github.com/Lectivane/lectivane/archive/refs/tags/v1.5.2-go.1.zip}"
       # Comptes et accès
       LECTIVANE_OWNER: "${LECTIVANE_OWNER:-}"
       LECTIVANE_OWNER_PASSWORD_FILE: "${LECTIVANE_OWNER_PASSWORD_FILE:-}"

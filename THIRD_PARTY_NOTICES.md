@@ -16,6 +16,7 @@ The original written documentation, including the READMEs and the text of the il
 | [Lora](https://github.com/cyrealtype/Lora-Cyrillic), [DM Sans](https://github.com/googlefonts/dm-fonts) | SIL Open Font License 1.1 · [Lora](lectivane-native/public/assets/lora-OFL.txt) · [DM Sans](lectivane-native/public/assets/dm-sans-OFL.txt) |
 | [Lucide](https://lucide.dev/) and icons derived from Feather | [ISC and MIT notices](lectivane-native/public/assets/lucide-LICENSE.txt) |
 | Jellyfin icon | [Source and attribution](lectivane-native/public/assets/jellyfin-LICENSE.txt) · CC BY-SA 4.0 |
+| Comic Vine logo | [Source and credit](docs/logos.md) · Third-party artwork used to identify the connector. No explicit redistribution licence confirmed. |
 | Generic connector icons | [Lucide pictograms and credits](docs/logos.md) · ISC and MIT |
 
 The full bundled notices are available at [notices.txt](lectivane-native/public/assets/notices.txt) and from the license page of the running server. Upstream copyright and license statements remain in force. The inventory includes direct and indirect modules even where a specific build omits some code.

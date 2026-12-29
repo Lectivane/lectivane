@@ -50,6 +50,14 @@ func TestRequestDeliveryHTTP(t *testing.T) {
 	const sendPath = "forms/request/sendFile/1"
 	call(t, a, "Alice", emailPath, nil, 403)
 	must(a.exec(ctx, `UPDATE requests SET status='done',filename='book.epub',bytes=45088768 WHERE id=1`))
+	for _, who := range []string{"Alice", "Admin"} {
+		for _, endpoint := range []string{"state?forms=lazy&directory=lazy", "activity"} {
+			request := obj(asList(call(t, a, who, endpoint, nil, 200)["requests"])[0])
+			if number(request["mailLimitMB"]) != 20 || !yes(request["recipientMailLink"]) || strings.Contains(encoded(request), "reader@") {
+				t.Fatalf("unexpected link eligibility or personal data in %s for %s", endpoint, who)
+			}
+		}
+	}
 	call(t, a, "Bob", emailPath, nil, 404)
 	call(t, a, "Alice", sendPath, nil, 403)
 	page := str(call(t, a, "Admin", sendPath, nil, 200), "html")

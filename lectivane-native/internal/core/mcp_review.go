@@ -3,6 +3,8 @@ package core
 import (
 	"context"
 	"database/sql"
+	"maps"
+	"slices"
 )
 
 // Only the interactive owner/standalone administrator can issue a key or
@@ -83,6 +85,9 @@ func (a *App) mcpState(ctx context.Context, u user, m M) error {
 	if err != nil {
 		return err
 	}
+	// Derive virtual collections only from the same approved, still current
+	// corrections as the cards. An undo does not change libraryVersion.
+	collections := make(map[string]bool)
 	for _, row := range rows {
 		origin, id, f := str(row, "origin"), str(row, "book_id"), str(row, "format")
 		if str(row, "fingerprint") != mcpFingerprint(origin, id, f, decode(row["current"])) {
@@ -94,6 +99,12 @@ func (a *App) mcpState(ctx context.Context, u user, m M) error {
 			m["annotations"] = M{}
 		}
 		obj(m["annotations"])[origin+":"+f+":"+id] = edits
+		if name := str(edits, "collection"); name != "" {
+			collections[name] = true
+		}
+	}
+	if len(collections) != 0 {
+		m["virtualCollections"] = slices.Sorted(maps.Keys(collections))
 	}
 	if a.canManageInstance(u) {
 		var enabled, propose, online bool

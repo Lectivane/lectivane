@@ -2,6 +2,7 @@ package core
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -185,6 +186,41 @@ func TestRequestMenuOrderAndScope(t *testing.T) {
 	check(owner, M{"status": "failed", "canRecover": true, "canCancel": true}, false, []string{"recover", "chooseSource"}, []string{"retry", "complete", "cancelRequest"})
 	check(owner, M{"status": "waiting", "canPickTorrent": true, "packReview": true, "canReselect": true}, false, []string{"checkVolume", "reselect"}, []string{"alternateSource", "complete"})
 	check(owner, M{"status": "done", "canPickTorrent": true, "phase": "deliveryFailed", "canClassify": true}, false, []string{"replaceVolume"}, []string{"reclassify"})
+	check(owner, M{"status": "done", "filename": "Le port.pdf", "canDownload": true, "sendTargets": []string{"grimmory"}, "canMail": true, "canDelete": true}, false, []string{"download", "sendFile"}, []string{"sendMail", "deleteRequest"})
+	check(owner, M{"status": "done", "external": true, "sendTargets": []string{"grimmory"}, "canMail": true}, false, []string{"sendMail", "sendFile"}, nil)
+	check(reader, M{"status": "cancelled", "canDelete": true}, false, []string{"deleteCancelled"}, nil)
+}
+
+func TestRequestMenuMailDelivery(t *testing.T) {
+	for _, tt := range []struct {
+		status               string
+		local, limited, link bool
+		action, warning      string
+	}{
+		{"", true, false, false, "sendMail", ""},
+		{"mailed", true, false, false, "resendMail", ""},
+		{"oversize", true, true, false, "mailDisabled", "unsent"},
+		{"oversize", true, true, true, "sendLink", "unsent"},
+		{"linked", true, true, true, "resendLink", ""},
+		{"linked", true, false, false, "resendMail", ""},
+		{"", false, true, true, "mailDisabled", "limit"},
+		{"queued", true, true, false, "", ""},
+		{"running", true, true, false, "", ""},
+	} {
+		r := M{"status": "done", "canMail": !among(tt.status, "queued", "running"), "external": !tt.local, "recipientMailLink": tt.link,
+			"imports": []M{{"target": "kavita", "status": "failed"}, {"target": "email", "status": tt.status}}}
+		if tt.local {
+			r["filename"] = "lecture.pdf"
+		}
+		if tt.limited {
+			r["mailLimitMB"] = 1
+		}
+		planRequestActions(user{ID: 2}, r)
+		menu, _ := r["menu"].(requestMenu)
+		if strings.Join(menu.Main, ",") != tt.action || str(r, "mailWarning") != tt.warning {
+			t.Errorf("%+v: menu %+v, warning %v", tt, menu, r["mailWarning"])
+		}
+	}
 }
 
 func TestRequestActionStateAndActivity(t *testing.T) {

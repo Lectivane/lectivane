@@ -249,11 +249,25 @@ func (a *App) state(w http.ResponseWriter, r *http.Request) error {
 	if err := a.canBrowse(r.Context(), u); err != nil {
 		return err
 	}
-	root, err := a.snapshot(r.Context(), u, r.URL.Query().Get("lang"))
+	query := r.URL.Query()
+	lazyDirectory := query.Get("forms") == "lazy" && query.Get("directory") == "lazy"
+	active := number(query.Get("activeAccount"))
+	var pendingVersion *string
+	if query.Has("pendingVersion") {
+		known := query.Get("pendingVersion")
+		pendingVersion = &known
+	}
+	root, err := a.snapshot(r.Context(), u, query.Get("lang"), lazyDirectory, active, query.Get("imports") == "lazy", query.Get("issues") == "brief", query.Get("tasks"), pendingVersion)
 	if err != nil {
 		return err
 	}
 	if u.ID == 0 {
+		if query.Has("homeVersion") {
+			addHomeView(root, u, str(root, "defaultInterfaceLanguage"), query.Get("homeVersion"))
+		}
+		if query.Has("menuVersion") {
+			addNavigationMenu(root, u, profile{}, str(root, "defaultInterfaceLanguage"), query.Get("menuVersion"))
+		}
 		send(w, 200, root)
 		return nil
 	}
@@ -261,7 +275,11 @@ func (a *App) state(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	version, lib, err := a.library(r.Context(), u.ID, r.URL.Query().Get("libraryVersion"))
+	var archives archiveView
+	if query.Has("archiveVersion") {
+		archives = archiveView{known: query.Get("archiveVersion"), root: root}
+	}
+	version, lib, err := a.libraryView(r.Context(), u.ID, query.Get("libraryVersion"), archives)
 	if err != nil {
 		return err
 	}
@@ -276,6 +294,12 @@ func (a *App) state(w http.ResponseWriter, r *http.Request) error {
 	if pfs.InterfaceLanguage != nil && *pfs.InterfaceLanguage != "" {
 		lang = *pfs.InterfaceLanguage
 	}
+	if query.Get("tasks") == "" {
+		root["deliveryLabels"] = deliveryLabels(requests, lang)
+	}
+	if query.Get("policy") == "display" {
+		root["policy"] = requestPolicyView(obj(obj(root["policy"])["rules"]), yes(root["requestOnly"]), lang)
+	}
 	if u.Role == "owner" || u.Role == "manager" {
 		reviews, err := a.confirmationInbox(r.Context(), u, lang)
 		if err != nil {
@@ -289,16 +313,18 @@ func (a *App) state(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 	root["inboxActivity"] = inbox
-	query := r.URL.Query()
+	if query.Has("menuVersion") {
+		addNavigationMenu(root, u, pfs, lang, query.Get("menuVersion"))
+	}
 	if query.Get("forms") == "lazy" {
 		deferFormFields(root)
-		if u.Admin == 1 {
+		if u.Admin == 1 && !lazyDirectory {
 			addDirectorySources(root, lang)
 		}
 	}
 	if query.Has("guideVersion") || query.Has("overviewVersion") || query.Has("connectorVersion") || query.Has("communityVersion") {
 		if query.Has("guideVersion") {
-			if err := addConnectionGuides(root, u, lang, query.Get("guideVersion")); err != nil {
+			if err := addConnectionGuides(root, u, lang, query.Get("guideVersion"), query.Get("guides") == "inline"); err != nil {
 				return err
 			}
 		}
@@ -306,11 +332,35 @@ func (a *App) state(w http.ResponseWriter, r *http.Request) error {
 			addOwnerOverview(root, u, lang, query.Get("overviewVersion"))
 		}
 		if query.Has("communityVersion") && query.Get("forms") == "lazy" {
+			if lazyDirectory && u.Role == "owner" && query.Get("communityVersion") != "brief" {
+				var eligible bool
+				if err := a.db.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM users u WHERE `+localReader+` AND u.enabled AND u.id<>?)`, u.ID).Scan(&eligible); err != nil {
+					return err
+				}
+				root["canPromote"] = eligible
+			}
 			addCommunityView(root, u, lang, query.Get("communityVersion"))
+			delete(root, "canPromote")
+			if query.Get("team") == "dialogs" {
+				c := obj(root["community"])
+				delete(c, "reviews")
+				delete(c, "fileReviews")
+				delete(c, "plexRequests")
+			}
 		}
 		if query.Has("connectorVersion") && query.Get("forms") == "lazy" {
-			addConnectorView(root, u, lang, query.Get("connectorVersion"))
+			known := query.Get("connectorVersion")
+			if query.Get("connectors") == "cards" {
+				if err := addConnectorCards(root, u, lang, known); err != nil {
+					return err
+				}
+			} else {
+				addConnectorView(root, u, lang, known)
+			}
 		}
+	}
+	if u.Admin == 1 && lazyDirectory {
+		deferDirectory(root, active)
 	}
 	root["libraryVersion"] = version
 	// Physical copies can change even when the catalogue is cached.
@@ -318,8 +368,16 @@ func (a *App) state(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if err := a.addLibraryVolumes(r.Context(), u.ID, version, r.URL.Query().Get("volumeVersion"), root); err != nil {
+	if err := a.libraryVolumeView(r.Context(), u.ID, version, query.Get("volumeVersion"), root, query.Get("tasks") == ""); err != nil {
 		return err
+	}
+	if err := a.taskPage(r.Context(), u, query, lang, root); err != nil {
+		return err
+	}
+	// Menus and the admin overview use the presence of discovery to
+	// offer its settings, even if the client already has this selection.
+	if query.Has("homeVersion") {
+		addHomeView(root, u, lang, query.Get("homeVersion"))
 	}
 	delete(root, "library")
 	if len(lib) == 0 {
@@ -478,7 +536,9 @@ func (a *App) post(w http.ResponseWriter, r *http.Request, op string) error {
 	if err != nil {
 		return err
 	}
-	if op != "login" {
+	if among(op, "favorites", "theme", "activity/read") {
+		a.refreshAccount(u.ID)
+	} else if op != "login" {
 		a.notify("refresh")
 	}
 	if op == "requests" {

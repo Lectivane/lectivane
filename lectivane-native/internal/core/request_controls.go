@@ -29,6 +29,14 @@ func (a *App) requests(ctx context.Context, u user) ([]M, error) {
 }
 
 func (a *App) visibleRequests(ctx context.Context, u user, id int64) ([]M, error) {
+	configs, err := a.requestConfigs(ctx, u)
+	if err != nil {
+		return nil, err
+	}
+	return a.requestList(ctx, u, configs, id)
+}
+
+func (a *App) requestConfigs(ctx context.Context, u user) (map[string]M, error) {
 	rows, err := a.query(ctx, "SELECT id,config FROM services WHERE id='smtp' OR (?=1 AND (id LIKE 'send%' OR id IN ('torrent','torrent_alt')))", u.Admin)
 	if err != nil {
 		return nil, err
@@ -37,7 +45,7 @@ func (a *App) visibleRequests(ctx context.Context, u user, id int64) ([]M, error
 	for _, row := range rows {
 		configs[str(row, "id")] = decode(row["config"])
 	}
-	return a.requestList(ctx, u, configs, id)
+	return configs, nil
 }
 
 // Rows are newest first and already filtered for this viewer. Keep the
@@ -94,6 +102,24 @@ func (a *App) requestControls(ctx context.Context, u user, configs map[string]M)
 	return c
 }
 
+// A live activity update must not need a separate directory lookup. Return
+// only the available action, never another reader's delivery addresses.
+func (c requestControls) mailOptions(r M) {
+	address, device := str(r, "recipientAddress"), str(r, "recipientDevice")
+	private := c.viewer.Admin == 1 && yes(r["privateRecipient"])
+	delete(r, "recipientAddress")
+	delete(r, "recipientDevice")
+	delete(r, "privateRecipient")
+	limit := number(c.mail["maxMB"])
+	if r["status"] != "done" || !yes(r["hasRecipient"]) || !acceptsDelivery(c.mail, str(r, "format")) || limit <= 0 || number(r["bytes"]) <= limit*1048576 {
+		return
+	}
+	r["mailLimitMB"] = limit
+	if !private && yes(r["canMail"]) && str(r, "filename") != "" && allowMailLink(M{"address": address, "device": device, "linkBase": c.mail["linkBase"]}) {
+		r["recipientMailLink"] = true
+	}
+}
+
 // Presentation hints only. Commands always re-read the current row, route,
 // permissions and client before changing any request or sending a file.
 func (c requestControls) apply(r, rules M, deliveries []M, enabled, hasRecipient bool) deliveryProgress {
@@ -106,6 +132,9 @@ func (c requestControls) apply(r, rules M, deliveries []M, enabled, hasRecipient
 	deliverable := status == "done" && (local || yes(r["external"]))
 	allowed := requestDeliveryAllowed(r, rules)
 	p := deliverySummary(r, deliveries)
+	if handler && u.Admin == 1 {
+		deliveryActions(r, deliveries)
+	}
 	r["canDelete"] = mayRemoveRequest(u, number(r["user_id"]), status) &&
 		(status != "waiting" || r["selection"] != "searching") && !p.sending
 	if requesterMayCancel(u, r, r["selection"]) || handler && cancellableState(r) {

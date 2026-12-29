@@ -1,44 +1,36 @@
 import { tr } from './locale.js';
-import { esc, icon, norm, serviceLogo, usersView } from './ui.js';
+import { esc, icon, norm, serviceLogo } from './ui.js';
 
-export function userDirectory(container, state) {
-  const prior = container.querySelector('#directorySearch');
-  const previous = container.querySelector('#directorySource');
-  const current = previous?.value;
-  const filterFocused = previous && document.activeElement === previous;
-  const focused = prior && document.activeElement === prior;
-  const pos = prior?.selectionStart;
-  container.innerHTML = usersView(state);
-  const search = container.querySelector('#directorySearch');
-  const source = container.querySelector('#directorySource');
-  search.value = prior?.value || '';
-  if (current && [...source.options].some(o => o.value === current)) source.value = current;
-  const cards = [...container.querySelectorAll('[data-user-source]')].map(card=>({
-    card, sources:card.dataset.userSource.split(' '), text:norm(card.dataset.search)
-  }));
-  const mark = container.querySelector('.directoryFilter > span');
+// Keep the input node alive during live refreshes so a response cannot
+// interrupt composition, reset selection or re-open the mobile keyboard.
+export function userDirectory(container,page,query,filter) {
+  const prior=container.querySelector('#directorySearch');
+  const focus=container.contains(document.activeElement)?document.activeElement:null;
+  const position=prior?.selectionStart;
+  container.innerHTML=page.html;
+  directoryLogos(container);
+  const search=prior||container.querySelector('#directorySearch');
+  if (prior)container.querySelector('#directorySearch').replaceWith(prior);
+  search.value=query;
+  search.dataset.page=page.page;
+  const source=container.querySelector('#directorySource');
   function showSource() {
-    const logo = state.directoryOrigins?.find(item=>item.key===source.value)?.logo;
-    mark.innerHTML = logo ? serviceLogo(logo) : icon('Library',18);
-    filter();
+    const logo=source.selectedOptions[0]?.dataset.logo;
+    container.querySelector('.directoryFilter > span').innerHTML=logo ? serviceLogo(logo) : icon('Library',18);
   }
-  function filter() {
-    const term = norm(search.value);
-    let count = 0;
-    for (const {card,sources,text} of cards) {
-      card.hidden = (source.value !== 'all' && !sources.includes(source.value)) || !text.includes(term);
-      if (!card.hidden) count++;
-    }
-    container.querySelector('#directoryCount').textContent = count + (count > 1 ? tr(' comptes') : tr(' compte'));
-    container.querySelector('#emptyDirectory').hidden = count > 0;
-  }
-  search.oninput = filter;
-  source.onchange = showSource;
+  search.oninput=event=>{if(!event.isComposing)filter(0,160)};
+  search.oncompositionend=()=>filter(0);
+  source.onchange=()=>{showSource();filter(0)};
   showSource();
-  if (filterFocused) source.focus({preventScroll:true});
-  if (focused) {
+  const pager=container.querySelectorAll('.directoryPager button');
+  for(const button of pager)button.onclick=()=>filter(page.page+Number(button.dataset.step));
+  if(focus===prior && prior) {
     search.focus({preventScroll:true});
-    search.setSelectionRange(pos, pos);
+    search.setSelectionRange(position,position);
+  } else if(focus?.id==='directorySource')source.focus({preventScroll:true});
+  else if(focus?.dataset.step){
+    const target=[...pager].find(b=>!b.disabled&&b.dataset.step===focus.dataset.step)||[...pager].find(b=>!b.disabled);
+    (target||search).focus({preventScroll:true});
   }
 }
 

@@ -1,0 +1,24 @@
+{
+  "deliveryLabels": {
+    "email:mailed": {"label":"Mail envoyé","tone":"done","hint":"Le serveur de messagerie a accepté le mail et sa pièce jointe."},
+    "email:linked": {"label":"Lien envoyé par mail","tone":"done","hint":"Le lien est réservé au compte destinataire pendant 48 h."},
+    "email:oversize": {"label":"Pièce jointe trop grande · Mail non envoyé","tone":"oversize"},
+    "email:failed": {"label":"Échec de l’envoi du mail","tone":"failed"},
+    "grimmory:confirmed": {"label":"Importé dans Grimmory","tone":"done","hint":"La synchronisation a confirmé la présence du livre dans le catalogue."},
+    "grimmory:accepted": {"label":"Envoyé à Grimmory","tone":"waiting","check":"Présence à confirmer dans le catalogue Grimmory","hint":"Grimmory a accepté le fichier. La présence au catalogue reste à confirmer."},
+    "grimmory:deferred": {"label":"Import après synchronisation · Grimmory","tone":"waiting"},
+    "grimmory:failed": {"label":"Échec de l’import · Grimmory","tone":"failed"}
+  },
+  "diagnostics": {
+    "413": {
+      "target":"grimmory","status":"failed","error":"Ajout non confirmé (HTTP 413).",
+      "action":"destination","importHelp":true,"problem":"tooLarge",
+      "advice":"Fichier trop volumineux (HTTP 413). Vérifiez la limite de Grimmory et du relais web ou utilisez une adresse d’import directe."
+    },
+    "404": {
+      "target":"grimmory","status":"failed","error":"HTTP 404",
+      "action":"destination","importHelp":true,"problem":"notFound",
+      "advice":"Adresse de Grimmory introuvable (HTTP 404). Vérifiez la connexion avant de relancer l’import."
+    }
+  }
+}

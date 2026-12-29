@@ -1,10 +1,9 @@
 import { localize, tr, uiLocale } from './locale.js';
-import {bytes,avatar,button,dataId,date,esc,field,select,serviceLogo,submit,targets} from './ui.js';
+import {bytes,avatar,button,dataId,date,esc,select,serviceLogo,submit,targets} from './ui.js';
 import {settingsPayload,refreshLibraryPicker} from './settings.js';
 import { spaceDialog, spacePayload } from './spaces.js';
 import {leaveForPlex} from './plex.js';
 import {bindSelection,directoryLogos} from './account-import.js';
-import {libraryAccountGuide} from './guides.js';
 
 const formats={book:tr('Livres numériques'),audio:tr('Livres audio'),manga:tr('Mangas'),bd:tr('Bandes dessinées')};
 export const deliveryStatuses={offered:tr('À décider'),present:tr('Déjà présent'),queued:tr('En attente'),deferred:tr('Après synchronisation'),running:tr('Import en cours'),accepted:tr('Envoyé'),delivered:tr('Déposé'),confirmed:tr('Présence confirmée'),declined:tr('Non retenu'),failed:tr('Échec')};
@@ -21,19 +20,6 @@ export function directoryServer(state,id){
   return server?{...server,name:server.label}:state.services?.find(s=>s.id===id);
 }
 const control=(key,label,glyph,id='',style='',extra='')=>button('cm-'+key,label,glyph,style,dataId(id)+' '+extra);
-const check=(k,label,value=false,other='')=>`<label class="check"><input name="${k}" type="checkbox" ${value?'checked':''} ${other}> ${esc(label)}</label>`;
-const tag=(s,style='')=>`<span class="cmTag ${style}">${esc(s)}</span>`;
-const info=(title,text,actions='')=>`<section class="cmIntro"><div> <h2>${esc(title)}</h2><p>${esc(text)}</p></div>${actions}</section>`;
-const entry=(name,hint,actions,start='',status='')=>`<article class="cmEntry">${start}<div class="cmBody"><b>${esc(name)} ${status}</b><small>${esc(hint)}</small></div><div class="cmActions">${actions}</div></article>`;
-
-export function followingView(state){
-  const access=state.fileRequests?.length?localize`<section class="cmPage cmFollowing"><h2>Mes demandes d’accès</h2>
-    <div class="cmRows">${state.fileRequests.map(r=>entry(r.title,r.label+' · '+(r.state==='allowed'?tr('Accès jusqu’au ')+date(r.expires):r.state==='pending'?tr('En attente'):tr('Accès refusé')),button('detail',tr('Voir la fiche'),'BookOpen','',dataId(r.book)+` data-format="${esc(r.format)}"`))).join('')}</div></section>`:'';
-  if(!state.following?.length)return access;
-  const labels={pending:tr('À valider'),waiting:tr('Source à choisir'),queued:tr('En attente'),running:tr('En cours'),failed:tr('En échec'),done:tr('Téléchargement terminé'),rejected:tr('Refusée'),cancelled:tr('Annulée'),canceled:tr('Annulée')};
-  return access+`<section class="cmPage cmFollowing">${info(tr('Demandes suivies'),tr('Suivre une demande évite un second téléchargement. L’accès au fichier dépend du partage de la bibliothèque.'))}
-    <div class="cmRows">${state.following.map(r=>entry(r.book.title,(r.book.author||tr('Auteur inconnu'))+' · '+(formats[r.category]||formats[r.format]),button('detail',tr('Voir la fiche'),'BookOpen','',dataId(r.book.id)+` data-format="${esc(r.format)}"`)+control('follow',tr('Ne plus suivre'),'X',r.id),'',tag(labels[r.status]||r.status))).join('')}</div></section>`;
-}
 export function hydrateCommunity(box,tab,previousSource){
   for(const item of box.querySelectorAll('.cmTabs button'))item.setAttribute('aria-current',item.dataset.id===tab?'page':'false');
   for(const n of box.querySelectorAll('[data-cm-number]'))n.textContent=Number(n.textContent).toLocaleString(uiLocale);
@@ -71,7 +57,6 @@ function connectionForm(s,c,fields){
   return form('connection',s.id,`<div class="cmHost">${serviceLogo(s.provider)}
       <div><strong>${esc(d.name)}</strong><small class="cmAddress">${esc(s.url)}</small></div>
       ${control('test',tr('Tester la connexion'),'RefreshCw',s.id)}</div>
-    ${libraryAccountGuide(s.provider,{community:true})}
     ${fields}`);
 }
 
@@ -101,22 +86,27 @@ export function changeServerProvider(input){
   }
   const box=input.form.querySelector('[data-connection-advice]');
   if(!box)return;
-  box.innerHTML=libraryAccountGuide(input.value,{community:true,open:!!box.querySelector('details[open]')});
+  const open=!!box.querySelector('details[open]');
+  const choices=input.form.providerGuides;
+  box.innerHTML=choices && Object.hasOwn(choices,input.value)?choices[input.value]:'';
+  if(open && box.firstElementChild) box.firstElementChild.open=true;
   input.form.elements.label.placeholder=input.dataset.name+' · '+tr('Maison');
 }
 
 export async function finishPlexSetup(flow,state,{api,openDialog,modal}) {
   if(!flow.state || !state.community)throw new Error(tr('Autorisation Plex incomplète ou expirée. Recommencez la connexion.'));
-  const result=await api('plex/finish',{state:flow.state});
+  const result=await api('plex/finish',{state:flow.state,view:'setup'});
   if (result.html) {
     openDialog(tr('Choisir les lecteurs à importer'),result.html,true);
     bindSelection(modal.querySelector('.accountSelection'),result.rows);
     return;
   }
-  openDialog('Plex',form('plex-add',result.state,
-    select('ref',tr('Serveur Plex'),Object.fromEntries(result.servers.map(s=>[s.ref,s.name])))+
-    field('label',tr('Nom du serveur'),'text','','required minlength="2" maxlength="64"')+
-    '<small>'+(state.user.role==='owner'?tr('Après l’ajout, choisissez les lecteurs autorisés sur ce serveur.'):tr('Le propriétaire de Lectivane doit autoriser ce serveur dans Communauté → Connexions des lecteurs → Plex.'))+'</small>'));
+  openDialog('Plex',result.setup);
+}
+
+export function decideDelivery(d, openDialog) {
+  if(!d)return;
+  return openDialog(d.title,form('decision',d.target,localize`<p>Recevoir ce fichier sur <b>${esc(d.label)}</b> ? Les autres bibliothèques garderont leur propre choix.</p>`+select('answer',tr('Décision'),{accept:tr('Accepter après contrôle des doublons'),decline:tr('Ne pas recevoir')},'accept'),tr('Confirmer'),`data-request="${d.request}" data-updated="${d.updated}"`));
 }
 
 export async function communityClick(el,state,{api,openDialog,adminForm,mutate,navigate,modal}){
@@ -157,17 +147,15 @@ export async function communityClick(el,state,{api,openDialog,adminForm,mutate,n
       return;
     }
     case 'cm-plex-remove':
-      return openDialog('Plex',form('plex-remove',id,check('confirm',tr('Désactiver les lecteurs liés et fermer leurs sessions Lectivane'),false,'required'),tr('Retirer')));
+    case 'cm-review':
+      return spaceDialog(action,id,state,adminForm);
     case 'cm-plex-approve':case 'cm-plex-accept':case 'cm-plex-reject':
       return mutate('plex/manage',{id,action:action.slice(8),request:el.dataset.ticket},tr('Modifications enregistrées'));
     case 'cm-tab':if(modal?.open)modal.close();return navigate('community',id==='plex'?'identities':id);
-    case 'cm-grant':{
-      const r=c.fileReviews.find(x=>x.id===Number(el.dataset.ticket)&&x.origin===id);
-      const revoke=r.state==='allowed';
-      return openDialog(r.title,form('grant',id,`<p>${esc(r.name)} · ${esc(r.label)} · ${esc(r.author)}</p>`+(revoke?localize('<p>Ce lecteur perdra son accès à cet exemplaire.</p>'):select('answer',tr('Accès à cet exemplaire'),{allowed:tr('Autoriser pendant 7 jours'),denied:tr('Refuser')},'allowed')),revoke?tr('Retirer l’accès'):tr('Confirmer'),`data-ticket="${r.id}"`));
-    }
+    case 'cm-grant':return spaceDialog(action,el.dataset.ticket,state,adminForm);
     case 'cm-new':
-      return adminForm('space',tr('Bibliothèques'),true,null,{service:'',params:['new','all'],setup(f){
+      return adminForm('space',tr('Bibliothèques'),true,null,{service:'',params:['new','all'],setup(f,result){
+        f.providerGuides=result.providerGuides;
         for(const logo of f.querySelectorAll('[data-provider-logo]'))logo.outerHTML=serviceLogo(logo.dataset.providerLogo);
         changeServerProvider(f.querySelector('[name=provider]:checked'));
       }});
@@ -222,15 +210,9 @@ export async function communityClick(el,state,{api,openDialog,adminForm,mutate,n
       }
       return;
     }
-    case 'cm-review':{
-      const r=c.reviews.find(x=>x.id===Number(id));
-      return openDialog(r.title,form('review',id,`<p>${esc(r.name)} · ${esc(r.label||tr('Vous pouvez approuver la recherche ou refuser la demande.'))}</p>`+
-        select('decision',tr('Décision'),r.label?{approve:tr('Approuver le fichier proposé'),reject:tr('Refuser')}:{approve:tr('Approuver'),reject:tr('Refuser')},'')+
-        (r.distant?check('acknowledge',tr('J’ai vérifié cette correspondance incertaine')):'')+field('reason',tr('Motif du refus (facultatif)')),tr('Confirmer')));
-    }
     case 'cm-decide':{
       const d=c.deliveries.find(x=>x.target===id&&x.request===Number(el.dataset.request));
-      return openDialog(d.title,form('decision',id,localize`<p>Recevoir ce fichier sur <b>${esc(d.label)}</b> ? Les autres bibliothèques garderont leur propre choix.</p>`+select('answer',tr('Décision'),{accept:tr('Accepter après contrôle des doublons'),decline:tr('Ne pas recevoir')},'accept'),tr('Confirmer'),`data-request="${d.request}" data-updated="${d.updated}"`));
+      return decideDelivery(d, openDialog);
     }
     default:return spaceDialog(action,id,state,adminForm);
   }

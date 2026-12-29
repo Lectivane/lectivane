@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	_ "modernc.org/sqlite"
 )
@@ -21,13 +22,15 @@ var migrations embed.FS
 func errorKind(err error) string { return fmt.Sprintf("%T", err) }
 
 type Store struct {
-	db, writer  *sql.DB
-	instance    string
-	thumbs      coverDisk
-	libraryMu   sync.Mutex
-	lastVersion string
-	lastData    []byte
-	lastIndex   []offset
+	db, writer   *sql.DB
+	instance     string
+	thumbs       coverDisk
+	volumes      volumeCache
+	libraryMu    sync.Mutex
+	lastVersion  string
+	lastData     []byte
+	lastIndex    []offset
+	lastArchives []archiveHint
 }
 
 func Open(ctx context.Context, dir string) (*Store, error) {
@@ -57,7 +60,12 @@ func OpenWithDefaults(ctx context.Context, dir string, defaults DeploymentDefaul
 		_ = rw.Close()
 		return nil, err
 	}
-	ro.SetMaxOpenConns(6)
+	// Keep the same bounded readers warm across bursts. With only two idle
+	// slots SQLite repeatedly reopens the file and parses the whole schema.
+	const readers = 6
+	ro.SetMaxOpenConns(readers)
+	ro.SetMaxIdleConns(readers)
+	ro.SetConnMaxIdleTime(time.Minute)
 	s := &Store{writer: rw, db: ro, instance: random()}
 	if _, err = rw.ExecContext(ctx, "PRAGMA journal_mode=WAL;CREATE TABLE IF NOT EXISTS go_migrations(name TEXT PRIMARY KEY)"); err == nil {
 		err = s.migrate(ctx)

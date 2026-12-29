@@ -28,6 +28,54 @@ func (m *requestMenu) search(r M) {
 	}
 }
 
+// Choose both the mail command and its explanation from the same authorized
+// delivery snapshot. An oversize attachment is distinct from a failed transfer.
+func (m *requestMenu) delivery(r M) {
+	local := str(r, "filename") != ""
+	limited := number(r["mailLimitMB"]) > 0
+	link := local && yes(r["recipientMailLink"])
+	imports, _ := r["imports"].([]M)
+	var mail string
+	for _, item := range imports {
+		if item["target"] == "email" {
+			mail = str(item, "status")
+			break
+		}
+	}
+	linkSent := mail == "linked" && link
+	if mail == "oversize" || limited && (local || yes(r["external"])) &&
+		!among(mail, "queued", "running") && !linkSent {
+		r["mailWarning"] = "limit"
+		if mail == "oversize" {
+			r["mailWarning"] = "unsent"
+		}
+	}
+	if yes(r["canDownload"]) {
+		m.add("download")
+	}
+	targets, _ := r["sendTargets"].([]string)
+	if len(targets) > 0 && local {
+		m.add("sendFile")
+	}
+	if yes(r["canMail"]) {
+		switch {
+		case linkSent:
+			m.add("resendLink")
+		case link:
+			m.add("sendLink")
+		case limited:
+			m.add("mailDisabled")
+		case among(mail, "mailed", "linked"):
+			m.add("resendMail")
+		default:
+			m.add("sendMail")
+		}
+	}
+	if len(targets) > 0 && !local {
+		m.add("sendFile")
+	}
+}
+
 // Run after redaction on both state and activity. This is a presentation
 // decision only. Each handler must still validate its own authorization.
 func planRequestActions(u user, r M) {
@@ -109,6 +157,16 @@ func planRequestActions(u user, r M) {
 			menu.add("replaceVolume")
 		} else {
 			menu.add("selectVolume")
+		}
+	}
+	if status == "done" {
+		menu.delivery(r)
+	}
+	if yes(r["canDelete"]) {
+		if status == "cancelled" {
+			menu.add("deleteCancelled")
+		} else {
+			menu.More = append(menu.More, "deleteRequest")
 		}
 	}
 	if menu.Priority || len(menu.Main)+len(menu.More) > 0 {

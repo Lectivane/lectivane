@@ -25,6 +25,42 @@ func startDB(t *testing.T) *Store {
 	}
 	return s
 }
+
+func TestReaderPoolBurstReuse(t *testing.T) {
+	s := startDB(t)
+	ctx := t.Context()
+	before := s.db.Stats()
+	if before.MaxOpenConnections != 6 || s.writer.Stats().MaxOpenConnections != 1 {
+		t.Fatal("unexpected SQLite connection limits")
+	}
+	burst := func(name string) {
+		t.Helper()
+		for range before.MaxOpenConnections {
+			conn, err := s.db.Conn(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer conn.Close()
+			var readOnly bool
+			var current string
+			if err := conn.QueryRowContext(ctx, "PRAGMA query_only").Scan(&readOnly); err != nil || !readOnly {
+				t.Fatalf("read connection is not query-only: %v", err)
+			}
+			if err := conn.QueryRowContext(ctx, "SELECT name FROM users WHERE id=2").Scan(&current); err != nil || current != name {
+				t.Fatalf("stale read: %s, %v", current, err)
+			}
+		}
+	}
+	burst("Alice")
+	if err := s.exec(ctx, "UPDATE users SET name='Aline' WHERE id=2"); err != nil {
+		t.Fatal(err)
+	}
+	burst("Aline")
+	if stats := s.db.Stats(); stats.MaxIdleClosed != before.MaxIdleClosed || stats.InUse != 0 {
+		t.Fatalf("unexpected connection churn between bursts: %+v", stats)
+	}
+}
+
 func TestDirectLink(t *testing.T) {
 	for _, c := range []struct{ origin, id, cover, want string }{
 		{"grimmory", `"40"`, "", "book/40"}, {"grimmory", "", "https://private/api/v1/opds/22/cover?token=private", "book/22"},

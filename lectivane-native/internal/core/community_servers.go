@@ -277,7 +277,7 @@ func (a *App) managerReview(ctx context.Context, u user, b M) error {
 	return a.recordCommunity(ctx, u, "Demande traitée · "+action, text(id))
 }
 
-func (a *App) communityState(ctx context.Context, u user, m M, configs map[string]M, meta map[string]M) error {
+func (a *App) communityState(ctx context.Context, u user, m M, configs map[string]M, meta map[string]M, briefImports, briefFollowing bool) error {
 	labels := M{}
 	for k, c := range configs {
 		if namedServer(k) && enabled(c, k) {
@@ -313,11 +313,19 @@ func (a *App) communityState(ctx context.Context, u user, m M, configs map[strin
 		}
 		m["serverManagers"] = managers
 	}
-	if err := a.fileInbox(ctx, u, m); err != nil {
-		return err
-	}
-	if err := a.following(ctx, u, m); err != nil {
-		return err
+	if briefFollowing {
+		rows, err := a.query(ctx, "SELECT request_id AS id FROM community_followers WHERE user_id=?", u.ID)
+		if err != nil {
+			return err
+		}
+		m["following"] = rows
+	} else {
+		if err := a.fileInbox(ctx, u, m); err != nil {
+			return err
+		}
+		if err := a.following(ctx, u, m); err != nil {
+			return err
+		}
 	}
 	if u.Role != "manager" && u.Role != "owner" {
 		return nil
@@ -394,13 +402,13 @@ func (a *App) communityState(ctx context.Context, u user, m M, configs map[strin
 			r["rules"] = decode(r["rules"])
 		}
 		view["readers"] = readers
-		reviews, err := a.query(ctx, `SELECT r.id,u.name,json_extract(b.data,'$.title') AS title,r.format,p.label,json_extract(p.data,'$.distant') AS distant FROM requests r JOIN users u ON u.id=r.user_id JOIN books b ON b.id=r.book_id LEFT JOIN proposals p ON p.request_id=r.id AND p.expires>? WHERE r.status='pending' AND r.responsible=? AND u.id IN(SELECT u.id`+scopedReaders+") ORDER BY r.id", now(), u.ID, u.ID)
+		reviews, err := a.query(ctx, teamReviewSQL+" ORDER BY r.id", now(), u.ID, u.ID)
 		if err != nil {
 			return err
 		}
 		view["reviews"] = reviews
 	}
-	if err := a.receptionState(ctx, u, view, configs); err != nil {
+	if err := a.receptionState(ctx, u, view, configs, importView{brief: briefImports}); err != nil {
 		return err
 	}
 	if err := a.fileReviews(ctx, u, view); err != nil {

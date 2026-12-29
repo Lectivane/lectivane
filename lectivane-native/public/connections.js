@@ -1,55 +1,28 @@
-import { localize, tr, uiLocale } from './locale.js';
+import { localize, tr } from './locale.js';
 import {
-  esc, norm, icon, button, ib, dataId, pageTitle, serviceLogo, torrentLogoId, empty, date,
-  targets, categoryName, loginAccessLabel,
+  esc, norm, icon, button, ib, dataId, pageTitle, serviceLogo, empty, targets,
 } from './ui.js';
 import { syncSummary } from './sync.js';
 import { targetOverview } from './admin.js';
 
 import { serviceDirectory as guide } from './guides.js';
-const formats = (c) => (c.formats || []).map((id) => categoryName[id]).join(' · ');
-
-function summary({ id, config, synced, inventory, group, help }) {
-  if (group === 'Bibliothèques' && synced)
-    return `${inventory.toLocaleString(uiLocale)} ${inventory > 1 ? tr('titres') : tr('titre')} · ${date(synced)}`;
-  if (id === 'torrent' && config.enabled) {
-    const auth = { token: tr('Clé API'), password: tr('Identifiants'), none: tr('Sans authentification') };
-    const mode = { auto: tr('Récupération automatique'), api: tr('Récupération directe'), folder: tr('Dossier partagé') };
-    return [config.client === 'transmission' ? 'Transmission' : 'qBittorrent', auth[config.auth], mode[config.retrieval || 'auto']].filter(Boolean).join(' · ');
-  }
-  return guide.purpose[id] || help;
-}
-
+// Search locally over an immutable snapshot. The server has already
+// selected the client's identity, schedule, permissions and warnings.
+const indexes = new WeakMap();
 function directory(s, tab) {
-  const {purpose}=guide;
-  const warning = s.requestTotals?.grimmoryWarning;
-  if (tab === 'imports') return s.destinations.map((d) => ({
-    id: d.id, name: targets[d.id], group: 'imports', on: d.enabled,
-    problem: d.id === 'grimmory' && warning,
-    detail: d.detail,
-    action: 'destination', destination: d,
-  }));
-  const items = s.services.map((d) => {
-    const group = d.sections[0];
-    const dest = s.destinations.find((c) => c.id === d.id);
-    const skipped = d.skipped ? d.skipped + (d.skipped > 1 ? tr(' notices sans titre ignorées') : tr(' notice sans titre ignorée')) : '';
-    return {
-      id: d.id, name: d.name, group, sections: d.sections, on: d.config.enabled, action: 'service',
-      logo: d.id === 'torrent' ? torrentLogoId(d.config.client) : d.id,
-      detail: summary(d), problem: (!d.syncing && d.problem) || (d.id === 'grimmory' && warning), note: skipped, sync: group === 'libraries',
-      schedule: group === 'libraries' && d.config.enabled ? syncSummary(d) : '',
-      syncing: d.syncing, dest, login: !!d.directoryServer, restricted: d.config.onlyImported,
-    };
-  });
-  if(s.community) items.push({id:'plex',name:'Plex',group:'access',on:s.community.identities?.some(x=>x.approved),action:'cm-tab',detail:tr('Connexion des lecteurs uniquement')});
-  items.push(
-    { id: 'smtp', name: tr('Envoi par mail'), group: 'access', on: s.mail.enabled, action: 'smtp',
-      detail: s.mail.enabled ? localize`SMTP · ${formats(s.mail)} · ${s.mail.maxMB} Mio max.` : purpose.smtp },
-    { id: 'oidc', name: 'OpenID Connect', group: 'access', on: s.oidc.enabled, action: 'oidc', detail: purpose.oidc },
-    { id: 'webhook', name: tr('Notifications'), group: 'access', on: !!(s.webhook.enabled || s.notificationEmail?.enabled), action: 'webhook',
-      detail: [s.notificationEmail?.enabled && tr('E-mail'), s.webhook.enabled && tr('Webhook')].filter(Boolean).join(' · ') || tr('E-mail et webhook'), problem: s.webhook.problem || s.notificationEmail?.problem },
-  );
-  return items.filter(d => tab === 'all' || d.group === tab || d.sections?.includes(tab));
+  const imports = tab === 'imports';
+  const rows = imports ? s.destinations : s.services;
+  if (!indexes.has(rows)) {
+    const {roles, purpose, keywords} = guide;
+    indexes.set(rows, rows.map(row => {
+      const d = imports ? {id:row.id,name:targets[row.id],group:'imports',on:row.enabled,problem:row.problem,
+        detail:row.detail,action:'destination',destination:row} : row;
+      const search = norm([d.id,d.name,roles[d.group],d.detail,purpose[d.id],keywords[d.id],
+        keywords[d.group],d.importOn!=null?keywords.imports:'',d.problem].join(' '));
+      return {...d,search,detail:d.detail || purpose[d.id]};
+    }));
+  }
+  return indexes.get(rows).filter(d => tab==='all' || d.group===tab || d.sections?.includes(tab));
 }
 
 function actions(d) {
@@ -58,17 +31,17 @@ function actions(d) {
   if (d.id === 'smtp')
     html += ib('nav', tr('Gérer les destinataires'), 'Users', 'serviceIcon', dataId('users')) +
       button('mailTemplate', tr('Modèle du mail'), 'Pencil');
-  if (d.sync && d.on) html += ib('sync', tr('Synchroniser ') + d.name, 'RefreshCw', 'serviceIcon syncService',
-    dataId(d.id) + (d.syncing ? ' disabled aria-busy="true"' : ''));
-  if (d.dest) html += button('destination', d.dest.enabled ? tr('Import actif') : tr('Import'), 'ArrowDownToLine',
-    d.dest.enabled ? 'importOn' : '', hint(tr('Classement et destinations')));
+  if (d.schedule) html += ib('sync', tr('Synchroniser ') + d.name, 'RefreshCw', 'serviceIcon syncService',
+    dataId(d.id) + (d.schedule.busy ? ' disabled aria-busy="true"' : ''));
+  if (d.importOn!=null) html += button('destination', d.importOn ? tr('Import actif') : tr('Import'), 'ArrowDownToLine',
+    d.importOn ? 'importOn' : '', hint(tr('Classement et destinations')));
   const label = d.action === 'destination' ? tr('Classement et destinations') : tr('Configurer');
   return html + button(d.action, label, 'Settings2', 'serviceConfig', hint(label));
 }
 
 function libraryAccess(d) {
-  if (!d.login) return '';
-  return `<small>${icon('Users',14)}Connexion · ${loginAccessLabel(d.restricted)}</small>`;
+  if (!d.access) return '';
+  return `<small>${icon('Users',14)}${esc(d.access)}</small>`;
 }
 
 function serviceCard(d) {
@@ -77,7 +50,7 @@ function serviceCard(d) {
     <div class="connectorName">${serviceLogo(d.logo || d.id)}
       <div><h3>${esc(d.name)}</h3><span>${esc(d.id === 'torrent' && d.on ? guide.purpose.torrent : guide.roles[d.group])}</span></div>
     </div>
-    <div class="connectorInfo">${d.schedule || esc(d.detail)}${libraryAccess(d)}
+    <div class="connectorInfo">${d.schedule ? syncSummary(d.schedule) : esc(d.detail)}${libraryAccess(d)}
       ${d.on && d.note ? `<small>${icon('Info', 14)}${esc(d.note)}</small>` : ''}
       ${issue ? `<small class="danger">${icon('CircleAlert', 15)}${esc(issue)}</small>` : ''}
     </div>
@@ -112,17 +85,14 @@ function shortcuts(s, tab, match) {
 
 // Keep the classification action reachable even when the query matches no service name.
 export function connectionBody(s, tab, query = '', expanded = false) {
-  const {roles,hints,purpose,keywords,categories}=guide;
+  const {hints,keywords,categories}=guide;
   const term = norm(query);
   const search = term.split(' ');
   const match = fields => {
     const text = norm(fields.join(' '));
     return search.every(word => text.includes(word));
   };
-  const filtered = directory(s, tab).filter((d) => {
-    return match([d.id, d.name, roles[d.group], d.detail, purpose[d.id], keywords[d.id],
-      keywords[d.group], d.dest ? keywords.imports : '', d.problem]);
-  });
+  const filtered = directory(s, tab).filter(d => search.every(word => d.search.includes(word)));
   const imports = tab === 'imports';
   const links = shortcuts(s,tab,match);
   const intro = tab==='all' || term ? links :
@@ -142,7 +112,7 @@ export function connectionBody(s, tab, query = '', expanded = false) {
   if (imports) {
     const main=[...issues,...on];
     if(!main.length && off.length){
-      const preferred=off.find(d=>s.services.some(v=>v.id===d.id && v.config.enabled)) || off.find(d=>d.id==='grimmory') || off[0];
+      const preferred=off.find(d=>s.services.some(v=>v.id===d.id && v.on)) || off.find(d=>d.id==='grimmory') || off[0];
       main.push(...off.splice(off.indexOf(preferred),1));
     }
     const cards=main.map(d=>({...d.destination,problem:d.problem}));

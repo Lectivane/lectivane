@@ -38,7 +38,7 @@ func (a *App) koboBase() string {
 	return base + "/kobo/"
 }
 
-func (a *App) koboSummary(ctx context.Context, uid int64) (M, error) {
+func (a *App) koboDeviceStatus(ctx context.Context, uid int64, canProgress bool) (M, error) {
 	var paired, synced int64
 	var progress bool
 	err := a.db.QueryRowContext(ctx, "SELECT paired,synced,progress_enabled FROM kobo_devices WHERE user_id=?", uid).Scan(&paired, &synced, &progress)
@@ -46,8 +46,21 @@ func (a *App) koboSummary(ctx context.Context, uid int64) (M, error) {
 	if !linked && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}
+	return M{"configured": a.koboBase() != "", "linked": linked, "paired": paired, "synced": synced, "capacity": koboCapacity,
+		"progress": progress, "canProgress": canProgress}, nil
+}
+
+func (a *App) koboSummary(ctx context.Context, uid int64) (M, error) {
+	return a.koboSummaryFor(ctx, uid, a.canSyncReading(uid))
+}
+
+func (a *App) koboSummaryFor(ctx context.Context, uid int64, canProgress bool) (M, error) {
+	device, err := a.koboDeviceStatus(ctx, uid, canProgress)
+	if err != nil {
+		return nil, err
+	}
 	ids := []string{}
-	if linked {
+	if yes(device["linked"]) {
 		rows, e := a.query(ctx, "SELECT book_id FROM kobo_items WHERE user_id=? ORDER BY created DESC", uid)
 		if e != nil {
 			return nil, e
@@ -56,8 +69,8 @@ func (a *App) koboSummary(ctx context.Context, uid int64) (M, error) {
 			ids = append(ids, str(row, "book_id"))
 		}
 	}
-	return M{"configured": a.koboBase() != "", "linked": linked, "paired": paired, "synced": synced, "books": ids, "capacity": koboCapacity,
-		"progress": progress, "canProgress": a.canSyncReading(uid)}, nil
+	device["books"] = ids
+	return device, nil
 }
 
 func (a *App) koboAction(ctx context.Context, u user, op string, b M) (any, error) {
@@ -272,15 +285,26 @@ func (a *App) koboLocalPresent(row M) bool {
 	return err == nil && info.Mode().IsRegular() && info.Size() == number(row["bytes"])
 }
 
-func (a *App) koboList(ctx context.Context, u user) (M, error) {
-	rows, err := a.query(ctx, koboRows+" ORDER BY created DESC", u.ID)
+func (a *App) koboList(ctx context.Context, u user, shelf bool, page int64) (M, error) {
+	device, err := a.koboDeviceStatus(ctx, u.ID, a.canSyncReading(u.ID))
 	if err != nil {
 		return nil, err
 	}
-	progress, err := a.koboProgressEnabled(ctx, u.ID)
+	rows, err := a.query(ctx, koboRows+" ORDER BY created DESC,id DESC", u.ID)
 	if err != nil {
 		return nil, err
 	}
+	total := len(rows)
+	index, pages := 0, 1
+	if shelf {
+		// Select first. Source permissions, local file stats and progress can
+		// involve multiple queries per EPUB, even for an unavailable file.
+		pages = max(1, (total+koboPageSize-1)/koboPageSize)
+		index = int(max(0, min(page, int64(pages-1))))
+		start := index * koboPageSize
+		rows = rows[start:min(total, start+koboPageSize)]
+	}
+	progress := yes(device["progress"]) && yes(device["canProgress"])
 	items := make([]M, 0, len(rows))
 	for _, row := range rows {
 		asset, book, e := a.koboSource(ctx, u, row)
@@ -303,6 +327,11 @@ func (a *App) koboList(ctx context.Context, u user) (M, error) {
 			}
 		}
 		items = append(items, item)
+	}
+	if shelf {
+		p := panel{lang: a.interfaceLanguage(ctx, u)}
+		p.koboShelf(device, a.canManageInstance(u), items, total, index, pages)
+		return M{"html": p.String(), "page": index}, nil
 	}
 	out := M{"items": items}
 	if a.koboBase() == "" {

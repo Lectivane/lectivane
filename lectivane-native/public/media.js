@@ -1,5 +1,5 @@
 import { tr } from './locale.js';
-import {bookKind, norm} from './ui.js';
+import {bookKind} from './ui.js';
 
 // Manga and BD remain digital books in the search API and on download.
 export const transportFormat = value => ['manga','bd','review'].includes(value) ? 'book' : value;
@@ -41,29 +41,10 @@ export function matchesFormat(book, filter, settings, chosen) {
 
 export function applyArchiveLabels(state) {
   const labels=state.archiveLabels || {};
-  const series=new Map(), editions=new Map(), isolated=[];
-  function remember(index,key,kind){
-    if(!index.has(key)) index.set(key,kind);
-    else if(index.get(key)!==kind) index.set(key,'review');
-  }
   for (const {book,format,origin} of state.library) {
     book.annotation=state.annotations?.[origin+':'+format+':'+book.id];
     if (!book.archiveGroup) continue;
-    delete book.relatedCategory;
     book.archiveLabel=labels[book.archiveGroup] || (book.archiveLegacyGroup && labels[book.archiveLegacyGroup]);
-    const name=norm(book.seriesName||''), title=norm(book.title||''), author=norm(book.author||'');
-    const kind=book.archiveLabel || book.copyCategory || book.archiveShelf;
-    if(name.length>=6 && book.archiveLabel) remember(series,origin+':'+name,kind);
-    const identity=title && author && !['auteur inconnu','unknown','anonyme'].includes(author) ?
-      [origin,title,author,book.seriesNumber||''].join('|') : '';
-    if(identity && ['manga','bd'].includes(kind)) remember(editions,identity,kind);
-    if(!name && !book.archiveLabel && (!kind || kind==='book')) isolated.push({book,origin,title,identity});
-  }
-  // Only infer a missing series for archives from this same server. A generic
-  // shelf can contain comics. Never use a substring or guess from CBZ alone.
-  for (const {book,origin,title,identity} of isolated) {
-    const prefix=title.match(/^(.+?) (?:(?:(?:tome|vol|t) ?)?\d{1,3}|artbook)\b/)?.[1];
-    const kind=editions.get(identity) || (prefix && series.get(origin+':'+prefix));
-    if(kind && kind!=='book') book.relatedCategory=kind;
+    book.relatedCategory=state.archiveRelations?.[book.archiveGroup];
   }
 }

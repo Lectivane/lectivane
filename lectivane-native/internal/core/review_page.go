@@ -62,6 +62,9 @@ func (a *App) reviewPage(ctx context.Context, u user, b M) (M, error) {
 	if !a.canManageInstance(u) {
 		return nil, forbidden
 	}
+	if b["view"] == "progress" {
+		return a.reviewControls(ctx, u, a.interfaceLanguage(ctx, u), nil, true)
+	}
 	var f inboxFilter
 	if json.Unmarshal([]byte(encoded(b)), &f) != nil || f.Page < 0 || f.Minimum < 0 || f.Minimum > 100 ||
 		!among(f.Engine, "", "mcp", "local") || utf8.RuneCountInString(f.Query) > 256 {
@@ -125,11 +128,23 @@ func (a *App) reviewPage(ctx context.Context, u user, b M) (M, error) {
 		return nil, err
 	}
 	prepareProposals(rows)
+	lang := a.interfaceLanguage(ctx, u)
 	if len(rows) > 0 {
-		lang := a.interfaceLanguage(ctx, u)
 		for i, row := range rows {
 			rows[i] = reviewCard(row, lang)
 		}
 	}
-	return M{"inbox": rows, "page": index, "pages": pages, "count": count, "pending": pending, "applied": applied, "last": decode(last)}, nil
+	result := M{"page": index, "pages": pages, "count": count, "pending": pending, "applied": applied, "last": decode(last)}
+	if b["view"] == "results" {
+		result["results"] = reviewResults(lang, rows, f.Approved, count, index, pages)
+		if yes(b["controls"]) {
+			result["controls"], err = a.reviewControls(ctx, u, lang, obj(result["last"]), false)
+			if err != nil {
+				return nil, err
+			}
+		}
+	} else {
+		result["inbox"] = rows
+	}
+	return result, nil
 }

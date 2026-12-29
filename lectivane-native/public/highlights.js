@@ -61,18 +61,11 @@ export function highlights(state, books, language, format) {
     }
     return list;
   }
-  // Keep the daily choices stable across queue refreshes.
-  let picked;
-  if (source==='auto') {
-    const day=Math.floor(Date.now()/86400000);
-    const sample=(row,n)=>{
-      if (row.length<=n) return row;
-      const i=day%row.length;
-      return [...row.slice(i),...row.slice(0,i)].slice(0,n);
-    };
-    const fresh=['trending','new','sales','audio'].flatMap(id=>sample(eligible(fromRow(id)),2));
-    picked=fresh.length ? eligible([...fresh,...sample(eligible(builtIn,true),3)]) : [];
-  } else picked=eligible(choices,source==='local');
+  // The server selects the same rotation for the carousel and artwork lookup.
+  const daily=state.highlights?.rotation?.[format] || [];
+  const picked=source==='auto'
+    ? eligible(daily.map(id=>builtIn.find(b=>b.id===id) || books.get(id)).filter(Boolean))
+    : eligible(choices,source==='local');
   const fallback=!provider && !picked.length && source!=='local';
   return { slides: (fallback ? eligible(builtIn,true) : picked).slice(0,count), fallback };
 }
@@ -179,7 +172,7 @@ export function renderSelection(form,state,books,language) {
   const preview={...state,highlights:{...state.highlights,...cfg,ranked:ranking.ranked||[]}};
   if (local) {
     preview.highlights.localIds=[];
-    preview.highlights.count=24;
+    preview.highlights.count=f.highlightCount.options.length;
   }
   const {slides,fallback}=highlights(preview,books,local?'any':language,'all');
   for (const b of slides) if (!books.has(b.id)) books.set(b.id,b);

@@ -2,6 +2,27 @@ import { tr } from './locale.js';
 import {holdingKey, norm, sameWork, shelfConflict, targets, formatName, icon, esc, serviceLogoPath} from './ui.js';
 import {languageCode} from './languages.js';
 
+// A catalogue card can match on its ID or on a title even when its
+// metadata changed. Keep the previous first-match order for both paths.
+export function pendingLookup(rows) {
+  const ids=new Map(),titles=new Map();
+  const key=(book,f)=>f+':'+holdingKey(book).split('|',1)[0];
+  rows.forEach((row,i)=>{
+    const id=row.format+':'+row.id;
+    if(!ids.has(id))ids.set(id,i);
+    add(titles,key(row,row.format),i);
+  });
+  return (book,f)=>{
+    if(!rows.length)return;
+    const direct=ids.get(f+':'+book.id);
+    for(const i of titles.get(key(book,f))||[]){
+      if(direct!=null && i>=direct)break;
+      if(sameWork(book,rows[i]))return rows[i];
+    }
+    return rows[direct];
+  };
+}
+
 export function libraryLogo(origin) {
   if (origin !== 'local' && (!Object.hasOwn(targets, origin) || origin === 'email')) return '';
   const src = serviceLogoPath(origin.split('-')[0]);
@@ -113,6 +134,7 @@ function compatible(b,probe,entry,slot) {
 // summaries and backgrounds must not inherit looser title comparisons).
 export function buildHoldings(library,groups=[],manual=[]) {
   const direct=new Map(), slots=new Map(), titles=new Map(), entries=new Map();
+  const series=new Map();
   const links=new Map(manual.map(link=>[link.bookId,link]));
   for (const entry of library) {
     const {book:b,format:f}=entry;
@@ -126,6 +148,10 @@ export function buildHoldings(library,groups=[],manual=[]) {
       if (!pos || !group.name) continue;
       const candidates=[...new Set([ref.id,...(ref.others||[])])].flatMap(id=>entries.get(f+':'+id)||[]);
       if (!candidates.length) continue;
+      if (group.id) {
+        const link={id:group.id,name:group.name,number:pos};
+        for(const entry of candidates)series.set(f+':'+entry.book.id,link);
+      }
       const names=new Map([[norm(group.name),pos]]);
       for (const alias of group.aliases||[]) {
         const shifted=position(Number(pos)-Number(alias.shift||0));
@@ -136,7 +162,7 @@ export function buildHoldings(library,groups=[],manual=[]) {
       if (ref.title) for (const author of writers(ref.author)) add(titles,f+':'+norm(ref.title)+'|'+author,slot);
     }
   }
-  return (b,f)=>{
+  const lookup=(b,f)=>{
     const exact=[...new Set([...(entries.get(f+':'+b.id)||[]),...(direct.get(f+':'+holdingKey(b))||[]),
       ...(b.isbn?direct.get(f+':'+b.isbn)||[]:[])])].filter(c=>sameWork(b,c.book));
     if (exact.length) return exact;
@@ -151,4 +177,6 @@ export function buildHoldings(library,groups=[],manual=[]) {
     if (hits.length>1 && !hits.every(c=>sameWork(c.book,hits[0].book) || fileTitle(c.book)===fileTitle(hits[0].book))) return [];
     return hits;
   };
+  lookup.series=(id,f)=>series.get(f+':'+id);
+  return lookup;
 }

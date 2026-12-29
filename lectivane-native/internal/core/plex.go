@@ -167,6 +167,10 @@ func (a *App) plexFinish(w http.ResponseWriter, r *http.Request, u user, b M) (a
 		}
 		f.pin, f.code = "", ""
 		state, e := a.savePlexFlow(w, f)
+		if e == nil && b["view"] == "setup" {
+			p := panel{lang: a.interfaceLanguage(ctx, u)}
+			return p.plexServers(u, state, choices), nil
+		}
 		return M{"servers": choices, "state": state}, e
 	}
 	login := limit(account.Username, 80)

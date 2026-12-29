@@ -40,10 +40,7 @@ func (a *App) seriesRequestForm(ctx context.Context, u user, q url.Values) (M, e
 	if err = tx.Commit(); err != nil {
 		return nil, err
 	}
-	kind := format
-	if format == "book" {
-		kind = first(s.comicGenre(), genreKind(s.name), "book")
-	}
+	kind := s.requestKind(format)
 	mode := permission(rules, kind)
 	if mode == "deny" {
 		return nil, forbidden

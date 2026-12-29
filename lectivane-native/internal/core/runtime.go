@@ -18,7 +18,7 @@ type runtimeState struct {
 	handler        http.Handler
 	lock           sync.Mutex
 	synchronizing  sync.Map
-	subscribers    map[chan string]struct{}
+	subscribers    map[chan string]int64
 	signal         chan struct{}
 	syncChanged    chan struct{}
 	active         map[string]context.CancelFunc
@@ -58,7 +58,7 @@ func newRuntime() *runtimeState {
 		artResults: make(map[string]artResult), artClient: publicArtClient(),
 		seriesGate:  make(chan struct{}, 1),
 		fileSlots:   make(chan struct{}, 4),
-		subscribers: make(map[chan string]struct{}), active: make(map[string]context.CancelFunc),
+		subscribers: make(map[chan string]int64), active: make(map[string]context.CancelFunc),
 		signal: make(chan struct{}, 1), syncChanged: make(chan struct{}, 1),
 		tickets: make(map[string]ticket), flows: make(map[string]flow), searchSlots: make(chan struct{}, 12),
 		client: &http.Client{Timeout: 24 * time.Second, CheckRedirect: noRedirect},
@@ -86,10 +86,23 @@ func Start(parent context.Context, s *Store, cfg Config, ui fs.FS) (*App, error)
 }
 func (a *App) Close()                                           { a.cancel(); a.wg.Wait(); a.client.CloseIdleConnections() }
 func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) { a.handler.ServeHTTP(w, r) }
-func (a *App) notify(kind string) {
+func (a *App) notify(kind string)                               { a.sendEvent(kind, 0) }
+
+// Notify all devices of this account without causing every other stream to
+// recheck its session and reload its catalogue. Never broadcast a missing ID.
+func (a *App) refreshAccount(uid int64) {
+	if uid > 0 {
+		a.sendEvent("refresh", uid)
+	}
+}
+
+func (a *App) sendEvent(kind string, uid int64) {
 	a.lock.Lock()
 	defer a.lock.Unlock()
-	for ch := range a.subscribers {
+	for ch, account := range a.subscribers {
+		if uid != 0 && uid != account {
+			continue
+		}
 		select {
 		case ch <- kind:
 		default:
@@ -112,7 +125,7 @@ func (a *App) wake() {
 func (a *App) events(w http.ResponseWriter, r *http.Request, u user) {
 	ch := make(chan string, 1)
 	a.lock.Lock()
-	a.subscribers[ch] = struct{}{}
+	a.subscribers[ch] = u.ID
 	a.lock.Unlock()
 	defer func() { a.lock.Lock(); delete(a.subscribers, ch); a.lock.Unlock() }()
 	w.Header().Set("Content-Type", "text/event-stream")
@@ -248,23 +261,20 @@ func folder(id string) string {
 	return os.Getenv(strings.ReplaceAll(strings.ToUpper(id), "-", "_") + "_DROP_DIR")
 }
 func (a *App) requestList(ctx context.Context, u user, configs map[string]M, id int64) ([]M, error) {
-	managerID := int64(-2)
-	if u.Role == "manager" {
-		managerID = u.ID
-	}
-	// Both queries use the same scope. Dialogs never load the whole history.
-	scope := " WHERE r.source IS NOT 'deposit' AND ((?=1 AND r.responsible<=0) OR r.user_id=? OR r.responsible=?)"
-	args := []any{u.Admin, u.ID, managerID}
+	scope, args := requestScope(u)
 	if id > 0 {
 		scope += " AND r.id=?"
 		args = append(args, id)
 	}
+	return a.requestDetails(ctx, u, configs, scope, args)
+}
+
+func (a *App) requestDeliveries(ctx context.Context, scope string, args []any) (map[int64][]M, error) {
 	deliveries, err := a.query(ctx, `SELECT i.request_id,i.target,i.status,i.error,i.updated FROM imports i JOIN requests r ON i.request_id=r.id`+scope+" ORDER BY i.target", args...)
 	if err != nil {
 		return nil, err
 	}
 	byID := map[int64][]M{}
-	controls := a.requestControls(ctx, u, configs)
 	for _, d := range deliveries {
 		id := number(d["request_id"])
 		if d["status"] == "accepted" && d["error"] != nil {
@@ -274,7 +284,22 @@ func (a *App) requestList(ctx context.Context, u user, configs map[string]M, id 
 		delete(d, "request_id")
 		byID[id] = append(byID[id], d)
 	}
+	return byID, nil
+}
+
+func (a *App) requestDetails(ctx context.Context, u user, configs map[string]M, scope string, args []any) ([]M, error) {
+	byID, err := a.requestDeliveries(ctx, scope, args)
+	if err != nil {
+		return nil, err
+	}
+	controls := a.requestControls(ctx, u, configs)
 	list, err := a.query(ctx, `SELECT r.id,r.responsible,r.resource_revision,r.remote,p.rules AS requestRules,u.enabled AS readerEnabled,
+ CASE WHEN r.status='done' THEN rec.address END AS recipientAddress,
+ CASE WHEN r.status='done' THEN rec.device END AS recipientDevice,
+ CASE WHEN r.status='done' AND ?>0 THEN (
+  EXISTS(SELECT 1 FROM community_managers WHERE user_id=u.id)
+  OR EXISTS(SELECT 1 FROM library_accounts la JOIN community_servers cs ON cs.id=la.provider WHERE la.user_id=u.id AND cs.manager<>?)
+ ) END AS privateRecipient,
  (coalesce(rec.address,'')<>'' OR (r.format='book' AND coalesce(rec.device,'')<>'')) AS hasRecipient,
  EXISTS(SELECT 1 FROM manager_resources WHERE manager=r.responsible AND state='active') AS activeGroup,u.name,r.user_id,r.format,r.category,r.classified_by AS classifiedBy,r.status,r.note,r.reason,r.source,r.progress,r.bytes,r.error,
  CASE WHEN r.source='torrent' AND r.status IN ('running','done','failed') THEN coalesce(json_extract(r.options,'$.torrentClient'),'qbittorrent') END AS torrentClient,
@@ -286,7 +311,7 @@ func (a *App) requestList(ctx context.Context, u user, configs map[string]M, id 
  (SELECT language FROM request_languages WHERE request_id=r.id) AS language,r.filename,r.created,r.updated,b.data,d.data AS edition,d.revision AS edition_revision FROM requests r JOIN users u ON u.id=r.user_id JOIN books b ON b.id=r.book_id
  LEFT JOIN policies p ON p.user_id=u.id LEFT JOIN recipients rec ON rec.user_id=u.id
  LEFT JOIN library_editions d ON d.origin='local' AND d.book_id=b.id AND d.format=r.format AND r.status='done' AND r.filename<>''
- LEFT JOIN autoselect a ON a.request_id=r.id`+scope+` ORDER BY r.updated DESC,r.id DESC`, append([]any{now()}, args...)...)
+ LEFT JOIN autoselect a ON a.request_id=r.id`+scope+` ORDER BY r.updated DESC,r.id DESC`, append([]any{a.ownerID, u.ID, now()}, args...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -316,6 +341,7 @@ func (a *App) requestList(ctx context.Context, u user, configs map[string]M, id 
 			r["packReview"] = true
 		}
 		progress := controls.apply(r, decode(r["requestRules"]), byID[number(r["id"])], yes(r["readerEnabled"]), yes(r["hasRecipient"]))
+		controls.mailOptions(r)
 		delete(r, "readerEnabled")
 		delete(r, "requestRules")
 		delete(r, "hasRecipient")
@@ -334,6 +360,11 @@ func (a *App) requestList(ctx context.Context, u user, configs map[string]M, id 
 				delete(r, k)
 			}
 		}
+		if proposal := str(r, "proposal"); proposal != "" {
+			if author := missingOfferAuthor(book, str(r, "format"), proposal); author != "" {
+				r["proposalAuthor"] = author
+			}
+		}
 		progress.project(r, u.Admin == 1)
 		planRequestActions(u, r)
 	}
@@ -347,10 +378,15 @@ func redact(m M, keys ...string) M {
 	}
 	return c
 }
-func (a *App) snapshot(ctx context.Context, u user, lang string) (M, error) {
+
+const seriesLinksSQL = "SELECT l.book_id AS bookId,l.series_id AS id,l.position AS number,c.name,c.total FROM series_links l JOIN series_catalog c ON c.id=l.series_id"
+
+func (a *App) snapshot(ctx context.Context, u user, lang string, lazyDirectory bool, activeAccount int64, briefImports, briefIssues bool, tasks string, pendingVersion *string) (M, error) {
 	var setup bool
-	if err := a.db.QueryRowContext(ctx, "SELECT NOT EXISTS(SELECT 1 FROM users)").Scan(&setup); err != nil {
-		return nil, err
+	if u.ID == 0 {
+		if err := a.db.QueryRowContext(ctx, "SELECT NOT EXISTS(SELECT 1 FROM users)").Scan(&setup); err != nil {
+			return nil, err
+		}
 	}
 	all, err := a.query(ctx, "SELECT s.id,s.config,s.synced,s.problem,t.skipped,s.sync_minutes,s.sync_failed,s.refresh_series FROM services s LEFT JOIN native_sync t ON s.id=t.id")
 	if err != nil {
@@ -374,8 +410,13 @@ func (a *App) snapshot(ctx context.Context, u user, lang string) (M, error) {
 	if !setup {
 		m["loginProviders"] = a.loginChoices(configs)
 	}
+	var reader readerOverview
 	if u.ID != 0 {
-		lang = a.language(u.ID)
+		reader, err = a.readerOverview(ctx, u.ID)
+		if err != nil {
+			return nil, err
+		}
+		lang = reader.language
 		list, e := a.query(ctx, "SELECT b.data FROM favorites f JOIN books b ON f.book_id=b.id WHERE f.user_id=? ORDER BY f.rowid DESC", u.ID)
 		if e != nil {
 			return nil, e
@@ -391,6 +432,9 @@ func (a *App) snapshot(ctx context.Context, u user, lang string) (M, error) {
 	h := a.highlights(ctx, u)
 	if str(h, "provider") != "" && (yes(h["enabled"]) || u.Admin == 1) {
 		a.addHighlightRanking(ctx, h, lang)
+	}
+	if str(h, "source") == "auto" || u.Admin == 1 {
+		h["rotation"] = dailyCarousel(obj(m["discovery"]), defs.Catalogue, now()/day)
 	}
 	m["highlights"] = h
 	m["summaryLanguage"] = a.summaryLanguage(ctx)
@@ -418,36 +462,46 @@ func (a *App) snapshot(ctx context.Context, u user, lang string) (M, error) {
 	}
 	m["links"] = links
 	if a.ownerID != 0 {
-		if err := a.communityState(ctx, u, m, configs, meta); err != nil {
+		if err := a.communityState(ctx, u, m, configs, meta, briefImports, tasks != ""); err != nil {
 			return nil, err
 		}
 	}
 	m["inventories"] = inventories
 	m["user"] = u
 	m["favorites"] = favorites
-	requests, err := a.requestList(ctx, u, configs, 0)
+	var requests []M
+	if tasks == "brief" {
+		requests, err = a.requestIndex(ctx, u, configs)
+	} else {
+		requests, err = a.requestList(ctx, u, configs, 0)
+	}
 	if err != nil {
 		return nil, err
 	}
 	m["requests"] = requests
 	m["requestTotals"] = requestTotals(requests, u.Admin == 1)
-	issues, err := a.issues(ctx, u)
+	var issues []M
+	if briefIssues {
+		issues, err = a.issueReferences(ctx, u)
+	} else {
+		issues, err = a.issues(ctx, u)
+	}
 	if err != nil {
 		return nil, err
 	}
 	m["issues"] = issues
 	community, _ := m["community"].(M)
 	m["navigationTotals"] = navigationTotals(u, issues, community)
-	if m["pending"], err = a.query(ctx, `SELECT r.id AS request,b.id,b.work,b.isbn,r.format,json_extract(b.data,'$.title') AS title,json_extract(b.data,'$.author') AS author,json_extract(b.data,'$.seriesNumber') AS seriesNumber FROM requests r JOIN books b ON r.book_id=b.id WHERE r.status IN ('pending','waiting','queued','running','failed')`); err != nil {
+	if err = a.pendingCatalogue(ctx, u.ID, m, pendingVersion); err != nil {
 		return nil, err
 	}
-	policy := a.policy(u.ID)
+	policy := reader.policy
 	rules := obj(policy["rules"])
 	m["policy"] = policy
 	if err = a.depositState(ctx, u, m); err != nil {
 		return nil, err
 	}
-	if err = a.readerState(ctx, u, rules, m); err != nil {
+	if err = a.readerState(ctx, u, reader, m); err != nil {
 		return nil, err
 	}
 	m["classification"] = classificationSettings(configs["classification"])
@@ -456,7 +510,7 @@ func (a *App) snapshot(ctx context.Context, u user, lang string) (M, error) {
 		return nil, err
 	}
 	m["seriesProvider"] = !a.cfg.Offline && hcSeriesEnabled(configs["hardcover"])
-	if m["seriesLinks"], err = a.query(ctx, "SELECT l.book_id AS bookId,l.series_id AS id,l.position AS number,c.name,c.total FROM series_links l JOIN series_catalog c ON c.id=l.series_id"); err != nil {
+	if m["seriesLinks"], err = a.query(ctx, seriesLinksSQL); err != nil {
 		return nil, err
 	}
 	scope := a.access(ctx, u.ID)
@@ -474,7 +528,7 @@ func (a *App) snapshot(ctx context.Context, u user, lang string) (M, error) {
 	m["prowlarr"] = !scope.requestOnly && scope.on("prowlarr") && (rules["torrent"] != "deny" || scope.manager == 0 && rules["usenet"] != "deny")
 	scheduler := a.cfg.Defaults.scheduler(configs["scheduler"])
 	m["paused"] = scheduler["paused"]
-	mail := combine(a.cfg.Defaults.mailForm(configs["smtp"]), a.recipient(u.ID))
+	mail := combine(a.cfg.Defaults.mailForm(configs["smtp"]), reader.recipient)
 	mail["links"] = str(mail, "linkBase") != ""
 	m["mail"] = M{"enabled": mail["enabled"], "maxMB": mail["maxMB"], "formats": mail["formats"], "address": mail["address"], "automatic": mail["automatic"]}
 	obj(m["mail"])["links"] = mail["links"]
@@ -506,11 +560,29 @@ func (a *App) snapshot(ctx context.Context, u user, lang string) (M, error) {
 	if row, e := a.one(ctx, "SELECT json_extract(config,'$.enabled') AS enabled,problem,synced FROM notification_channels WHERE user_id=? AND channel='email'", u.ID); e == nil {
 		m["notificationEmail"] = row
 	}
-	users, err := a.query(ctx, directoryUsers+" ORDER BY u.id", u.ID)
+	// The owner needs a count and, only while editing, one current identity.
+	// Legacy standalone administrators also depend on the full list for
+	// last-admin protection. Keep their removal check unchanged.
+	var users []M
+	var accounts int
+	compactOwner := lazyDirectory && u.ID == a.ownerID && u.Role == "owner"
+	if compactOwner {
+		if err := a.db.QueryRowContext(ctx, "SELECT count(*) FROM users WHERE id>0 AND enabled=1").Scan(&accounts); err != nil {
+			return nil, err
+		}
+		if activeAccount > 0 {
+			users, err = a.query(ctx, directoryUsers+" AND u.id=?", u.ID, activeAccount)
+		}
+	} else {
+		users, err = a.query(ctx, directoryUsers+" ORDER BY u.id", u.ID)
+	}
 	if err != nil {
 		return nil, err
 	}
 	for _, v := range users {
+		if !compactOwner && yes(v["enabled"]) {
+			accounts++
+		}
 		v["rules"] = decode(v["rules"])
 		v["automatic"] = yes(v["automatic"])
 		if u.ID == a.ownerID && yes(v["privateMail"]) {
@@ -555,7 +627,7 @@ func (a *App) snapshot(ctx context.Context, u user, lang string) (M, error) {
 		services = append(services, srv)
 	}
 	m["services"] = services
-	m["dashboard"] = adminOverview(services, users, dest)
+	m["dashboard"] = adminOverview(services, accounts, dest)
 	return m, nil
 }
 

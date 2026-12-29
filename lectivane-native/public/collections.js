@@ -1,5 +1,21 @@
 import { localize, tr } from './locale.js';
-import { esc, icon, button, ib, dataId, submit, formatName, formatIcon, norm, empty, cover, pageTitle, segments, permission, bookKind } from './ui.js';
+import { esc, icon, button, dataId, submit, formatIcon, norm, empty, cover, pageTitle, segments, bookKind } from './ui.js';
+
+// Keep original identifiers, matching, permissions and downloads separate from
+// the approved display metadata. Never pass this projection to a write API.
+export function displayRecord(book) {
+  const change=book.annotation;
+  if(!change) return book;
+  return {...book,...change,bookEdition:change.cover?{...book.bookEdition,cover:change.cover}:book.bookEdition,
+    audioEdition:change.cover?{...book.audioEdition,cover:change.cover}:book.audioEdition};
+}
+
+export function collectionSelect(list,selected) {
+  if(!list.length) return '';
+  return localize`<label class="virtualCollection">Collection Lectivane
+    <select id="virtualCollection"><option value="">Toutes les collections</option>
+    ${list.map(s=>`<option ${s===selected?'selected':''}>${esc(s)}</option>`).join('')}</select></label>`;
+}
 
 const formats = { all:tr('Tous'), book:tr('Livres'), audio:tr('Livres audio'), manga:tr('Mangas'), bd:tr('BD') };
 const support=f=>f==='audio'?'audio':'book';
@@ -8,34 +24,6 @@ const position = (n) => tr('Tome ') + String(n).replace('.', ',');
 const count = (n, word) => n + ' ' + tr(word + (n === 1 ? '' : 's'));
 const seriesTool = (id = '') => button('seriesEdit', id ? tr('Modifier la série') : tr('Ajouter une série'),
   id ? 'Pencil' : 'Plus', id ? '' : 'primary', dataId(id));
-const viewState = (v, f) => v[f] || 'missing';
-
-export function volumeRows(s,format) {
-  const byPosition = new Map(s.volumes.map(v => [v.number, v]));
-  for (let i = 1; i <= s.through; i++) {
-    if (!byPosition.has(String(i))) byPosition.set(String(i), { number: String(i), provisional: true });
-  }
-  return [...byPosition.values()].sort((a,b) => Number(a.number) - Number(b.number)).map(v => {
-    const ed = v.editions?.[format];
-    const copy = v.copies?.[format];
-    if (copy) return {...v,...copy,provisional:false,title:ed?.title || copy.title,cover:copy.cover || ed?.cover || v.cover};
-    if (v.linkedBook || !ed || v[format]==='owned' || v.id?.startsWith('series:')) return v;
-    return {...v, title:ed.title, cover:ed.cover || v.cover};
-  });
-}
-
-function providerInfo(s,options,admin) {
-  const m=s.metadata;
-  const url = m?.slug && /^[-_a-zA-Z0-9]+$/.test(m.slug) ? 'https://hardcover.app/series/'+m.slug : '';
-  const link=url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Hardcover ${icon('ExternalLink',14)}</a>` : '<b>Hardcover</b>';
-  const status=options.error || (options.busy ? tr('Recherche des éditions…') :
-    m?.status==='error' ? tr('Service indisponible. Les données précédentes restent visibles.') :
-    m?.status==='unmatched' ? tr('Aucune correspondance fiable.')+(admin ? tr(' Vous pouvez indiquer le lien dans « Modifier la série ».') : '') :
-    m?.through ? count(m.through,'tome')+' · '+(m.complete ? tr('série terminée') : tr('total final inconnu'))+tr(' · éditions ')+s.language.toUpperCase() : tr('Compléter les tomes et les couvertures'));
-  return `<div class="seriesSource"><div role="status">${link} · ${esc(status)}</div>
-    ${admin && !options.busy ? button('seriesRefresh',tr('Actualiser'),'RefreshCw','link',dataId(s.id)):''}</div>`;
-}
-
 export function batchInfo(job) {
   if (!job) return '';
   const info=job.error || (job.active ? tr('Actualisation en cours') : job.stopped ? tr('Traitement arrêté') : tr('Actualisation terminée'));
@@ -51,7 +39,7 @@ function progress(s, c) {
 }
 
 function seriesCard(s, c, f) {
-  const main = s.volumes[c.jacket];
+  const main = s.jackets[f];
   const art = main?.title ? main : {title:s.name, author:s.author};
   const label = c.missing ? count(c.missing, 'manquant') : s.total && c.owned === c.all ? tr('Complète') : c.pending ? tr('Demandes en cours') : c.all ? tr('Aucun manque repéré') : tr('À numéroter');
   return `<button type="button" class="seriesCard" data-action="seriesOpen" ${dataId(s.id)}>
@@ -66,7 +54,8 @@ function seriesCard(s, c, f) {
 export function seriesResults(list, options) {
   const {filter, search, limit} = options;
   const f=support(options.f);
-  const rows=list.filter(s => !search || norm([s.name,s.author,...(s.aliases||[]).map(a=>a.name),...s.volumes.flatMap(v => [v.title,v.editions?.book?.title,v.editions?.audio?.title])].join(' ')).includes(norm(search)))
+  const term=norm(search);
+  const rows=list.filter(s=>!term || s.search.includes(term))
     .filter(s=>!options.f || ['all','audio'].includes(options.f) || bookKind('book',s)===options.f)
     .map(s => ({s,c:s.counts[f]}))
     .filter(({c}) => filter === 'all' || c[filter]>0);
@@ -76,35 +65,23 @@ export function seriesResults(list, options) {
       : empty('SearchX',tr('Aucune série trouvée'),tr('Essayez un autre nom ou changez de filtre.')));
 }
 
-function volumeLine(s, v, f, admin, blocked, books) {
-  const status = viewState(v,f);
-  if(v.linkedBook) books.set(v.linkedBook.id,v.linkedBook);
-  const title = v.provisional ? tr('Titre à confirmer') : v.title;
-  const canOpen = books.has(v.id);
-  const attrs = dataId(s.id) + ` data-number="${esc(v.number)}"`;
-  const jacket = v.title && !v.provisional ? cover(v, f) : icon('BookCopy',23);
-  let action = status === 'owned' ? localize`<span class="status done">${icon('CircleCheck',15)} En bibliothèque</span>`
-    : status === 'pending' ? localize`<span class="status pending">${icon('Clock',15)} Déjà demandé</span>`
-    : blocked ? localize`<span class="status rejected">${icon('Lock',15)} Bloqué</span>`
-    : button('seriesRequest',tr('Demander'),'Plus','',attrs);
-  const opposite = f === 'book' ? 'audio' : 'book';
-  const extra = (v[opposite] === 'owned' ? ' · ' + formatName[opposite] + ' disponible' : '') +
-    (v.hardcover && !v[f] ? (v.editions?.[f] ? ' · Hardcover' : tr(' · Édition à vérifier')) : '');
-  const description = `<span class="volumeArt">${jacket}</span><span><small>${position(v.number)}${extra}</small>
-    <strong>${esc(title)}</strong>${v.copies?.[f] ? `<small>${esc([v.provider,v.editions?.[f]?.confirmedBy && tr('Vérifié avec Hardcover et ')+v.editions[f].confirmedBy].filter(Boolean).join(' · '))}</small>` : ''}</span>`;
-  return `<div class="volumeLine">
-    ${canOpen ? `<button class="volumeTitle" data-action="detail" ${dataId(v.id)} data-format="${f}">${description}</button>` : `<div class="volumeTitle">${description}</div>`}
-    <div class="actions">${action}${!blocked && (v.provisional || !v.title || v.id?.startsWith('series:')) ? button('findVolume',tr('Rechercher la fiche'),'Search','',attrs+` data-format="${f}"`) : ''}${admin && (v.provisional || v.id?.startsWith('series:') || v.hardcover && !v[f]) ? ib('seriesTitle',tr('Préciser le titre du tome ') + v.number,'Pencil','',attrs) : ''}</div>
-    </div>`;
+export function paintVolumes(root,page,books) {
+  root.innerHTML=page.html;
+  for(const book of page.linked)books.set(book.id,book);
+  for(const slot of root.querySelectorAll('[data-volume-cover]'))
+    slot.parentElement.innerHTML=cover(page.covers[slot.dataset.volumeCover],page.format);
+  for(const link of root.querySelectorAll('[data-series-book]')) {
+    if (books.has(link.dataset.id))continue;
+    const label=document.createElement(link.classList.contains('volumeTitle')?'div':'p');
+    if(label.tagName==='DIV')label.className='volumeTitle';
+    label.append(...link.childNodes);
+    link.replaceWith(label);
+  }
 }
 
-export function seriesView(list, options, state, books) {
-  const { id, onlyMissing, limit } = options;
-  const f=support(options.f);
+export function seriesView(list, options, state) {
   const admin = state.user.admin;
-  const s = list.find(item => item.id === id);
-  if (!s) {
-    return `<section class="seriesView">
+  return `<section class="seriesView">
       ${pageTitle(tr('Séries'),admin ? `<div class="actions">${state.seriesProvider && list.length ? button('seriesBatch',tr('Compléter avec Hardcover'),'RefreshCw'):''}${seriesTool()}</div>` : '')}
       <div id="seriesBatch">${batchInfo(options.job)}</div>
       ${!list.length ? empty('BookCopy',tr('Aucune série pour le moment'),tr('Les séries de la bibliothèque et des favoris apparaîtront ici après synchronisation.') +
@@ -114,36 +91,12 @@ export function seriesView(list, options, state, books) {
         ${segments('seriesFilter',{all:tr('Toutes'),missing:tr('À compléter'),pending:tr('En attente')},options.filter)}
         ${formatSwitch(options.f)}</div>
         <div id="seriesResults">${seriesResults(list,options)}</div>`}</section>`;
-  }
-  const rows = volumeRows(s,f), missing = rows.filter(v => !v[f]);
-  const c = s.counts[f], blocked = permission(state.policy?.rules,bookKind(f,s)) === 'deny';
-  const displayed = onlyMissing ? missing : rows;
-  return `<section class="seriesView">
-    ${button('seriesBack',tr('Toutes les séries'),'ArrowLeft','link')}
-    ${pageTitle(s.name,admin ? `<div class="actions">${list.length>1 ? button('seriesMerge',tr('Fusionner'),'Link2','',dataId(s.id)):''}${seriesTool(s.id)}</div>` : '')}
-    ${s.separate && admin ? button('seriesResume',tr('Réactiver le rapprochement automatique'),'Link2','link',dataId(s.id)):''}
-    ${s.aliases?.length ? `<details class="seriesAliases"><summary>${s.aliases.length===1?tr('1 autre appellation'):s.aliases.length+tr(' autres appellations')}</summary>${s.aliases.map(alias=>`<div><span>${esc(alias.name)}<small>${alias.manual?tr('Fusion manuelle'):alias.partial?tr('Tome identifié par son titre'):tr('Rapprochement automatique')}${alias.shift?tr(' · décalage de ')+alias.shift:''}</small></span>${admin ? button('seriesUndo',tr('Dissocier'),'Link2','link',dataId(alias.id)):''}</div>`).join('')}</details>` : ''}
-    <div class="seriesInfo">
-      <div><h3>${esc(s.author || tr('Série'))}</h3>${progress(s,c)}</div>
-      <div class="seriesCommands">${segments('seriesMedium',{book:formats[bookKind('book',s)]||formats.book,audio:formats.audio},f,formatIcon)}
-      ${blocked ? localize`<small>${icon('Lock',15)} Demandes bloquées pour ce format</small>` :
-        missing.length ? button('seriesRequest', tr('Demander les manquants (') + missing.length + ')', 'ListChecks','primary',dataId(id))
-        : localize`<span class="status done">${icon('Check',15)} Aucun manque connu</span>`}</div>
-    </div>
-    ${state.seriesProvider ? providerInfo(s,options,admin) : ''}
-    ${!s.total && !s.metadata?.through ? localize('<p class="seriesNote">Le total est inconnu. Seuls les numéros absents jusqu’au dernier tome repéré sont proposés.</p>') : ''}
-    <div class="seriesTools">${segments('seriesMissing',{all:tr('Tous les tomes'),missing:tr('Manquants')},onlyMissing ? 'missing':'all',{},c)}</div>
-    <div class="volumeList">${displayed.slice(0,limit).map(v => volumeLine(s,v,f,admin,blocked,books)).join('') || localize('<p class="seriesNote">Aucun tome à afficher.</p>')}</div>
-    ${limit < displayed.length ? button('seriesMore',tr('Voir plus de tomes'),'ChevronDown','seriesMore') : ''}
-    ${s.unplaced.length ? localize`<h3>Tomes sans numéro</h3><p class="seriesNote">Ces livres sont exclus des demandes groupées.</p>${s.unplaced.map(v => books.has(v.id) ? button('detail',v.title,'BookOpen','link',dataId(v.id)) : `<p>${esc(v.title)}</p>`).join('')}` : ''}
-  </section>`;
 }
-
 
 export function previewMerge(list,form){
   const src=list.find(s=>s.id===form.elements.source.value);
   const shift=Number(form.elements.shift.value);
-  return src ? src.volumes.slice(0,20).map(v=>`<div>${position(v.number)} → <strong>${position(Number(v.number)+shift)}</strong> · ${esc(v.title||tr('Titre à confirmer'))}</div>`).join('')+(src.volumes.length>20?'…':'') : '';
+  return src ? (src.preview||[]).map(v=>`<div>${position(v.number)} → <strong>${position(Number(v.number)+shift)}</strong> · ${esc(v.title||tr('Titre à confirmer'))}</div>`).join('')+(src.more?'…':'') : '';
 }
 
 export function checkVolumes(input) {
