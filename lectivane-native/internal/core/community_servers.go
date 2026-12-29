@@ -194,11 +194,14 @@ func (a *App) registerServer(ctx context.Context, u user, b M) (M, error) {
 		if used {
 			return conflict("Ce nom ou cette adresse est déjà utilisé. Vérifiez les connexions existantes.")
 		}
-		if _, err := tx.Exec("INSERT INTO community_servers(id,provider,label,url,manager,approved,receive) VALUES(?,?,?,?,?,?,?)", id, provider, label, base, manager, approved, owner && yes(b["receive"]) && slices.Contains(defs.Targets, provider)); err != nil {
+		if _, err := tx.Exec("INSERT INTO community_servers(id,provider,label,url,manager,approved,receive,proposed_at) VALUES(?,?,?,?,?,?,?,?)", id, provider, label, base, manager, approved, owner && yes(b["receive"]) && slices.Contains(defs.Targets, provider), now()); err != nil {
 			return err
 		}
 		if approved {
 			return logEvent(tx, u.ID, "Serveur ajouté", id)
+		}
+		if err := queueConfirmation(tx, "library_proposed", id); err != nil {
+			return err
 		}
 		return logEvent(tx, u.ID, "Serveur proposé", id)
 	})

@@ -144,8 +144,9 @@ export function activityView(s, filter, limit) {
   const receipts = (s.community?.deliveries||[]).filter(d=>d.notify).map(d=>({
     ...d, receipt:true, status:d.status==='offered'?'pending':d.status
   }));
-  const list = s.requests.concat(receipts,(s.issues || []).filter(i=>!i.purgeAt).map(i => ({ ...i, issue: true })))
-    .sort((a, b) => lastUpdate(b) - lastUpdate(a) || b.id - a.id);
+  const confirmations = (s.confirmations || []).map(r=>({...r, confirmation:true, status:'pending'}));
+  const list = s.requests.concat(receipts,confirmations,(s.issues || []).filter(i=>!i.purgeAt).map(i => ({ ...i, issue: true })))
+    .sort((a, b) => lastUpdate(b) - lastUpdate(a) || (b.id||0) - (a.id||0));
   const seen = s.profile?.seen || 0;
   const match = list.filter(
     (r) =>
@@ -170,6 +171,13 @@ export function activityView(s, filter, limit) {
       html += `<h3 class="activityDay">${esc(day)}</h3>`;
       previous = day;
     }
+    if(r.confirmation) {
+      const glyph={all:'Library',identities:'Users',resources:'Settings2',deliveries:'ShieldCheck'}[r.tab];
+      html+=`<button type="button" class="activityRow confirmationRow ${ts>seen?'unseen':''}" data-action="${r.library?'cm-access':'cm-tab'}" ${dataId(r.library||r.tab)}>
+        <span class="activityCover">${icon(glyph,20)}</span><span class="activityText"><strong>${esc(r.title)}</strong><small>${esc(r.label)}</small></span>
+        <span class="activityMeta"><span class="status pending">${tr('À valider')}</span><small>${fmtHour.format(ts)}</small></span>${icon('ChevronRight',16)}</button>`;
+      continue;
+    }
     if(r.receipt) {
       const decide=r.status==='pending'||r.status==='failed';
       const action=decide?'cm-decide':'import-history';
@@ -187,8 +195,9 @@ export function activityView(s, filter, limit) {
     <span class="activityMeta">${r.issue ? issueStatus(r) : `<span class="status ${esc(recent?.tone || r.status)}">${esc(label)}</span>`}<small>${fmtHour.format(ts)}</small></span>${icon('ChevronRight', 16)}</button>`;
   }
   const count = unread(s);
-  return `<div class="activityTools">${segments('activityFilter', { all: tr('Tout'), unread: tr('Non lues') + (count ? ' · ' + count : ''), pending: tr('À valider'), problems: tr('Échecs') }, filter)}</div>
+  return `<div class="noticeShortcut">${button('readAll',tr('Tout marquer comme lu'),'CheckCheck','link',count?'':'disabled')}${button('noticeSettings',tr('Mes notifications'),'Settings2')}</div>
+ <div class="activityTools">${segments('activityFilter', { all: tr('Tout'), unread: tr('Non lues') + (count ? ' · ' + count : ''), pending: tr('À valider'), problems: tr('Échecs') }, filter)}</div>
  ${html || localize('<p class="activityEmpty">Aucune activité dans cette catégorie.</p>')}
  ${match.length > limit ? button('moreActivity', tr('Afficher la suite'), 'ChevronDown', 'link') : ''}
- <div class="activityFoot">${count ? button('readAll', tr('Tout marquer comme lu'), 'CheckCheck', 'link') : ''}${button('nav', tr('Voir les demandes'), 'ClipboardList', '', dataId('requests'))}</div>`;
+ <div class="activityFoot">${button('nav', tr('Voir les demandes'), 'ClipboardList', '', dataId('requests'))}</div>`;
 }

@@ -82,6 +82,12 @@ func TestAvailabilityPerReaderOnce(t *testing.T) {
 		t.Fatal("alerte sans fichier")
 	}
 	must(a.exec(ctx, `INSERT INTO library VALUES('grimmory','dune','book');UPDATE availability_watches SET next_try=0`))
+	call(t, a, "Alice", "notifications", M{"email": M{"pauseWatches": true}}, 200)
+	a.deliverWatches(ctx, send)
+	if len(calls) != 1 || calls["reader1@example.org"] != 1 {
+		t.Fatal("pause did not isolate accounts", calls)
+	}
+	call(t, a, "Alice", "notifications", M{"email": M{"pauseWatches": false}}, 200)
 	a.deliverWatches(ctx, send)
 	a.deliverWatches(ctx, send)
 	if calls["reader1@example.org"] != 1 || calls["reader2@example.org"] != 1 || len(calls) != 2 {

@@ -105,7 +105,7 @@ func (a *App) signIn(w http.ResponseWriter, r *http.Request) {
 		data["Label"] = interfaceText(lang, "Se connecter avec OpenID Connect")
 	}
 	if !setup {
-		data["Plex"] = a.plexOptions(r.Context())
+		data["Plex"] = a.plexAvailable(r.Context())
 		data["Providers"] = a.loginChoices(nil)
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")

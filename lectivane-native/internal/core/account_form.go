@@ -33,7 +33,11 @@ func (a *App) accountForm(ctx context.Context, u user, id int64) (M, error) {
 
 func (p *panel) glyph(name string, size int) {
 	dim := text(size)
-	p.WriteString(`<svg class="icon" width="` + dim + `" height="` + dim + `" aria-hidden="true"><use href="/assets/icons.svg#` + name + `"/></svg>`)
+	version := ""
+	if name == "Passkey" {
+		version = "?v=2"
+	}
+	p.WriteString(`<svg class="icon" width="` + dim + `" height="` + dim + `" aria-hidden="true"><use href="/assets/icons.svg` + version + `#` + name + `"/></svg>`)
 }
 
 func (p *panel) approvals(rules M, manual, creating bool) {

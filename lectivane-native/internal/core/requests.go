@@ -222,33 +222,7 @@ func changeCheckedBookTx(tx *sql.Tx, u user, op string, in input, checkedVolume 
 			return err
 		}
 	}
-	if route.manager != 0 {
-		return nil
-	}
-	var hook string
-	err = tx.QueryRow("SELECT config FROM services WHERE id='webhook'").Scan(&hook)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	var config struct {
-		Enabled bool
-		Events  []string
-	}
-	if err = json.Unmarshal([]byte(hook), &config); err != nil {
-		return err
-	}
-	if config.Enabled && slices.Contains(config.Events, status) {
-		payload, err := json.Marshal(map[string]any{"event": status, "id": id, "title": b.Title, "author": b.Author, "format": in.Format, "user": u.Name, "source": nil, "time": now.UTC().Format(time.RFC3339Nano)})
-		if err != nil {
-			return err
-		}
-		_, err = tx.Exec("INSERT INTO outbox(payload) VALUES(?)", string(payload))
-		return err
-	}
-	return nil
+	return queueNotification(tx, id, status)
 }
 
 // Only the requester's configured destination may receive an automatic delivery.

@@ -56,7 +56,8 @@ import { userDirectory, directoryLogos, bindSelection } from './account-import.j
 import { importInbox } from './imports.js';
 import {showDeposits} from './deposits.js';
 import { updateServicesForm } from './spaces.js';
-import { communityView, hydrateCommunity, followingView, communityClick, communitySubmit, changeServerProvider, accountPayload, directoryServer, roleName, setServerLabels } from './community.js';
+import { returnFromPlex } from './plex.js';
+import { communityView, hydrateCommunity, followingView, communityClick, finishPlexSetup, communitySubmit, changeServerProvider, accountPayload, directoryServer, roleName, setServerLabels } from './community.js';
 import { detailByline, localSummary, showSummary } from './summary.js';
 import { displayKind, transportFormat, matchesFormat, applyArchiveLabels, archiveEvidence } from './media.js';
 import { followChanges } from './live.js';
@@ -492,6 +493,28 @@ function continueSearch(list) {
   observer.observe(more);
 }
 
+function libraryTools() {
+  const canImport = Object.keys(state.deposits?.rights || {}).length > 0;
+  const tools = canImport ? button('deposits', tr('Importer dans Lectivane'), 'BookPlus', 'primary') : '';
+  if (!state.user?.admin) return tools ? `<div class="actions libraryTools">${tools}</div>` : '';
+  const options = [];
+  if (state.mcp) {
+    const pending = state.mcp.pending ? ' · ' + state.mcp.pending : '';
+    options.push(button('mcp', tr('Vérification du catalogue') + pending, 'ListChecks'));
+  }
+  if (state.library.some(({book}) => book.archiveGroup))
+    options.push(button('archiveLabels', tr('Classer les archives'), 'Folder'));
+  if (state.canSetInterfaceDefault && Object.keys(state.localCopies || {}).length)
+    options.push(button('storage', tr('Faire de la place'), 'HardDrive'));
+  options.push(button('connectLibrary', tr('Connecter une bibliothèque'), 'Link2'));
+  const label = esc(tr('Gérer la bibliothèque'));
+  const manageTools = options.length === 1 ? options[0] : `<details class="taskMore libraryMenu">
+    <summary class="btn" aria-label="${label}">${icon('Settings2',18)}<span>${label}</span><span>${esc(tr('Gérer'))}</span>${icon('ChevronDown',16)}</summary>
+    <div class="taskOptions">${options.join('')}</div>
+  </details>`;
+  return `<div class="actions libraryTools">${tools}${manageTools}</div>`;
+}
+
 function renderCollection() {
   const library = route === 'library',
     fav = route === 'favorites';
@@ -525,17 +548,8 @@ function renderCollection() {
     : fav
       ? hasShelf() ? tr('Mon étagère') : tr('Mes favoris')
       : query ? tr('Résultats de recherche') : genre || tr('Tous les livres');
-  box.innerHTML = (
-    pageTitle(
-      title,
-      library && (state.user?.admin || Object.keys(state.deposits?.rights||{}).length) ? `<div class="actions libraryTools">
-        ${Object.keys(state.deposits?.rights||{}).length ? button('deposits',tr('Importer dans Lectivane'),'BookPlus','primary'):''}
-        ${state.user?.admin?`
-        ${state.mcp?button('mcp',tr('Vérification du catalogue')+(state.mcp.pending?' · '+state.mcp.pending:''),'ListChecks'):''}
-        ${state.library.some(({book})=>book.archiveGroup) ? button('archiveLabels',tr('Classer les archives'),'Folder') : ''}
-        ${state.canSetInterfaceDefault && Object.keys(state.localCopies||{}).length ? button('storage',tr('Faire de la place'),'HardDrive') : ''}
-        ${button('connectLibrary',tr('Connecter une bibliothèque'),'Link2',state.deposits?'':'primary')}`:''}</div>` : ''
-    ) +
+  renderWithActions(
+    pageTitle(title, library ? libraryTools() : '') +
     (fav ? shelfFilters(state, shelfTab) : canFindFiles ? searchTabs() : '') +
     collectionSelect(groups,virtualCollection) +
     (library && state.links.length
@@ -658,8 +672,9 @@ function render() {
       communityPending??=refresh().catch(report).finally(()=>{communityPending=null});
       return;
     }
+    const previousSource=box.querySelector('.cmReaderFilter')?.value;
     box.innerHTML=communityView(state,tab);
-    hydrateCommunity(box,tab);
+    hydrateCommunity(box,tab,previousSource);
   }
   else if (route === 'users') userDirectory(box,state);
   else if (route === 'services') connectionsView(box, state, tab);
@@ -765,16 +780,20 @@ box.addEventListener('input',e => {
   $('#seriesResults').innerHTML = seriesResults(seriesList,seriesOptions);
 });
 function renderRequests() {
-  // Live progress updates can replace every card while a reader is choosing an action.
-  const open = box.querySelector('.taskMore[open]');
-  const taskId = open?.closest('[data-task]').dataset.task;
-  const focused = open?.contains(document.activeElement);
+  renderWithActions(requestsView(state, route === 'queue', tab) + (route==='requests'&&tab==='all'?followingView(state):''));
+}
+function renderWithActions(html) {
+  // Live updates may rebuild the library or request cards during keyboard navigation.
+  const previous = box.querySelector('.taskMore[open], .taskMore:focus-within');
+  const taskId = previous?.closest('[data-task]')?.dataset.task;
+  const focused = previous?.contains(document.activeElement);
+  const expanded = previous?.open;
   const current = focused && document.activeElement.dataset.action;
-  box.innerHTML = requestsView(state, route === 'queue', tab) + (route==='requests'&&tab==='all'?followingView(state):'');
-  if (!taskId) return;
-  const menu = box.querySelector(`[data-task="${taskId}"] .taskMore`);
+  box.innerHTML = html;
+  if (!previous) return;
+  const menu = box.querySelector(taskId ? `[data-task="${taskId}"] .taskMore` : '.libraryMenu');
   if (!menu) return;
-  menu.open = true;
+  menu.open = expanded;
   if (focused) {
     const option = current && menu.querySelector(`[data-action="${current}"]`);
     (option || menu.querySelector('summary')).focus({ preventScroll: true });
@@ -945,10 +964,10 @@ function login(next) {
     ${state.setup && state.tokenRequired ? field('token', tr('Code d’installation'), 'password', '', 'required') : ''}
     ${submit(state.setup ? tr('Créer le compte administrateur') : tr('Se connecter'), 'LogIn')}
     ${!state.setup?`<a href="/connexion?forgot=1">${tr('Mot de passe oublié ?')}</a>`:''}
-    ${!state.setup && state.loginProviders?.length ? localize`<details class="loginChoice"><summary>Choisir mon compte</summary>
+    ${!state.setup && (state.loginProviders?.length || state.plex) ? `<details class="loginChoice"><summary>${state.plex?tr('Autres modes de connexion'):tr('Choisir mon compte')}</summary>${state.loginProviders?.length ? localize`
       <small>Première connexion avec une bibliothèque ou identifiant partagé entre plusieurs comptes ? Choisissez votre application.</small>
-      ${select('loginProvider',tr('Compte à utiliser'),{auto:tr('Détection automatique'),'':'Lectivane',...Object.fromEntries(state.loginProviders.map(p=>[p.id,p.name]))},'auto')}</details>` : ''}
-    ${!state.setup && state.plex?.length?'<a class="button" href="/connexion">'+tr('Se connecter avec Plex')+'</a>':''}
+      ${select('loginProvider',tr('Compte à utiliser'),{auto:tr('Détection automatique'),'':'Lectivane',...Object.fromEntries(state.loginProviders.map(p=>[p.id,p.name]))},'auto')}` : ''}
+    ${state.plex?'<a class="button" href="/connexion?mode=plex">'+tr('Continuer avec Plex')+'</a>':''}</details>`:''}
     ${!state.setup && state.oidc?.enabled ? button('singleSignOn', state.oidc.label, 'ShieldCheck') : ''}</form>`
   );
 }
@@ -1187,10 +1206,11 @@ function updateActivity() {
   const focus = list.contains(document.activeElement) ? document.activeElement?.dataset : null;
   const scroll = modal.scrollTop;
   list.innerHTML = activityView(state, activityFilter, activityLimit);
-  if (focus?.action)
-    [...list.querySelectorAll('button')]
-      .find((el) => el.dataset.action === focus.action && el.dataset.id === focus.id)
-      ?.focus({ preventScroll: true });
+  if (focus?.action) {
+    const active=[...list.querySelectorAll('button:enabled')]
+      .find((el) => el.dataset.action === focus.action && el.dataset.id === focus.id);
+    (active || list.querySelector('[data-action=noticeSettings]'))?.focus({preventScroll:true});
+  }
   modal.scrollTop = scroll;
 }
 function selfForm(kind,title,focusMail=false) {
@@ -1323,8 +1343,27 @@ async function adminForm(id, title, wide = true, wrap = null, options = {}) {
     form.elements.base.value = location.origin;
     form.querySelector('#callbackUrl').textContent = location.origin + '/api/oidc/callback';
   }
-  const time = modal.querySelector('time[data-synced]');
-  if (time) time.textContent = date(Number(time.dataset.synced));
+  for (const time of modal.querySelectorAll('time[data-synced]')) time.textContent = date(Number(time.dataset.synced));
+  if (form?.classList.contains('noticeForm')) {
+    for (const card of form.querySelectorAll('[data-channel]')) {
+      const via = card.dataset.channel;
+      const toggle = form.elements[via+'Enabled'];
+      const ready = via !== 'email' || !!form.elements.recipient;
+      if (toggle && !ready && !toggle.checked) toggle.disabled = true;
+      const update = () => {
+        for (const item of form.querySelectorAll('[data-via="'+via+'"]'))
+          item.disabled = !ready || !!toggle && !toggle.checked;
+      };
+      update();
+      toggle?.addEventListener('change', () => {
+        update();
+        if (via==='webhook' && toggle.checked && !form.elements.url.value && !card.querySelector('[data-configured]')) {
+          card.querySelector('details').open = true;
+          form.elements.url.focus();
+        }
+      });
+    }
+  }
 }
 async function editService(id) {
   const item = state.services.find((s) => s.id === id);
@@ -2051,7 +2090,7 @@ async function click(el) {
         if(watching && owned(b,f))details(b,f);
         else tools.outerHTML=readerActions(state, b, f, owned(b, f));
       }
-      toast(watching?(remove?tr('Alerte arrêtée'):tr('Vous recevrez un e-mail dès que ce format sera en bibliothèque.')):(remove?tr('Statut de lecture retiré'):el.dataset.state==='read'?tr('Marqué comme lu'):tr('Ajouté à vos livres à lire')));
+      toast(watching?(remove?tr('Alerte arrêtée'):state.watchesPaused?tr('Alertes en pause. Réactivez-les dans Mes notifications.'):tr('Vous recevrez un e-mail dès que ce format sera en bibliothèque.')):(remove?tr('Statut de lecture retiré'):el.dataset.state==='read'?tr('Marqué comme lu'):tr('Ajouté à vos livres à lire')));
       break;
     }
     case 'favorite': {
@@ -2110,7 +2149,7 @@ async function click(el) {
       return selfForm(unlink?'unlink':'link',unlink?tr('Dissocier mon identité OIDC'):tr('Associer mon identité OIDC'));
     }
     case 'peerShares':
-      return adminForm('peer',tr('Partager avec une autre instance'),false,null,{service:''});
+      return adminForm('peer',tr('Partager mon catalogue'),false,null,{service:''});
     case 'peerCopy': {
       const input=modal.querySelector('[name=peerKey]');
       if (!input) return;
@@ -2244,8 +2283,13 @@ async function click(el) {
       return adminForm('archives',tr('Classer les archives'),true,null,{service:''});
     case 'classification':
       return adminForm('classification',tr('Classement des demandes'),true,null,{service:''});
+    case 'noticeBooks':
+      shelfTab='alerts';
+      return navigate('favorites');
+    case 'noticeSettings':
+      return adminForm('notifications',tr('Mes notifications'),true,null,{service:''});
     case 'webhook':
-      return adminForm('webhook', tr('Notifications'));
+      return adminForm('webhook',tr('Notifications'),true,null,{service:''});
     case 'scheduler':
       return adminForm('scheduler',tr('Réglages de la file'),false,null,{service:''});
     case 'policy':
@@ -2390,7 +2434,7 @@ async function submitForm(form, submitter) {
       const payload=revoke?{action:'revoke',id,confirm:true}:{action:'create',label:data.label,files:!!form.elements.files?.checked};
       const {html}=await api('peer/grants',payload);
       if (modal.open && version===dialogVersion && state.user?.id===account)
-        openDialog(tr('Partager avec une autre instance'),html);
+        openDialog(tr('Partager mon catalogue'),html);
       return;
     }
     case 'mcp-lookup': {
@@ -2729,19 +2773,19 @@ async function submitForm(form, submitter) {
     case 'classify':
       await mutate('requests/'+id+'/classify',data,tr('Demande classée'));
       break;
-    case 'webhook':
-      await mutate(
-        'webhook',
-        {
-          url: data.url,
-          token: data.token,
-          clearToken: !!data.clearToken,
-          enabled: !!data.enabled,
-          events: Object.keys(data).filter((k) => data[k] === 'on'),
-        },
-        tr('Notifications enregistrées')
-      );
+    case 'notifications':
+    case 'webhook': {
+      const settings = {};
+      for (const {dataset:{channel}} of form.querySelectorAll('[data-channel]')) {
+        const events = [...form.querySelectorAll('[data-via="'+channel+'"]:checked')].map(el=>el.dataset.event);
+        const enabled = form.elements[channel+'Enabled']?.checked ?? events.length>0;
+        settings[channel] = {enabled, events};
+      }
+      Object.assign(settings.email,{recipient:data.recipient,pauseWatches:!data.watches});
+      if(settings.webhook) Object.assign(settings.webhook,{url:data.url,token:data.token,clearToken:!!data.clearToken});
+      await mutate('notifications',settings,tr('Notifications enregistrées'));
       break;
+    }
     case 'scheduler':
       await mutate('scheduler', { paused: !!data.paused, parallel: data.parallel }, tr('File mise à jour'));
       break;
@@ -3091,11 +3135,17 @@ async function showMailLink(key) {
     openDialog(tr('Lien indisponible'),`<p>${esc(e.message)}</p>`+button('close',tr('Fermer')));
   }
 }
+const plexSetup=returnFromPlex();
 const pendingMailLink=mailLinkKey();
 refresh()
   .then(() => {
     const result = new URLSearchParams(location.search).get('oidc');
     navigationReady=true;
+    if(plexSetup){
+      navigate('community','identities');
+      return finishPlexSetup(plexSetup,state,{api,openDialog,modal}).catch(e=>
+        openDialog('Plex','<p role="alert">'+esc(e.message)+'</p>'+button('close',tr('Fermer'))));
+    }
     if(pendingMailLink){
       rememberPage();
       return showMailLink(pendingMailLink);

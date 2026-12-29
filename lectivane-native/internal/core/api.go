@@ -315,6 +315,8 @@ func (a *App) extra(w http.ResponseWriter, r *http.Request) {
 			res, e = a.peerGrants(ctx, u, b)
 		case "shelf":
 			e = a.setShelf(ctx, u, b)
+		case "notifications":
+			e = a.configureNotifications(ctx, u, b)
 		case "availability":
 			e = a.watchAvailability(ctx, u, b)
 		case "highlights/ranking":
@@ -404,6 +406,9 @@ func (a *App) extra(w http.ResponseWriter, r *http.Request) {
 			} else {
 				res, e = a.plexFinish(w, r, u, b)
 			}
+		case "plex/invite":
+			w.Header().Set("Cache-Control", "private, no-store")
+			res, e = a.plexInvite(ctx, u, b)
 		case "plex/manage":
 			e = a.plexManage(r, u, b)
 		case "oidc/start":
@@ -443,7 +448,7 @@ func (a *App) extra(w http.ResponseWriter, r *http.Request) {
 				res, e = a.admin(ctx, op, p, u, b)
 			}
 		}
-		if e == nil && p[0] != "kobo" && !yes(b["test"]) && !among(op, "cover-cache", "deposits/discard", "deposits/lookup", "routing/preview", "account-import/preview", "highlights/ranking", "art/search", "offers", "suggestions", "plex/start", "plex/finish", "oidc/start", "smtp/preview", "smtp/sample", "series/enrich", "series/references", "series/batch", "library/mail", "library/editions", "library/files", "mcp/inbox") && !strings.HasPrefix(op, "test/") && !strings.HasSuffix(op, "/releases") {
+		if e == nil && p[0] != "kobo" && !yes(b["test"]) && !among(op, "cover-cache", "deposits/discard", "deposits/lookup", "routing/preview", "account-import/preview", "highlights/ranking", "art/search", "offers", "suggestions", "plex/start", "plex/finish", "plex/invite", "oidc/start", "smtp/preview", "smtp/sample", "series/enrich", "series/references", "series/batch", "library/mail", "library/editions", "library/files", "mcp/inbox") && !strings.HasPrefix(op, "test/") && !strings.HasSuffix(op, "/releases") {
 			a.notify("refresh")
 			if p[0] != "mcp" && op != "library/space" {
 				a.wake()
@@ -557,7 +562,11 @@ func (a *App) admin(ctx context.Context, op string, p []string, u user, b M) (an
 		}
 		return a.qbit(ctx, c)
 	case "webhook":
-		return nil, a.configureWebhook(ctx, b)
+		if !a.canManageInstance(u) {
+			return nil, forbidden
+		}
+		b["events"] = slices.DeleteFunc(stringsOf(b["events"]), func(k string) bool { return among(k, "clearToken", "enabled") })
+		return nil, a.configureNotifications(ctx, u, M{"webhook": b})
 	}
 	if len(p) == 3 && p[0] == "test" && p[1] == "library" && slices.Contains(defs.Libraries, p[2]) {
 		if yes(b["saved"]) {

@@ -199,7 +199,7 @@ var mailLayout = template.Must(template.New("book").Funcs(template.FuncMap{
 	},
 	"outlookEnd": func() template.HTML { return `<!--[if mso]></td></tr></table><![endif]-->` },
 }).Parse(`<!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{.Heading}}</title></head>
+<html lang="{{if .Language}}{{.Language}}{{else}}fr{{end}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{.Heading}}</title></head>
 <body style="margin:0;padding:0;background:#f6f4f0;color:#142c3d;font-family:Arial,sans-serif">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#f6f4f0" style="width:100%;table-layout:fixed">
 <tr><td align="center" style="padding:20px 10px">

@@ -35,8 +35,7 @@ export function accountContext(s,id) {
   if (grant) sections.push('deposit');
   if (admin) sections.push('libraries','admin');
   const role=accountRole(u);
-  const origin=u.origin||u.libraryServer||u.libraryProvider||(u.oidcManaged?'OpenID Connect':'Lectivane');
-  return {s,u,id,scoped,self,admin,grant,libraries,sections,role,origin};
+  return {s,u,id,scoped,self,admin,grant,libraries,sections,role};
 }
 
 function canReceive(s,lib) {
@@ -187,7 +186,7 @@ export function openAccountCenter(state,id,initial,fields,{api,openDialog,modal,
     return refresh();
   }
   if(fields.libraryRows) ctx.libraries=fields.libraryRows;
-  const {u,role,origin}=ctx;
+  const {u,role}=ctx;
   openDialog(u.libraryLogin||u.name,panes(ctx,fields),true);
   modal.classList.add('accountCenter');
   const root=modal.querySelector('.acBody');
@@ -200,7 +199,10 @@ export function openAccountCenter(state,id,initial,fields,{api,openDialog,modal,
   identity.className='acIdentity';
   title.replaceWith(identity);
   identity.append(title);
-  identity.insertAdjacentHTML('beforeend',`<small>${role} · ${esc(origin)} <span class="acStatus"></span></small>`);
+  const source=root.querySelector('.acInfo .accountSource').cloneNode(true);
+  source.querySelector('small').remove();
+  identity.insertAdjacentHTML('beforeend',`<small><span>${esc(role)}</span><span class="acStatus"></span></small>`);
+  identity.querySelector('.acStatus').before(source);
   const form=find('[data-form=policy]');
   form.id='acPolicy';
   updatePolicy(form);

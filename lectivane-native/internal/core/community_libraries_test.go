@@ -36,7 +36,7 @@ func TestCommunityServerCards(t *testing.T) {
 	root := M{"community": c, "services": []M{{"id": "grimmory", "group": "Bibliothèques", "name": "Principal", "config": M{"enabled": true}}}}
 	show := func(id int64) string { return newCommunityView(root, user{ID: id}, "fr").libraries() }
 	owner := show(1)
-	for _, want := range []string{"Ressources communes", "cm-local", "Principal", "cm-access", "Seul A&amp;B", "1</b> titre<", "3</b> lecteurs importés", "cm-sync"} {
+	for _, want := range []string{"Ressources communes", "cm-local", "Accès de mes lecteurs", "peerShares", "Partager mon catalogue avec un autre serveur Lectivane", "Principal", "cm-access", "Seul A&amp;B", "1</b> titre<", "3</b> lecteurs importés", "cm-sync"} {
 		if !strings.Contains(owner, want) {
 			t.Errorf("owner missing %q", want)
 		}
@@ -52,7 +52,7 @@ func TestCommunityServerCards(t *testing.T) {
 			t.Errorf("manager missing %q", want)
 		}
 	}
-	if strings.Contains(manager, "cm-local") || strings.Contains(manager, "Principal") || strings.Contains(manager, "https://private") || strings.Contains(show(3), "&lt;Biblio&gt;") {
+	if strings.Contains(manager, "cm-local") || strings.Contains(manager, "peerShares") || strings.Contains(manager, "Principal") || strings.Contains(manager, "https://private") || strings.Contains(show(3), "&lt;Biblio&gt;") {
 		t.Fatal(manager)
 	}
 	s["sync"] = M{"syncing": true}

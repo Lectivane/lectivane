@@ -12,6 +12,25 @@ import (
 	"testing"
 )
 
+func TestPeerSharingLabels(t *testing.T) {
+	for _, lang := range []string{"fr", "en", "es", "it", "pt"} {
+		p := panel{lang: lang}
+		p.primaryLibraries(nil, false)
+		card := p.String()
+		view := peerPanel(lang, nil, false, "")
+		grant := peerPanel(lang, nil, true, "")
+		for _, label := range []string{"Accès de mes lecteurs", "Partager mon catalogue avec un autre serveur Lectivane"} {
+			if !strings.Contains(card, p.label(label)) || (lang != "fr" && strings.Contains(card, label)) {
+				t.Errorf("missing sharing action %s %s", lang, label)
+			}
+		}
+		if !strings.Contains(view, p.label("Accès de mes lecteurs")) || strings.Contains(view, `name="files"`) ||
+			!strings.Contains(grant, `name="files">`) || strings.Contains(card, `data-form="peerGrant"`) {
+			t.Errorf("%s: check sharing instructions and default permissions", lang)
+		}
+	}
+}
+
 func grantPeer(t *testing.T, a *App, name string, files bool) string {
 	t.Helper()
 	res := call(t, a, "Admin", "peer/grants", M{"action": "create", "label": name, "files": files}, 200)

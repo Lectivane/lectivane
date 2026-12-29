@@ -15,7 +15,7 @@ func TestCommunityIdentities(t *testing.T) {
 	}
 	root := M{"community": c, "services": []M{{"group": "Bibliothèques", "id": "grimmory", "name": "Commun", "config": M{"url": "https://private"}}}}
 	owner := newCommunityView(root, user{ID: 1}, "fr").identities()
-	for _, want := range []string{"cm-plex-approve", "cm-plex-reject", "cm-plex-accept", `data-ticket="a12b"`, "loadReaders", "oidc", "Mon serveur", "Commun", "&lt;Nom&gt;", "A&amp;B"} {
+	for _, want := range []string{"Votre accord est requis", "Autoriser ce serveur", "cm-plex-approve", "cm-plex-reject", "cm-plex-accept", `data-ticket="a12b"`, "loadReaders", "oidc", "Mon serveur", "Commun", "&lt;Nom&gt;", "A&amp;B"} {
 		if !strings.Contains(owner, want) {
 			t.Errorf("missing %s", want)
 		}
@@ -24,8 +24,15 @@ func TestCommunityIdentities(t *testing.T) {
 		t.Fatal(owner)
 	}
 	h := newCommunityView(root, user{ID: 2}, "fr").identities()
-	if strings.Contains(h, "cm-plex-approve") || strings.Contains(h, "oidc") || strings.Contains(h, "Mon serveur") {
+	if !strings.Contains(h, "En attente du propriétaire") || !strings.Contains(h, "Communauté → Connexions des lecteurs → Plex") || strings.Contains(h, "cm-plex-approve") || strings.Contains(h, "oidc") || strings.Contains(h, "Mon serveur") {
 		t.Fatal(h)
+	}
+	c["identities"] = []M{{"id": "plex-x", "label": "Test", "manager": 2, "approved": true}}
+	for _, lang := range []string{"fr", "en", "es", "it", "pt"} {
+		html := newCommunityView(root, user{ID: 2}, lang).identities()
+		if !strings.Contains(html, interfaceText(lang, "Choisir les lecteurs")) || !strings.Contains(html, "cm-plex-readers") || strings.Contains(html, "cm-plex-approve") || strings.Contains(newCommunityView(root, user{ID: 1}, lang).identities(), "cm-plex-readers") {
+			t.Fatal("missing Plex onboarding", lang)
+		}
 	}
 }
 

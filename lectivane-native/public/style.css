@@ -1177,10 +1177,23 @@ dialog form[data-scope=defaults] .discoverySave { position:sticky; bottom:-30px;
 }
 .originDisc + .originDisc { margin-left:-3px; }
 .originDisc.moreOrigins {font-size:12px; font-weight:750; color:white; background:#15755a; width:auto; min-width:24px; height:24px; padding:0 4px; margin:-3px 0 0 -7px}
-.libraryTools {justify-content:flex-end}
+.pageHead:has(.libraryTools) {flex-wrap:wrap}
+.libraryTools {justify-content:flex-end; max-width:100%}
+.libraryMenu.taskMore summary {display:flex; width:auto; min-height:42px}
+.libraryMenu summary span + span {display:none}
+.libraryMenu[open] summary .icon:last-child {transform:rotate(180deg)}
+.libraryMenu .taskOptions {width:min(310px,calc(100vw - 2 * var(--edge))); z-index:12}
+.libraryMenu .taskOptions .btn {padding:10px 12px; text-align:left; line-height:1.4}
+.libraryMenu .taskOptions .btn:hover {background:var(--soft)}
+.libraryMenu .taskOptions .icon {color:var(--muted); flex:none}
+.libraryMenu .taskOptions [data-action="connectLibrary"] {border-top:1px solid var(--line); border-radius:0 0 8px 8px; margin-top:4px}
 @media (max-width:760px) {
-  .libraryTools {width:100%; justify-content:flex-start}
-  .libraryTools .btn {flex:1 1 155px; white-space:normal; padding:7px}
+  .libraryTools {width:100%; gap:8px}
+  .libraryTools>.btn {flex:1 1 140px; min-width:0; white-space:normal; padding:7px; min-height:44px}
+  .libraryMenu.taskMore summary {gap:5px; padding:0 10px; min-height:44px}
+  .libraryMenu summary .icon:first-child,.libraryMenu summary span:first-of-type {display:none}
+  .libraryMenu summary span + span {display:inline}
+  .libraryMenu .taskOptions .btn {min-height:44px}
 }
 .originDisc .originLogo {display:block;object-fit:contain; width:20px; height:20px;}
 .readerOrigin {display:inline-flex; align-items:center; gap:6px; font-weight:600;}
@@ -2000,6 +2013,46 @@ textarea {
   font-weight: 550;
   gap: 8px;
   font-size: 14px;
+}
+.noticeShortcut {display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:12px}
+.noticeShortcut .btn {white-space:normal;min-height:40px}
+.noticeShortcut .btn:disabled {color:var(--muted)}
+.confirmationRow .activityCover {display:grid;place-items:center;aspect-ratio:1;background:var(--tint);color:var(--accent);border-radius:11px}
+.confirmationRow .activityText small {white-space:normal;overflow-wrap:anywhere}
+@media(max-width:540px){.noticeShortcut .btn{flex:1 1 125px;min-height:46px;padding:6px;line-height:1.25;font-size:13px}}
+.noticeForm h3 {font-size:18px; margin:4px 0 0}
+.noticeForm h3 + small {margin-top:-10px}
+.noticeWatch, .noticeCard {border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}
+.noticeWatch {background:var(--soft);display:flex;align-items:center;gap:14px}
+.noticeWatch small,.noticeCard small {display:block;line-height:1.55;overflow-wrap:anywhere}
+.noticeWatch small {margin:6px 0 0 32px}
+.noticeForm .check {margin:0;cursor:pointer}
+.noticeChannels {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr));gap:10px;align-items:start}
+.noticeCard {display:grid;gap:6px;font-size:14px}
+.noticeCard:has(.check:first-child input:checked) {background:var(--tint);border-color:var(--accent)}
+.noticeCard:has(.noticeSetup[open]) {grid-column:1/-1}
+.noticeCard .btn {justify-self:start;white-space:normal;font-size:13px}
+.noticeSetup {margin:0;border:0;padding:0}
+.noticeSetup summary {font-size:13px;cursor:pointer}
+.noticeSetup[open]>*+* {margin-top:12px}
+.noticeGrid {border-spacing:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:14px;width:100%;text-align:left}
+.noticeGrid th {font-weight:550;padding:6px 12px;overflow-wrap:anywhere}
+.noticeGrid thead th,.noticeGrid .noticeSection th {font-size:13px;background:var(--soft);height:40px}
+.noticeGrid th:not(:first-child) {text-align:center;width:20%;min-width:72px;white-space:nowrap;overflow-wrap:normal}
+.noticeGrid tbody :is(th,td) {border-top:1px solid var(--line)}
+.noticeGrid tbody tr:focus-within,.noticeGrid tbody tr:hover {background:var(--soft)}
+.noticeGrid td {padding:0}
+.noticeGrid label {display:grid;min-height:40px;place-items:center;cursor:pointer}
+.noticeForm input[type=checkbox] {flex:none;cursor:pointer}
+.noticeForm input[type=checkbox]:disabled {cursor:not-allowed;opacity:.5}
+.noticeForm input[type=checkbox]:focus-visible {outline:2px solid var(--accent);outline-offset:3px}
+@media(max-width:600px){
+  .noticeWatch {flex-direction:column;align-items:start;gap:8px}
+  .noticeWatch .btn {margin-left:30px}
+  .noticeGrid th {padding:5px 6px;font-size:13px}
+  .noticeGrid th:not(:first-child) {min-width:54px}
+  .noticeGrid thead th {font-size:12px}
+  .noticeGrid label {min-height:44px}
 }
 .factorBox h3 {font-size:15px;margin:6px 0 0}
 .factorBox code {overflow-wrap:anywhere;user-select:all;line-height:1.75}

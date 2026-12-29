@@ -68,8 +68,8 @@ func (p *panel) primaryLibraries(root M, shared bool) {
 	}
 	p.WriteString(`<div class="cmRows">`)
 	p.cmLine(interfaceText(p.lang, "Lectivane · Fichiers locaux"), p.label(hint), "local", "")
-	p.cmAction("local", "", "Partage", "Settings2", false)
-	p.button("peerShares", "Partager avec une autre instance", "Link2", "")
+	p.cmAction("local", "", "Accès de mes lecteurs", "Users", false)
+	p.button("peerShares", "Partager mon catalogue avec un autre serveur Lectivane", "Link2", "")
 	p.WriteString("</div></article>")
 	for _, s := range viewRows(root, "services") {
 		c := obj(s["config"])

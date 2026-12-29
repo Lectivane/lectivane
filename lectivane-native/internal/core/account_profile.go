@@ -7,6 +7,90 @@ import (
 	"strings"
 )
 
+// An account belongs to a particular server, even when several servers use
+// the same application. Only use known logo keys and public display names.
+type accountSource struct {
+	key, logo, name, detail string
+}
+
+type directorySource struct {
+	accountSource
+	count int
+}
+
+// Count the visible accounts by server, not by application. A locally
+// managed account linked to OpenID Connect is reachable through both filters.
+func (p *panel) directorySources(rows []M) []directorySource {
+	index := make(map[string]int)
+	var sources []directorySource
+	add := func(src accountSource) {
+		i, found := index[src.key]
+		if !found {
+			i = len(sources)
+			index[src.key] = i
+			sources = append(sources, directorySource{accountSource: src})
+		}
+		sources[i].count++
+	}
+	for _, row := range rows {
+		add(p.accountSource(row))
+		if row["oidcManaged"] != nil && !yes(row["oidcManaged"]) {
+			add(p.accountSource(M{"oidcManaged": true}))
+		}
+	}
+	slices.SortStableFunc(sources, func(a, b directorySource) int { return strings.Compare(a.name, b.name) })
+	return sources
+}
+
+// Send each label and logo once. The authorised directory is already
+// scoped and contains the corresponding server keys.
+func addDirectorySources(root M, lang string) {
+	rows := viewRows(root, "users")
+	if len(rows) == 0 {
+		return
+	}
+	p := panel{lang: lang}
+	var origins []M
+	for _, s := range p.directorySources(rows) {
+		origins = append(origins, M{"key": s.key, "logo": s.logo, "name": s.name, "detail": s.detail, "count": s.count})
+	}
+	root["directoryOrigins"] = origins
+}
+
+func (p *panel) accountSource(row M) accountSource {
+	id := str(row, "libraryProvider")
+	if id == "" {
+		if yes(row["oidcManaged"]) {
+			return accountSource{"oidc", "oidc", "OpenID Connect", interfaceText(p.lang, "Connexion")}
+		}
+		return accountSource{"local", "local", "Lectivane", interfaceText(p.lang, "Compte local")}
+	}
+	logo := connector(id)
+	app := str(definitionsByID[logo], "name")
+	switch {
+	case id == "plex" || strings.HasPrefix(id, "plex-") && instanceCode.MatchString(strings.TrimPrefix(id, "plex-")):
+		logo, app = "plex", "Plex"
+	case !slices.Contains(defs.Libraries, logo):
+		logo, app = "", ""
+	}
+	name := first(str(row, "origin"), app, interfaceText(p.lang, "Origine"))
+	detail := interfaceText(p.lang, "Compte importé")
+	if app != "" && !strings.EqualFold(name, app) {
+		detail += " · " + app
+	}
+	return accountSource{id, logo, name, detail}
+}
+
+func (p *panel) sourceBadge(src accountSource) {
+	p.WriteString(`<span class="accountSource">`)
+	if src.logo != "" {
+		p.WriteString(`<span data-provider-logo="` + html.EscapeString(src.logo) + `"></span>`)
+	} else {
+		p.glyph("Users", 20)
+	}
+	p.WriteString(`<span><strong>` + html.EscapeString(src.name) + `</strong><small>` + html.EscapeString(src.detail) + `</small></span></span>`)
+}
+
 func (p *panel) accountProfile(row M, self, scoped bool) {
 	id := text(number(row["id"]))
 	role := "Lecteur"
@@ -16,14 +100,9 @@ func (p *panel) accountProfile(row M, self, scoped bool) {
 	case "manager":
 		role = "Administrateur"
 	}
-	origin := first(str(row, "origin"), str(row, "libraryServer"), str(row, "libraryProvider"))
-	if origin == "" {
-		origin = "Lectivane"
-		if yes(row["oidcManaged"]) {
-			origin = "OpenID Connect"
-		}
-	}
-	p.WriteString(`<dl class="acInfo"><dt>` + p.label("Rôle") + "</dt><dd>" + p.label(role) + "</dd><dt>" + p.label("Connexion") + "</dt><dd>" + html.EscapeString(origin) + "</dd></dl>")
+	p.WriteString(`<dl class="acInfo"><dt>` + p.label("Rôle") + "</dt><dd>" + p.label(role) + "</dd><dt>" + p.label("Origine du compte") + "</dt><dd>")
+	p.sourceBadge(p.accountSource(row))
+	p.WriteString("</dd></dl>")
 	if !self {
 		p.check("enabled", "Compte actif", yes(row["enabled"]))
 	}
@@ -140,12 +219,13 @@ func (p *panel) libraryControls(rows []M, name string) {
 
 const directoryUsers = `SELECT u.id,u.name,u.admin,u.enabled,i.managed AS oidcManaged,
  (SELECT avatar FROM profile_avatars WHERE user_id=u.id) AS avatar,
- l.provider AS libraryProvider,l.login_name AS libraryLogin,l.server AS libraryServer,
+ l.provider AS libraryProvider,l.login_name AS libraryLogin,s.label AS origin,
  (EXISTS(SELECT 1 FROM community_servers s WHERE s.id=l.provider AND s.manager<>?) OR EXISTS(SELECT 1 FROM community_managers WHERE user_id=u.id)) AS privateMail,
  p.rules,coalesce(p.daily,0) AS daily,coalesce(r.address,'') AS address,
  coalesce(r.device,'') AS device,coalesce(r.automatic,0) AS automatic
  FROM users u LEFT JOIN oidc_identities i ON i.user_id=u.id
- LEFT JOIN library_accounts l ON l.user_id=u.id LEFT JOIN policies p ON p.user_id=u.id
+ LEFT JOIN library_accounts l ON l.user_id=u.id LEFT JOIN community_servers s ON s.id=l.provider AND s.retired=0
+ LEFT JOIN policies p ON p.user_id=u.id
  LEFT JOIN recipients r ON r.user_id=u.id WHERE u.id>0`
 
 func hidePrivateMail(v M) {

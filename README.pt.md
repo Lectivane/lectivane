@@ -87,12 +87,12 @@ Num terminal POSIX, conserve `.env` e os dois volumes com nome. Se utilizar um c
 
 ```sh
 touch .env
-docker pull ghcr.io/lectivane/lectivane:1.5.0-go.1
+docker pull ghcr.io/lectivane/lectivane:1.5.1-go.1
 docker run -d --name lectivane --init --restart unless-stopped --stop-timeout 25 \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
   --env-file .env -p 127.0.0.1:8792:8792 \
   -v lectivane_data:/data -v lectivane_downloads:/downloads \
-  ghcr.io/lectivane/lectivane:1.5.0-go.1
+  ghcr.io/lectivane/lectivane:1.5.1-go.1
 docker ps --filter name=lectivane
 ```
 
@@ -159,7 +159,9 @@ O Lectivane pode alojar os seus ficheiros de forma autónoma. Se ligar outra bib
 
 Ver uma ficha não garante o acesso ao ficheiro. Aplicam-se as regras de partilha e as permissões do leitor. Para copiar um livro a partir do Lectivane, o destino tem de estar ativo e autorizado. Ambas as aplicações precisam de acesso à pasta partilhada.
 
-- **Acesso** · Contas locais, OIDC e Plex. O Plex serve apenas para a autenticação. A verificação em dois passos aceita códigos TOTP e chaves de acesso.
+- **Acesso** com uma conta local, OIDC ou Plex. A verificação em dois passos aceita códigos TOTP e chaves de acesso. Cada administrador seleciona primeiro os seus leitores do Plex. Os leitores autenticam-se no Plex e regressam ao Lectivane sem escolher um servidor. O Plex não partilha conteúdos multimédia.
+- **Gestão de leitores** · Cada conta indica a sua origem. Combine a pesquisa por nome com o filtro por servidor para encontrar os leitores de uma biblioteca.
+- **Notificações** · Os leitores escolhem as atualizações dos seus pedidos que querem receber por e-mail. Cada administrador pode configurar o seu próprio webhook. O proprietário gere o serviço SMTP partilhado. Marcar os avisos como lidos mantém as aprovações pendentes.
 - **Metadados** · Pode completar as fichas com Apple Books, Google Books, Open Library ou a BnF.
 
 ## Leia ao seu ritmo

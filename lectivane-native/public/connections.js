@@ -46,8 +46,8 @@ function directory(s, tab) {
     { id: 'smtp', name: tr('Envoi par mail'), group: 'access', on: s.mail.enabled, action: 'smtp',
       detail: s.mail.enabled ? localize`SMTP · ${formats(s.mail)} · ${s.mail.maxMB} Mio max.` : purpose.smtp },
     { id: 'oidc', name: 'OpenID Connect', group: 'access', on: s.oidc.enabled, action: 'oidc', detail: purpose.oidc },
-    { id: 'webhook', name: tr('Notifications'), group: 'access', on: s.webhook.enabled, action: 'webhook',
-      detail: s.webhook.synced ? tr('Dernier envoi · ') + date(s.webhook.synced) : purpose.webhook, problem: s.webhook.problem },
+    { id: 'webhook', name: tr('Notifications'), group: 'access', on: !!(s.webhook.enabled || s.notificationEmail?.enabled), action: 'webhook',
+      detail: [s.notificationEmail?.enabled && tr('E-mail'), s.webhook.enabled && tr('Webhook')].filter(Boolean).join(' · ') || tr('E-mail et webhook'), problem: s.webhook.problem || s.notificationEmail?.problem },
   );
   return items.filter(d => tab === 'all' || d.group === tab || d.sections?.includes(tab));
 }

@@ -50,7 +50,11 @@ func (a *App) requestFile(ctx context.Context, u user, b M) error {
 		if n, _ := result.RowsAffected(); n != 1 {
 			return conflict("Cet accès a déjà été demandé.")
 		}
-		return nil
+		ticket, e := result.LastInsertId()
+		if e != nil {
+			return e
+		}
+		return queueConfirmation(tx, "file_requested", text(ticket))
 	})
 }
 func (a *App) decideFile(ctx context.Context, u user, origin string, b M) error {

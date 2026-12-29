@@ -14,48 +14,49 @@
 .approvalFields :checked + span {background: var(--panel); border-color: var(--line); box-shadow: 0 1px 5px #15243a12}
 .approvalFields .mode-auto :checked + span, .readerModes .mode-auto {color: var(--green); background: var(--pale)}
 .approvalFields .mode-deny :checked + span, .readerModes .mode-deny {color: var(--alert); background: var(--tint)}
-.readerModes {display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px}
-.readerModes span {background: var(--soft); padding: 5px 9px; font-size: 12px; border-radius: 7px}
-.readerList .row {display: flex; flex-wrap: wrap; align-items: flex-start}
-.readerList .grow {flex: 1 1 300px; overflow-wrap: anywhere}
-.readerList .actions {max-width: 100%; align-self: center}
-.readerList .actions button {flex-grow: 1}
+.readerModes {display:flex;flex-wrap:wrap;align-items:center;gap:6px;grid-column:2/-1;min-width:0}
+.readerModes span {background:var(--soft);padding:5px 9px;font-size:12px;border-radius:7px;overflow-wrap:anywhere;min-width:0}
+.readerModes .icon {flex:none}
+.readerList .readerModes .grantSummary {margin:0 0 0 4px;overflow-wrap:anywhere}
+.readerList {grid-template-columns:minmax(0,1fr);margin-top:0;gap:10px}
 .readerList .row[hidden], #emptyDirectory[hidden], .directoryRow[hidden] {display:none}
-.userHeading, .accountOrigin, .directoryFooter, .directoryTools {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
+.readerList .userHeading {margin:0;font:700 15px/1.4 DM,sans-serif}
+.userIdentity {min-width:0;overflow-wrap:anywhere}
+.userIdentity small {display:block;color:var(--muted);font-size:13px;line-height:1.4}
+.userOrigins {display:grid;min-width:0;gap:10px}
+.directoryFooter, .directoryTools {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  flex-wrap:wrap;
 }
-.userHeading {margin-bottom: 4px}
-.userRole {display:flex; align-items:center; flex-wrap:wrap; gap:2px 14px}
 .approvalFields .accountRole > div {grid-template-columns:repeat(2,minmax(0,1fr))}
 .accountRole small {display:block; margin-top:8px}
 .accountRole :checked + span {color:var(--accent)}
-.accountOrigin {
-  background: var(--soft);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 3px 8px;
-  gap: 6px;
-  color: var(--nav);
-  font: 600 12px/1.5 DM, Arial, sans-serif;
-}
-.accountOrigin img {object-fit:contain; border-radius:3px}
-.userHost {display:block; margin-bottom:6px; overflow-wrap:anywhere}
 .directoryTools {margin:0 0 20px}
-.directoryTools input {flex:1 1 270px; max-width:475px}
-.directoryTools select {width:auto; min-width:155px}
-.directorySearch, .directoryTools select {
-  min-width:0;
-  padding:11px 13px;
+.directoryTools label {display:flex;align-items:center;min-width:0;position:relative}
+.directoryTools .directoryQuery {flex:1 1 270px;max-width:475px}
+.directoryTools .directoryFilter {max-width:min(100%,310px)}
+.directoryQuery>.icon,.directoryFilter>span {position:absolute;left:14px;display:grid;place-items:center;pointer-events:none;color:var(--muted)}
+.directoryFilter>span {width:24px;left:11px}
+.directoryFilter .serviceLogo {width:24px;height:24px;border-radius:6px}
+.directoryFilter .serviceLogo img {width:18px;height:18px;border-radius:3px}
+.directoryTools input,.directoryTools select {
+  min-width:0;width:100%;height:44px;
+  padding:0 12px 0 43px;
   border-radius:11px;
   background:var(--panel);
   color:var(--ink);
-  font-size:14px;
+  font:inherit;font-size:14px;
   border:1px solid var(--line);
 }
-.directoryTools small {margin-left:auto}
+.directoryTools small {margin-left:auto;color:var(--muted)}
+@media(max-width:760px) {
+  .readerList .userOrigins,.readerModes {grid-column:1/-1}
+  .readerList .readerModes span {justify-content:flex-start}
+  .directoryTools .directoryQuery {flex-basis:100%;max-width:none}
+  .directoryTools .directoryFilter {flex:1 1 190px}
+}
 .importSources {display:grid; gap:9px; margin-block:18px}
 .directorySource {
   width:100%;
@@ -96,7 +97,10 @@ button.directorySource:hover {border-color:var(--accent); background:var(--tint)
 .directoryRow input {width:18px; height:18px; margin:0; accent-color:var(--hot)}
 .directoryFooter {justify-content:space-between}
 @media(max-width:550px) {
-  .directoryTools input {flex-basis:100%}
+  .pageHead .directoryActions,.readerModes {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;width:100%}
+  .directoryActions .btn {padding:8px;white-space:normal;overflow-wrap:anywhere;line-height:1.3;min-height:44px}
+  .directoryActions .icon {flex:none}
+  .readerList .readerModes .grantSummary {grid-column:1/-1;margin:0}
   .directoryRow {grid-template-columns:20px minmax(0,1fr)}
   .directoryRow small {grid-column:2}
   .directoryFooter [type=submit] {width:100%}
@@ -172,8 +176,6 @@ button.volumeTitle:hover strong {color: var(--accent)}
 .volumeChecks input {width: 17px; height: 17px; margin: 0; accent-color: var(--accent)}
 @media (max-width: 640px) {
   .approvalFields span {font-size: 12px; min-height: 52px; flex-direction: column; gap: 3px}
-  .readerList .grow {flex-basis: 65%}
-  .readerList .actions {width: 100%}
   .seriesTools .segments, .seriesCommands, .seriesCommands>* {width: 100%}
   .seriesView .segments button {flex: 1 1 auto; padding: 0 7px; white-space: normal}
   .seriesInfo, .seriesCard {padding: 15px}
@@ -320,9 +322,9 @@ dialog.wide:has(.reviewBox) { width:min(860px,94vw); }
 .reviewResults .mcpRow dt { color:var(--muted); }
 .reviewResults .mcpRow b { color:var(--ink); }
 .reviewFoot small { flex:1 1 270px; margin:0; }
-.reviewResults .confidence { flex-shrink:0; font-size:13px; font-weight:700; font-variant-numeric:tabular-nums; background:var(--soft); color:var(--nav); padding:5px 9px; border-radius:7px; }
-.reviewResults .confidence.strong { background:var(--pale); color:var(--green); }
-.reviewResults .confidence.medium { color:var(--accent); background:var(--tint); }
+.reviewResults .confidence { flex-shrink:0; white-space:nowrap; font-size:13px; font-weight:700; font-variant-numeric:tabular-nums; background:var(--soft); color:var(--nav); padding:5px 9px; border-radius:7px; }
+.reviewResults .confidence[data-tier="strong"] { background:var(--pale); color:var(--green); }
+.reviewResults .confidence[data-tier="medium"] { color:var(--accent); background:var(--tint); }
 .reviewStatus:not(:empty),.reviewEmpty { margin:10px 0; font-size:14px; color:var(--nav); }
 .reviewResults .mcpRow { scroll-margin-block-start:120px; }
 @media (max-height:490px) { .reviewTools { position:static; } }

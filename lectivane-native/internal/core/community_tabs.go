@@ -55,7 +55,7 @@ func (v communityView) journal() string {
 func (v communityView) identities() string {
 	p := panel{lang: v.lang}
 	p.cmIntro("Comptes des lecteurs", "Chaque service vérifie ses propres identifiants. Le partage des livres se règle séparément dans Bibliothèques.")
-	p.cmHeading("Plex", "Plex vérifie les comptes sans partager de médias. Chaque lecteur demande un accès que vous validez ici.")
+	p.cmHeading("Plex", "Plex vérifie l’identité des lecteurs. Aucun média n’est partagé avec Lectivane.")
 	p.cmAction("plex-start", "", "Associer un serveur Plex", "Plus", true)
 	p.WriteString(`</section><div class="cmRows">`)
 	requests := map[string][]M{}
@@ -69,14 +69,35 @@ func (v communityView) identities() string {
 		p.WriteString(`<article class="cmEntry">`)
 		p.cmLogo("plex")
 		p.WriteString(`<div class="cmBody"><b>` + html.EscapeString(label) + " ")
+		var hint string
 		if approved {
 			p.cmTag("Actif", "ok")
+			hint = "Seul le responsable de ce serveur choisit les lecteurs autorisés."
+			if v.uid == number(s["manager"]) {
+				hint = "Importez les lecteurs autorisés. Ils se connecteront ensuite avec Plex, sans choisir de serveur."
+			}
+		} else if v.owner {
+			p.cmTag("Votre accord est requis", "wait")
+			hint = "Votre accord permettra au responsable de choisir les lecteurs de ce serveur."
 		} else {
-			p.cmTag("À valider", "wait")
+			p.cmTag("En attente du propriétaire", "wait")
+			hint = "Le propriétaire de Lectivane doit autoriser ce serveur dans Communauté → Connexions des lecteurs → Plex."
 		}
-		p.WriteString("</b><small>Plex · " + html.EscapeString(str(v.admins[number(s["manager"])], "name")) + " · " + text(number(s["readers"])) + " " + p.label("lecteurs importés") + `</small></div><div class="cmActions">`)
+		p.WriteString("</b><small>" + p.label("Responsable") + " · " + html.EscapeString(str(v.admins[number(s["manager"])], "name")))
+		if approved {
+			count := number(s["readers"])
+			unit := "lecteurs liés"
+			if count == 1 {
+				unit = "lecteur lié"
+			}
+			p.WriteString(" · " + text(count) + " " + p.label(unit))
+		}
+		p.WriteString("</small><small>" + p.label(hint) + `</small></div><div class="cmActions">`)
 		if v.owner && !approved {
-			p.cmAction("plex-approve", id, "Autoriser", "Check", true)
+			p.cmAction("plex-approve", id, "Autoriser ce serveur", "Check", true)
+		}
+		if approved && v.uid == number(s["manager"]) {
+			p.cmAction("plex-readers", id, "Choisir les lecteurs", "Users", false)
 		}
 		p.cmAction("plex-remove", id, "Retirer", "Trash2", false)
 		p.WriteString("</div></article>")
@@ -84,7 +105,7 @@ func (v communityView) identities() string {
 			p.cmLine(str(r, "login"), html.EscapeString(label), "", "Users")
 			attrs := cmData(id) + ` data-ticket="` + html.EscapeString(str(r, "id")) + `"`
 			p.button("cm-plex-reject", "Refuser", "X", attrs)
-			p.primary("cm-plex-accept", "Ajouter le lecteur", "Check", attrs)
+			p.primary("cm-plex-accept", "Importer ce lecteur", "Check", attrs)
 			p.WriteString("</div></article>")
 		}
 	}

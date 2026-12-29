@@ -49,8 +49,13 @@ func (a *App) sponsor(tx *sql.Tx, u user, b M) error {
 			return err
 		}
 		if mid > 0 {
-			if _, err := tx.Exec("INSERT INTO sponsorship VALUES(?,?,?)", uid, mid, mid == a.ownerID); err != nil {
+			if _, err := tx.Exec("INSERT INTO sponsorship(user_id,manager,accepted,proposed_at) VALUES(?,?,?,?)", uid, mid, mid == a.ownerID, now()); err != nil {
 				return err
+			}
+			if mid != a.ownerID {
+				if err := queueConfirmation(tx, "reader_proposed", text(uid)); err != nil {
+					return err
+				}
 			}
 		} else {
 			action = "Prise en charge retirée"
@@ -247,6 +252,14 @@ func (a *App) resources(tx *sql.Tx, u user, b M) error {
 	}
 	if err = refreshPending(tx, 0, id); err != nil {
 		return err
+	}
+	if state == "pending" && (op == "save" || op == "delegate") {
+		if _, err := tx.Exec("UPDATE manager_resources SET proposed_at=? WHERE manager=?", now(), id); err != nil {
+			return err
+		}
+		if err := queueConfirmation(tx, "services_proposed", text(id)); err != nil {
+			return err
+		}
 	}
 	return logEvent(tx, u.ID, action, text(id))
 }

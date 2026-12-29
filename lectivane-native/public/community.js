@@ -1,7 +1,9 @@
 import { localize, tr, uiLocale } from './locale.js';
-import {bytes,avatar,button,dataId,date,esc,field,icon,select,serviceLogo,submit,targets} from './ui.js';
+import {bytes,avatar,button,dataId,date,esc,field,select,serviceLogo,submit,targets} from './ui.js';
 import {settingsPayload,refreshLibraryPicker} from './settings.js';
 import { spaceDialog, spacePayload } from './spaces.js';
+import {leaveForPlex} from './plex.js';
+import {bindSelection,directoryLogos} from './account-import.js';
 import {libraryAccountGuide} from './guides.js';
 
 const formats={book:tr('Livres numériques'),audio:tr('Livres audio'),manga:tr('Mangas'),bd:tr('Bandes dessinées')};
@@ -32,11 +34,21 @@ export function followingView(state){
   return access+`<section class="cmPage cmFollowing">${info(tr('Demandes suivies'),tr('Suivre une demande évite un second téléchargement. L’accès au fichier dépend du partage de la bibliothèque.'))}
     <div class="cmRows">${state.following.map(r=>entry(r.book.title,(r.book.author||tr('Auteur inconnu'))+' · '+(formats[r.category]||formats[r.format]),button('detail',tr('Voir la fiche'),'BookOpen','',dataId(r.book.id)+` data-format="${esc(r.format)}"`)+control('follow',tr('Ne plus suivre'),'X',r.id),'',tag(labels[r.status]||r.status))).join('')}</div></section>`;
 }
-export function hydrateCommunity(box,tab){
+export function hydrateCommunity(box,tab,previousSource){
   for(const item of box.querySelectorAll('.cmTabs button'))item.setAttribute('aria-current',item.dataset.id===tab?'page':'false');
   for(const n of box.querySelectorAll('[data-cm-number]'))n.textContent=Number(n.textContent).toLocaleString(uiLocale);
   for(const time of box.querySelectorAll('time[data-cm-date]'))time.textContent=date(Number(time.dataset.cmDate));
   for(const slot of box.querySelectorAll('[data-cm-logo]'))slot.outerHTML=serviceLogo(slot.dataset.cmLogo);
+  const filter=box.querySelector('.cmReaderFilter');
+  if(tab==='team')directoryLogos(box);
+  if(filter){
+    const readers=box.querySelectorAll('[data-reader-source]');
+    if(previousSource && [...filter.options].some(o=>o.value===previousSource))filter.value=previousSource;
+    filter.onchange=()=>{
+      for(const row of readers)row.hidden=!!filter.value&&row.dataset.readerSource!==filter.value;
+    };
+    filter.onchange();
+  }
   for(const el of box.querySelectorAll('[data-cm-unit]')){
     const format=n=>el.dataset.cmUnit==='bytes'?(bytes(n)||'0 '+tr('Mio')):n.toLocaleString(uiLocale);
     el.textContent=format(Number(el.dataset.used))+' / '+format(Number(el.dataset.limit));
@@ -93,6 +105,20 @@ export function changeServerProvider(input){
   input.form.elements.label.placeholder=input.dataset.name+' · '+tr('Maison');
 }
 
+export async function finishPlexSetup(flow,state,{api,openDialog,modal}) {
+  if(!flow.state || !state.community)throw new Error(tr('Autorisation Plex incomplète ou expirée. Recommencez la connexion.'));
+  const result=await api('plex/finish',{state:flow.state});
+  if (result.html) {
+    openDialog(tr('Choisir les lecteurs à importer'),result.html,true);
+    bindSelection(modal.querySelector('.accountSelection'),result.rows);
+    return;
+  }
+  openDialog('Plex',form('plex-add',result.state,
+    select('ref',tr('Serveur Plex'),Object.fromEntries(result.servers.map(s=>[s.ref,s.name])))+
+    field('label',tr('Nom du serveur'),'text','','required minlength="2" maxlength="64"')+
+    '<small>'+(state.user.role==='owner'?tr('Après l’ajout, choisissez les lecteurs autorisés sur ce serveur.'):tr('Le propriétaire de Lectivane doit autoriser ce serveur dans Communauté → Connexions des lecteurs → Plex.'))+'</small>'));
+}
+
 export async function communityClick(el,state,{api,openDialog,adminForm,mutate,navigate,modal}){
   const {action,id}=el.dataset;
   if(action==='cm-request-file'||action==='cm-cancel-file'){
@@ -109,18 +135,26 @@ export async function communityClick(el,state,{api,openDialog,adminForm,mutate,n
   const s=c.servers.find(x=>x.id===id);
   const a=c.admins.find(x=>x.id===Number(id));
   switch(action){
-    case 'cm-plex-start': {
-      const result=await api('plex/start',{});
-      openDialog('Plex',`<div class="stack"><a href="${esc(result.url)}" target="_blank" rel="noopener noreferrer">${tr('Autoriser Lectivane sur Plex')} ${icon('ExternalLink',16)}</a><small>${tr('Revenez ici après autorisation. Le lien expire après cinq minutes.')}</small>${control('plex-finish',tr('J’ai terminé sur Plex'),'Check',result.state,'primary')}</div>`);
-      break;
+    case 'cm-plex-start':
+    case 'cm-plex-readers': {
+      leaveForPlex(await api('plex/start',action==='cm-plex-readers'?{directory:id}:{}),'/');
+      return;
     }
-    case 'cm-plex-finish': {
-      const result=await api('plex/finish',{state:id});
-      openDialog('Plex',form('plex-add',result.state,
-        select('ref',tr('Serveur Plex'),Object.fromEntries(result.servers.map(s=>[s.ref,s.name])))+
-        field('label',tr('Nom visible à la connexion'),'text','','maxlength="64" required minlength="2"')+
-        '<small>'+tr('Seuls les comptes qui ont accès à ce serveur peuvent vous demander un profil lecteur.')+'</small>'));
-      break;
+    case 'cm-plex-invite': {
+      const current=el.closest('form');
+      const result=await api('plex/invite',{token:current.dataset.token});
+      if(!current.isConnected || !modal.open)return;
+      openDialog(tr('Invitation Plex'),`<div class="stack"><p>${tr('Transmettez ce lien en privé à une seule personne. Vérifiez ensuite sa réponse ici avant de l’importer.')}</p>
+        <label class="field">${tr('Lien à usage unique · 24 h')}<input readonly autofocus value="${esc(location.origin+result.path)}"></label>
+        ${control('copy-invite',tr('Copier le lien'),'Link2')}</div>`);
+      return;
+    }
+    case 'cm-copy-invite': {
+      const input=modal.querySelector('input[readonly]');
+      input.select();
+      try {await navigator.clipboard.writeText(input.value); el.textContent=tr('Lien copié');}
+      catch {input.focus();input.select();el.textContent=tr('Copiez le lien sélectionné.');}
+      return;
     }
     case 'cm-plex-remove':
       return openDialog('Plex',form('plex-remove',id,check('confirm',tr('Désactiver les lecteurs liés et fermer leurs sessions Lectivane'),false,'required'),tr('Retirer')));
@@ -208,7 +242,7 @@ export async function communitySubmit(f,submitter,state,{mutate}){
   const space=spacePayload(f,data);
   if(space)return send(...space);
   switch(op){
-    case 'cm-plex-add':return mutate('plex/manage',{action:'add',state:id,...data},tr('Modifications enregistrées'));
+    case 'cm-plex-add':return mutate('plex/manage',{action:'add',state:id,...data},state.user.role==='owner'?tr('Serveur Plex actif'):tr('Serveur proposé au propriétaire de Lectivane.'));
     case 'cm-plex-remove':return mutate('plex/manage',{action:'remove',id,confirm:!!data.confirm},tr('Modifications enregistrées'));
     case 'cm-reception':return send('reception',{id,mode:data.mode,notify:!!data.notify});
     case 'cm-request-file':return send('request-file',{origin:id,book:f.dataset.book,format:f.dataset.format},tr('Demande d’accès envoyée'));

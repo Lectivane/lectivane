@@ -1,14 +1,18 @@
-# Lectivane 1.5.0-go.1
+# Lectivane 1.5.1-go.1
 
-This release moves more application logic from JavaScript into the Go server and adds a read-only connector between Lectivane servers. The browser still handles interactive controls and reading. SQLite and the existing volumes are preserved.
+Find readers by their home server, control which events reach your inbox and sign in with Plex without choosing from a list of servers.
 
 ## What changed
 
-- Connect another Lectivane server as a library, with the same priority as other connected sources. Both servers need 1.5.0-go.1 or later. Under **Connections → Libraries**, create a separate sharing key for each recipient. All eligible local titles, including future additions, are in scope. Downloads need explicit permission. Accounts and connected catalogues stay private. Revoking a key prevents future requests, while existing copies stay with the recipient.
-- The server prepares account permissions, library settings, uploads, request handling and administrative views. Details load when opened. Catalogue reviews show twenty results per page. The five illustrated guides explain catalogue updates and file transfers.
-- In a local comparison of the previous release and the Go migration before the new connector, 40,992 requests completed without errors. At 60 concurrent accounts, the median response time was similar. Simultaneous refreshes were slower at the 95th percentile (92 to 116 ms). Results depend on the workload and hardware.
+- **Readers and accounts.** Owners and administrators can filter their lists by the exact server and search by name. The account panel shows the same origin. Two servers running the same app remain separate.
+- **Plex sign-in.** After the owner approves a server proposed by an administrator, its manager can select and import readers. Readers choose **Continue with Plex** and authenticate on Plex. Lectivane checks the account and its access to the matching server. When the reader list is unavailable, the manager can issue a private invitation valid for 24 hours and confirm the request. Media stays on Plex.
+- **Notifications.** Readers choose which request updates to receive by email and can pause availability alerts. Administrators can subscribe to events they handle, including approvals, and configure independent webhooks. The owner manages SMTP. Marking all notifications as read leaves decisions pending.
+- **Library tools.** Import remains one click away. The management menu groups secondary actions. Sharing controls distinguish local reader access from sharing with another Lectivane server. The connector links to the illustrated guide in the interface language.
+- **Interface.** A new passkey icon identifies the passkey option. Confidence scores stay together in the catalogue review. The public build uses generic icons for services whose logos have no confirmed redistribution terms.
 
-**Upgrading from 1.4.1.** Stop the previous instance and back up the full data directory, downloads and configuration. Use the same volume mounts. Migration 053 adds the sharing key table automatically. Sharing stays off until you create a key. To roll back, restore the previous image and its matching backup together.
+## Upgrading from 1.5.0-go.1
+
+Stop the previous instance and back up the data and download volumes, Compose file and environment settings. Keep the same mounts and Compose project name. SQLite migrations 054–056 run automatically on startup. They add notification channels, read tracking for approvals and private Plex invitations. The existing instance webhook and its queued events are retained. For a rollback, restore the previous image and its matching data backup together.
 
 ## Core features
 
@@ -30,7 +34,7 @@ For offline use, download all five assets listed in `SHA256SUMS` and the checksu
 
 ```sh
 sha256sum --check SHA256SUMS
-docker load -i lectivane-1.5.0-go.1-linux-amd64.tar.gz
+docker load -i lectivane-1.5.1-go.1-linux-amd64.tar.gz
 docker compose -f compose.ghcr.yaml up -d --pull never --wait
 ```
 
@@ -40,12 +44,12 @@ Use a new directory in a POSIX shell. Pull the versioned image first, or load th
 
 ```sh
 touch .env
-docker pull ghcr.io/lectivane/lectivane:1.5.0-go.1
+docker pull ghcr.io/lectivane/lectivane:1.5.1-go.1
 docker run -d --name lectivane --init --restart unless-stopped --stop-timeout 25 \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
   --env-file .env -p 127.0.0.1:8792:8792 \
   -v lectivane_data:/data -v lectivane_downloads:/downloads \
-  ghcr.io/lectivane/lectivane:1.5.0-go.1
+  ghcr.io/lectivane/lectivane:1.5.1-go.1
 docker ps --filter name=lectivane
 ```
 
@@ -53,6 +57,6 @@ docker ps --filter name=lectivane
 
 Open [localhost:8792](http://localhost:8792/) on the host. Create the first local administrator **before** setting `LECTIVANE_OWNER` to that login in `.env`. Apply the setting with the same Compose command or recreate your standalone container with `docker stop lectivane && docker rm lectivane` and the same `docker run` command. Sign in again to upload books. Before upgrading, stop the service and back up the volumes, configuration and any custom mounts.
 
-[Docker without Compose and setup instructions](https://github.com/Lectivane/lectivane/blob/v1.5.0-go.1/README.md) · [Guide en français](https://github.com/Lectivane/lectivane/blob/v1.5.0-go.1/README.fr.md)
+[Docker without Compose and setup instructions](https://github.com/Lectivane/lectivane/blob/v1.5.1-go.1/README.md) · [Guide en français](https://github.com/Lectivane/lectivane/blob/v1.5.1-go.1/README.fr.md)
 
 The image is built from the public sources and includes the AGPL-3.0-only licence and attribution notices. The source ZIP is attached. No personal data, library files, or third-party download clients are bundled.

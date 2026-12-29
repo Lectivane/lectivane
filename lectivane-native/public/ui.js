@@ -7,7 +7,7 @@ export const esc = (s) =>
   );
 export const icon = (name, size = 20) =>
   name
-    ? `<svg class="icon" width="${size}" height="${size}" aria-hidden="true"><use href="/assets/icons.svg#${name}"/></svg>`
+    ? `<svg class="icon" width="${size}" height="${size}" aria-hidden="true"><use href="/assets/icons.svg${name==='Passkey'?'?v=2':''}#${name}"/></svg>`
     : '';
 export const button = (action, label, glyph = '', extra = '', data = '') =>
   `<button type="button" class="btn ${extra}" data-action="${action}" ${data}>${icon(glyph, 18)}${esc(label)}</button>`;
@@ -26,7 +26,7 @@ export function avatar(u) {
     return `<span class="avatar avatarPortrait" data-sheet="${sheet}" aria-hidden="true" style="background-position:${tile%3*50}% ${Math.floor(tile/3)*50}%"></span>`;
   }
   return `<span class="avatar tone-${esc(u.color || 'sunset')}">${esc(
-    (u.displayName || u.name)
+    (u.displayName || u.libraryLogin || u.name)
       .split(/[\s._-]/)
       .filter(Boolean)
       .map((s) => [...s][0])
@@ -214,13 +214,10 @@ export function resetByMailForm(u, mail) {
 function accountOrigin(u) {
   return u.libraryProvider || (u.oidcManaged === 1 ? 'oidc' : 'local');
 }
-function accountName(id) {
-  if(id.startsWith('plex-'))return 'Plex';
-  return id === 'local' ? 'Lectivane' : id === 'oidc' ? 'OpenID Connect' : targets[id] || id;
-}
-function originTag(id) {
-  const src = serviceLogoPath(id.split('-')[0]);
-  return `<span class="accountOrigin"><img src="${esc(src)}" width="16" height="16" alt="">${esc(accountName(id))}</span>`;
+function directoryBadge(source) {
+  if (!source) return '';
+  const logo = source.logo ? serviceLogo(source.logo) : icon('Users');
+  return `<span class="accountSource">${logo}<span><strong>${esc(source.name)}</strong><small>${esc(source.detail)}</small></span></span>`;
 }
 export function accountRole(u) {
   return u.directoryRole==='owner' ? tr('Propriétaire')
@@ -232,26 +229,45 @@ export function manageButton(u,section='home') {
     dataId(u.id)+' data-section="'+section+'" aria-haspopup="dialog" aria-label="'+esc(tr('Gérer')+' · '+(u.libraryLogin||u.name))+'"');
 }
 export function usersView(s) {
-  const origins = new Set(s.users.flatMap(u=>u.oidcManaged===0?['local','oidc']:[accountOrigin(u)]));
-  const filters = [...origins].map(id=>`<option value="${esc(id)}">${esc(accountName(id))}</option>`).join('');
-  return pageTitle(tr('Utilisateurs'), `<div class="actions">
+  const sources = new Map((s.directoryOrigins || []).map(source=>[source.key,source]));
+  const filters = [...sources.values()].map(({key,name,count})=>
+    `<option value="${esc(key)}">${esc(name)} · ${esc(count)}</option>`).join('');
+  return pageTitle(tr('Utilisateurs'), `<div class="actions directoryActions">
     ${button('importReaders', tr('Importer des utilisateurs'), 'ArrowDownToLine')}
     ${button('newUser', tr('Ajouter un compte'), 'UserRoundPlus', 'primary')}</div>`) +
     localize`<div class="directoryTools">
-      <input id="directorySearch" type="search" class="directorySearch" aria-label="Rechercher un utilisateur" placeholder="Nom, identifiant ou adresse e-mail…" autocomplete="off">
-      <select id="directorySource" aria-label="Filtrer par origine"><option value="all">Toutes les origines</option>${filters}</select>
+      <label class="directoryQuery">${icon('Search',18)}
+        <input id="directorySearch" type="search" class="directorySearch" aria-label="Rechercher un utilisateur" placeholder="Nom, e-mail ou bibliothèque…" autocomplete="off">
+      </label>
+      <label class="directoryFilter"><span aria-hidden="true">${icon('Library',18)}</span>
+        <select id="directorySource" aria-label="Filtrer par origine"><option value="all">Toutes les origines</option>${filters}</select>
+      </label>
       <small id="directoryCount" role="status"></small>
-    </div><div class="rows readerList">${s.users.map(u => localize`<div class="row" data-user-source="${esc(accountOrigin(u))}${u.oidcManaged===0?' oidc':''}" data-search="${esc([u.name,u.address,u.libraryLogin,accountName(accountOrigin(u))].join(' '))}">${avatar(u)}<div class="grow">
-      <h3 class="userHeading">${esc(u.libraryLogin || u.name)}${u.id === s.user.id ? tr(' (vous)') : ''}${originTag(accountOrigin(u))}${u.oidcManaged===0?originTag('oidc'):''}</h3>
-      ${u.libraryProvider?`<small class="userHost">${u.libraryLogin && u.libraryLogin!==u.name ? tr('Profil Lectivane · ')+esc(u.name)+' · ' : ''}${esc(u.libraryServer)}</small>`:''}
-      <p class="userRole">${accountRole(u)} · ${u.enabled?tr("Actif"):tr("Désactivé")}${u.daily?" · "+u.daily+tr(" demandes par jour"):""}</p>
-      <div class="readerModes">${Object.entries({...formatName,manga:tr('Manga'),bd:tr('BD')}).map(([f,label]) => {
-        const mode = effectiveMode(u.rules,f,u.requestOnly);
-        return `<span class="mode-${esc(mode)}">${icon(formatIcon[f],15)} ${esc(label)} · ${permissionModes[mode][0]}</span>`;
-      }).join('')}</div>
-      ${u.address ? `<p>${esc(u.address)}${u.automatic ? tr(' · Envoi automatique') : ''}</p>` : ''}
-      ${s.deposits?.grants?.[u.id]?.length?`<small class="grantSummary">${tr('Dépôt de livres')} · ${esc(s.deposits.grants[u.id].join(', ').toUpperCase())}</small>`:''}</div>
-      <div class="actions">${manageButton(u)}</div></div>`).join('')}</div>
+    </div><div class="rows readerList">${s.users.map(u => {
+      const key=accountOrigin(u);
+      const origins=u.oidcManaged===0 ? [key,'oidc'] : [key];
+      const badges=origins.map(id=>directoryBadge(sources.get(id))).join('');
+      const search=[u.name,u.address,u.libraryLogin,...origins.flatMap(id=>[sources.get(id)?.name,sources.get(id)?.detail])];
+      return `<article class="row cmEntry cmReader" data-user-source="${esc(origins.join(' '))}" data-search="${esc(search.join(' '))}">
+        ${avatar(u)}
+        <div class="userIdentity">
+          <div class="cmReaderName">
+            <h3 class="userHeading">${esc(u.libraryLogin || u.name)}${u.id === s.user.id ? tr(' (vous)') : ''}</h3>
+            <span class="cmTag${u.enabled?' ok':''}">${u.enabled?tr('Actif'):tr('Désactivé')}</span>
+          </div>
+          <small>${accountRole(u)}${u.daily?' · '+esc(u.daily)+tr(' demandes par jour'):''}</small>
+          ${u.libraryLogin && u.libraryLogin!==u.name ? '<small>'+tr('Profil Lectivane · ')+esc(u.name)+'</small>' : ''}
+          ${u.address ? `<small>${esc(u.address)}${u.automatic ? tr(' · Envoi automatique') : ''}</small>` : ''}
+        </div>
+        <div class="userOrigins">${badges}</div>
+        <div class="cmActions">${manageButton(u)}</div>
+        <div class="readerModes">${Object.entries({...formatName,manga:tr('Manga'),bd:tr('BD')}).map(([f,label]) => {
+          const mode = effectiveMode(u.rules,f,u.requestOnly);
+          return `<span class="mode-${esc(mode)}">${icon(formatIcon[f],15)} ${esc(label)} · ${permissionModes[mode][0]}</span>`;
+        }).join('')}
+        ${s.deposits?.grants?.[u.id]?.length?`<small class="grantSummary">${tr('Dépôt de livres')} · ${esc(s.deposits.grants[u.id].join(', ').toUpperCase())}</small>`:''}</div>
+      </article>`;
+    }).join('')}</div>
       <p class="notice" id="emptyDirectory" hidden>Aucun utilisateur ne correspond à ces filtres.</p>`;
 }
 const connectorIcons = {
@@ -266,6 +282,7 @@ const connectorIcons = {
   "librivox": "Headphones",
   "oidc": "KeyRound",
   "plex": "KeyRound",
+  "comicvine": "LayoutGrid",
   "anilist": "Search",
   "applebooks": "Search",
   "bnf": "Search",
@@ -292,7 +309,7 @@ export function serviceLogoPath(id) {
 }
 export function serviceLogo(id) {
   id=id.replace(/-[a-f0-9]{12}$/,'');
-  const glyph = { comicvine:'LayoutGrid', google:'BookOpen', smtp:'Mail', irc:'Radio', webhook:'Bell' }[id];
+  const glyph = { google:'BookOpen', smtp:'Mail', irc:'Radio', webhook:'Bell' }[id];
   return glyph
     ? `<span class="serviceLogo protocol">${icon(glyph, 23)}</span>`
     : `<span class="serviceLogo"><img src="${esc(serviceLogoPath(id))}" alt="" width="32" height="32"></span>`;

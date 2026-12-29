@@ -61,6 +61,9 @@ func TestConnectionGuidesCatalogue(t *testing.T) {
 		if err = json.Unmarshal(data, &g); err != nil {
 			t.Fatal(err)
 		}
+		if got := g.Libraries["lectivane"].Docs; got != "https://lectivane.org/"+lang+"/documentation.html#service-lectivane" {
+			t.Errorf("%s: unexpected Lectivane guide %q", lang, got)
+		}
 		for _, id := range defs.Libraries {
 			if l := g.Libraries[id]; l.Summary == "" || l.Catalogue == "" || l.Credentials == "" || l.Files == "" || !guideLink(l.Docs) {
 				t.Fatal(lang, id)

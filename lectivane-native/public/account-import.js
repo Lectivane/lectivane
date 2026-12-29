@@ -1,9 +1,11 @@
 import { tr } from './locale.js';
-import { esc, norm, serviceLogo, usersView } from './ui.js';
+import { esc, icon, norm, serviceLogo, usersView } from './ui.js';
 
 export function userDirectory(container, state) {
   const prior = container.querySelector('#directorySearch');
-  const current = container.querySelector('#directorySource')?.value;
+  const previous = container.querySelector('#directorySource');
+  const current = previous?.value;
+  const filterFocused = previous && document.activeElement === previous;
   const focused = prior && document.activeElement === prior;
   const pos = prior?.selectionStart;
   container.innerHTML = usersView(state);
@@ -11,20 +13,29 @@ export function userDirectory(container, state) {
   const source = container.querySelector('#directorySource');
   search.value = prior?.value || '';
   if (current && [...source.options].some(o => o.value === current)) source.value = current;
-  const cards = [...container.querySelectorAll('[data-user-source]')];
+  const cards = [...container.querySelectorAll('[data-user-source]')].map(card=>({
+    card, sources:card.dataset.userSource.split(' '), text:norm(card.dataset.search)
+  }));
+  const mark = container.querySelector('.directoryFilter > span');
+  function showSource() {
+    const logo = state.directoryOrigins?.find(item=>item.key===source.value)?.logo;
+    mark.innerHTML = logo ? serviceLogo(logo) : icon('Library',18);
+    filter();
+  }
   function filter() {
     const term = norm(search.value);
     let count = 0;
-    for (const card of cards) {
-      card.hidden = (source.value !== 'all' && !card.dataset.userSource.split(' ').includes(source.value))
-        || !norm(card.dataset.search).includes(term);
+    for (const {card,sources,text} of cards) {
+      card.hidden = (source.value !== 'all' && !sources.includes(source.value)) || !text.includes(term);
       if (!card.hidden) count++;
     }
     container.querySelector('#directoryCount').textContent = count + (count > 1 ? tr(' comptes') : tr(' compte'));
     container.querySelector('#emptyDirectory').hidden = count > 0;
   }
-  search.oninput = source.onchange = filter;
-  filter();
+  search.oninput = filter;
+  source.onchange = showSource;
+  showSource();
+  if (filterFocused) source.focus({preventScroll:true});
   if (focused) {
     search.focus({preventScroll:true});
     search.setSelectionRange(pos, pos);

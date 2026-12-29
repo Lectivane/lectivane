@@ -16,6 +16,13 @@ func (a *App) readerState(ctx context.Context, u user, rules, m M) error {
 		return err
 	}
 	m["kobo"] = device
+	var paused bool
+	if err := a.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM notification_watch_pauses WHERE user_id=?)`, u.ID).Scan(&paused); err != nil {
+		return err
+	}
+	if paused {
+		m["watchesPaused"] = true
+	}
 	for k, q := range map[string]string{
 		"shelf":   `SELECT s.state,b.data FROM reader_shelf s JOIN books b ON b.id=s.book_id WHERE s.user_id=? ORDER BY s.updated DESC`,
 		"watches": `SELECT s.format,s.attempts,b.data FROM availability_watches s JOIN books b ON b.id=s.book_id WHERE s.user_id=? AND s.sent IS NULL ORDER BY s.created DESC`,
@@ -154,7 +161,9 @@ func (a *App) sendAvailability(ctx context.Context) {
 }
 
 func (a *App) deliverWatches(ctx context.Context, send func(context.Context, string, mailContent) error) {
-	rows, err := a.query(ctx, `SELECT s.user_id,s.book_id,s.format,s.created,s.attempts,b.data FROM availability_watches s JOIN users u ON u.id=s.user_id JOIN books b ON b.id=s.book_id WHERE s.sent IS NULL AND s.next_try<=? AND u.enabled=1 AND EXISTS(SELECT 1 FROM library l JOIN books m ON m.id=l.book_id WHERE l.format=s.format AND l.origin NOT LIKE 'personal:%' AND `+sameBookSQL+`) ORDER BY s.next_try,s.created LIMIT 40`, now())
+	rows, err := a.query(ctx, `SELECT s.user_id,s.book_id,s.format,s.created,s.attempts,b.data FROM availability_watches s JOIN users u ON u.id=s.user_id JOIN books b ON b.id=s.book_id WHERE s.sent IS NULL AND s.next_try<=? AND u.enabled=1
+ AND NOT EXISTS(SELECT 1 FROM notification_watch_pauses n WHERE n.user_id=s.user_id)
+ AND EXISTS(SELECT 1 FROM library l JOIN books m ON m.id=l.book_id WHERE l.format=s.format AND l.origin NOT LIKE 'personal:%' AND `+sameBookSQL+`) ORDER BY s.next_try,s.created LIMIT 40`, now())
 	if err != nil {
 		return
 	}
@@ -175,7 +184,7 @@ func (a *App) deliverWatches(ctx context.Context, send func(context.Context, str
 		if e != nil {
 			continue
 		}
-		res, e := a.writer.ExecContext(ctx, "UPDATE availability_watches SET next_try=?"+where+" AND next_try<=?", append(append([]any{now() + 300000}, args...), now())...)
+		res, e := a.writer.ExecContext(ctx, "UPDATE availability_watches SET next_try=?"+where+" AND next_try<=? AND NOT EXISTS(SELECT 1 FROM notification_watch_pauses WHERE user_id=?)", append(append([]any{now() + 300000}, args...), now(), uid)...)
 		if e != nil {
 			continue
 		}

@@ -96,7 +96,10 @@ func (a *App) handoff(tx *sql.Tx, u user, b M) error {
 		if err := checkCapacity(tx, to, a.ownerID); err != nil {
 			return err
 		}
-		if _, err := tx.Exec("INSERT OR REPLACE INTO manager_handoffs VALUES(?,?,?)", id, to, version); err != nil {
+		if _, err := tx.Exec("INSERT OR REPLACE INTO manager_handoffs(server,recipient,revision,proposed_at) VALUES(?,?,?,?)", id, to, version, now()); err != nil {
+			return err
+		}
+		if err := queueConfirmation(tx, "transfer_proposed", id); err != nil {
 			return err
 		}
 		return logEvent(tx, u.ID, "Transfert proposé", id)

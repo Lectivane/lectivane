@@ -196,7 +196,16 @@ func TestPlexApprovalMembershipAndSessions(t *testing.T) {
 		t.Fatal("mixed identities with media")
 	}
 	flow(user{}, nil, false)
-	requested, _ := flow(user{}, M{"ask": true, "source": id}, true)
+	if _, e := a.plexStart(httptest.NewRecorder(), req(nil), user{}, M{"ask": true, "source": id}); e == nil {
+		t.Fatal("public request accepted")
+	}
+	// Only a privately invited reader is allowed to send an identity for review.
+	invite := random()
+	if e := a.exec(ctx, "INSERT INTO plex_invitations(source,manager,token_hash,expires) VALUES(?,2,?,?)", id, digest(invite), now()+day); e != nil {
+		t.Fatal(e)
+	}
+	requested, _ := flow(user{}, M{"invite": invite}, true)
+	flow(user{}, M{"invite": invite}, false)
 	if !yes(requested["requested"]) {
 		t.Fatal("no approval request")
 	}

@@ -20,7 +20,8 @@ func (a *App) libraryAdminForm(ctx context.Context, u user, op, id string, p *pa
 		p.spaceStart("local", "", 0)
 		p.check("shareFiles", "Partager les fichiers conservés dans Lectivane", yes(a.config("communityLocal")["shareFiles"]))
 		p.paragraph("Les lecteurs pourront récupérer les fichiers déjà présents et les prochains téléchargements, dans la limite des formats autorisés pour leur compte. Les fichiers des serveurs connectés gardent leurs propres règles.")
-		return p.spaceEnd(interfaceText(p.lang, "Fichiers locaux"), "Enregistrer"), nil
+		p.note("Désactiver ce partage suspend aussi les téléchargements des autres serveurs Lectivane. Leurs clés restent valides pour consulter les fiches.")
+		return p.spaceEnd(interfaceText(p.lang, "Accès de mes lecteurs"), "Enregistrer"), nil
 	case "reception":
 		return a.receptionForm(ctx, u, id, p)
 	}

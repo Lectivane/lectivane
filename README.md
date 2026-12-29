@@ -87,12 +87,12 @@ In a POSIX shell, keep `.env` and both named volumes. For a separate download cl
 
 ```sh
 touch .env
-docker pull ghcr.io/lectivane/lectivane:1.5.0-go.1
+docker pull ghcr.io/lectivane/lectivane:1.5.1-go.1
 docker run -d --name lectivane --init --restart unless-stopped --stop-timeout 25 \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
   --env-file .env -p 127.0.0.1:8792:8792 \
   -v lectivane_data:/data -v lectivane_downloads:/downloads \
-  ghcr.io/lectivane/lectivane:1.5.0-go.1
+  ghcr.io/lectivane/lectivane:1.5.1-go.1
 docker ps --filter name=lectivane
 ```
 
@@ -159,7 +159,9 @@ A standalone installation already supports local files. When connecting another 
 
 A visible title does not guarantee file access. Sharing rules and reader permissions apply. For outgoing copies, the destination must be enabled and authorised. Both applications must be able to access any shared folder.
 
-- **Sign-in** supports local accounts, OIDC and Plex. Plex provides authentication only. Two-factor options include TOTP and passkeys.
+- **Sign-in** supports local accounts, OIDC and Plex. Two-factor options include TOTP and passkeys. Each administrator selects their Plex readers before sign-in. Readers authenticate on Plex and return to Lectivane without choosing a server. Plex shares no media with Lectivane.
+- **Reader management** shows the origin of each account. Filter by server and search by name to distinguish readers across libraries.
+- **Notifications** let readers choose email updates for their requests. Administrators can use their own webhooks. The owner manages the shared SMTP service. Marking notifications as read leaves pending approvals open.
 - **Metadata** can come from sources such as Apple Books, Google Books, Open Library and the BnF.
 
 ## Read at your pace

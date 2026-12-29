@@ -271,16 +271,32 @@ func (a *App) state(w http.ResponseWriter, r *http.Request) error {
 	issues, _ := root["issues"].([]M)
 	deliveries, _ := obj(root["community"])["deliveries"].([]M)
 	root["requestActivity"] = requestActivity(requests, pfs.Seen)
-	root["inboxActivity"] = inboxActivity(issues, deliveries, pfs.Seen)
+	inbox := inboxActivity(issues, deliveries, pfs.Seen)
+	lang := str(root, "defaultInterfaceLanguage")
+	if pfs.InterfaceLanguage != nil && *pfs.InterfaceLanguage != "" {
+		lang = *pfs.InterfaceLanguage
+	}
+	if u.Role == "owner" || u.Role == "manager" {
+		reviews, err := a.confirmationInbox(r.Context(), u, lang)
+		if err != nil {
+			return err
+		}
+		for _, row := range reviews {
+			inbox.add(number(row["updated"]))
+		}
+		if len(reviews) > 0 {
+			root["confirmations"] = reviews
+		}
+	}
+	root["inboxActivity"] = inbox
 	query := r.URL.Query()
 	if query.Get("forms") == "lazy" {
 		deferFormFields(root)
+		if u.Admin == 1 {
+			addDirectorySources(root, lang)
+		}
 	}
 	if query.Has("guideVersion") || query.Has("overviewVersion") || query.Has("connectorVersion") || query.Has("communityVersion") {
-		lang := str(root, "defaultInterfaceLanguage")
-		if pfs.InterfaceLanguage != nil && *pfs.InterfaceLanguage != "" {
-			lang = *pfs.InterfaceLanguage
-		}
 		if query.Has("guideVersion") {
 			if err := addConnectionGuides(root, u, lang, query.Get("guideVersion")); err != nil {
 				return err

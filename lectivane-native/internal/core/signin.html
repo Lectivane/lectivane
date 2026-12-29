@@ -55,8 +55,9 @@
         </label><button id="forgot" type="button" {{if .Preview}}disabled{{end}}>{{tr $.Lang "Mot de passe oublié ?"}} </button></div>{{end}}
         <p role="alert" id="error">{{.Error}}</p>
         <button type="submit" class="primary">{{if .Setup}}{{tr $.Lang "Créer mon compte"}}{{else}}{{tr $.Lang "Se connecter"}}{{end}} {{template "icon" "ArrowRight"}}</button>
-        {{if .Providers}}<details class="loginChoice">
-          <summary>{{tr $.Lang "Choisir mon compte"}}</summary>
+        {{if or .Providers .Plex}}<details class="loginChoice" id="loginMethods">
+          <summary>{{if .Plex}}{{tr $.Lang "Autres modes de connexion"}}{{else}}{{tr $.Lang "Choisir mon compte"}}{{end}}</summary>
+          {{if .Providers}}
           <small id="providerHint">{{tr $.Lang "Première connexion avec une bibliothèque ou identifiant partagé entre plusieurs comptes ? Choisissez votre application."}}</small>
           <div class="control">{{template "icon" "BookOpen"}}
             <select id="loginProvider" name="loginProvider" aria-label="{{tr $.Lang "Compte à utiliser"}}" {{if .Preview}}disabled{{end}}>
@@ -65,22 +66,16 @@
               {{range .Providers}}<option value="{{.id}}">{{.name}}</option>{{end}}
             </select>
           </div>
+          {{end}}
+          {{if .Plex}}
+          <div id="plexPanel" {{if .Preview}}hidden{{end}}>
+            <small id="plexHint" hidden>{{tr $.Lang "Confirmez votre compte chez Plex. Le responsable vérifiera votre réponse avant de vous importer."}}</small>
+            <button type="button" id="plex"><img src="/assets/logos/KeyRound.svg" width="22" height="22" alt="">{{tr $.Lang "Continuer avec Plex"}}</button>
+            <label class="remember"><input type="checkbox" id="plexShortcut"><span class="tick">{{template "icon" "Check"}}</span>{{tr $.Lang "Afficher Plex sur cet appareil"}}</label>
+            <small id="plexMessage" role="status"></small>
+          </div>{{end}}
         </details>{{end}}
         {{if not .Setup}}<a id="cancelReset" class="back" href="/connexion" hidden>{{template "icon" "ArrowLeft"}} {{tr $.Lang "Retour à la connexion"}}</a>{{end}}
-        {{if .Plex}}
-        <div id="plexPanel" {{if .Preview}}hidden{{end}}>
-          <button type="button" id="plex"><img src="/assets/logos/KeyRound.svg" width="22" height="22" alt="">{{tr $.Lang "Se connecter avec Plex"}}</button>
-          <details class="loginChoice"><summary>{{tr $.Lang "Premier accès avec Plex"}}</summary>
-            <small>{{tr $.Lang "Choisissez votre serveur pour transmettre votre pseudo Plex à son responsable. Il devra valider votre accès."}}</small>
-            <label>{{tr $.Lang "Serveur Plex"}}<select id="plexSource">{{range .Plex}}<option value="{{.id}}">{{.label}}</option>{{end}}</select></label>
-            <button type="button" id="plexAsk">{{tr $.Lang "Demander l’accès avec Plex"}}</button>
-          </details>
-          <div id="plexStep" hidden><a target="_blank" rel="noopener noreferrer" id="plexURL">{{tr $.Lang "Autoriser Lectivane sur Plex"}}</a>
-            <small>{{tr $.Lang "Revenez ici après autorisation. Le lien expire après cinq minutes."}}</small>
-            <button type="button" id="plexFinish">{{tr $.Lang "J’ai terminé sur Plex"}}</button>
-          </div>
-          <small id="plexMessage" role="status"></small>
-        </div>{{end}}
         {{if .OIDC}}<div class="or">{{tr $.Lang "ou"}}</div>
         <button type="button" id="oidc">{{template "icon" "ShieldCheck"}} {{.Label}}</button>{{end}}
         <noscript>{{tr $.Lang "Activez JavaScript pour vous connecter à Lectivane."}}</noscript>

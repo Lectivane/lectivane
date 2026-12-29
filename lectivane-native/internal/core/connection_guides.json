@@ -32,7 +32,7 @@
       "webshare": "Recherche et téléchargement sur Webshare",
       "smtp": "Livraison par mail au lecteur ou à sa liseuse",
       "oidc": "Connexion avec un fournisseur d’identité",
-      "webhook": "Notifications par webhook"
+      "webhook": "E-mail et webhook"
     },
     "hints": {
       "libraries": "Synchronisez les titres déjà présents. Pour ranger les prochains téléchargements, utilisez Imports.",
@@ -144,9 +144,9 @@
       {
         "action": "peerShares",
         "glyph": "Link2",
-        "name": "Partager avec une autre instance",
-        "info": "Créer ou révoquer une clé de partage",
-        "terms": "Lectivane",
+        "name": "Partager mon catalogue",
+        "info": "Avec un autre serveur Lectivane",
+        "terms": "Lectivane instance clé partage",
         "tabs": ["all", "libraries"]
       },
       {
@@ -176,10 +176,10 @@
   "libraries": {
     "lectivane": {
       "name": "Lectivane",
-      "docs": "https://github.com/Lectivane/lectivane",
+      "docs": "https://lectivane.org/{lang}/documentation.html#service-lectivane",
       "summary": "Utilisez la clé de partage créée sur l’autre instance Lectivane.",
       "catalogue": "Seuls les livres stockés sur cette instance sont proposés. Ses bibliothèques connectées et ses comptes restent privés.",
-      "credentials": "Sur le serveur source, ouvrez Connexions → Bibliothèques → Partager avec une autre instance. Saisissez ici son adresse et la clé obtenue.",
+      "credentials": "Sur le serveur qui possède les livres, ouvrez Connexions → Bibliothèques → Partager mon catalogue. Saisissez ici son adresse et la clé obtenue.",
       "files": "Le téléchargement nécessite une clé avec accès aux fichiers et l’autorisation des deux instances."
     },
     "kavita": {

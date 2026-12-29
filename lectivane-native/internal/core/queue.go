@@ -4,9 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"slices"
 	"strings"
-	"time"
 )
 
 var errBusyGroup = errors.New("transfer slot already in use")
@@ -326,9 +324,7 @@ func (a *App) tick(ctx context.Context) {
  WHERE i.status='queued' ORDER BY i.updated`); len(items) > 0 {
 		a.job("delivery", func(ctx context.Context) { a.deliverBatch(ctx, items) })
 	}
-	if events, _ := a.query(ctx, "SELECT * FROM outbox WHERE after<=? ORDER BY id LIMIT 1", now()); len(events) > 0 {
-		a.job("webhook", func(ctx context.Context) { a.push(ctx, events[0]) })
-	}
+	a.dispatchNotifications(ctx)
 }
 
 type transfer struct {
@@ -518,72 +514,4 @@ func (a *App) finish(ctx context.Context, r M, result transfer) error {
 		a.wake()
 	}
 	return err
-}
-func (a *App) configureWebhook(ctx context.Context, b M) error {
-	old := a.config("webhook")
-	target := first(str(b, "url"), str(old, "url"))
-	key := str(b, "token")
-	if target != "" {
-		if _, e := webURL(target); e != nil {
-			return e
-		}
-	}
-	if target == str(old, "url") && key == "" && !yes(b["clearToken"]) {
-		key = str(old, "token")
-	}
-	events := stringsOf(b["events"])
-	if yes(b["enabled"]) && (target == "" || len(events) == 0) {
-		return invalid
-	}
-	return a.write(ctx, func(tx *sql.Tx) error {
-		if _, e := tx.Exec("DELETE FROM outbox"); e != nil {
-			return e
-		}
-		_, e := tx.Exec("INSERT OR REPLACE INTO services(id,config) VALUES('webhook',?)", encoded(M{"enabled": yes(b["enabled"]), "url": target, "token": key, "events": events}))
-		return e
-	})
-}
-func (a *App) event(ctx context.Context, id int64, event string) {
-	c := a.config("webhook")
-	if !yes(c["enabled"]) || !slices.Contains(stringsOf(c["events"]), event) {
-		return
-	}
-	r, e := a.requestRow(ctx, id)
-	if e != nil {
-		return
-	}
-	if number(r["responsible"]) != 0 {
-		return
-	}
-	b := decode(r["data"])
-	payload := M{"event": event, "id": id, "title": b["title"], "author": b["author"], "format": r["format"], "user": r["name"], "source": r["source"], "time": time.Now().UTC().Format(time.RFC3339)}
-	_ = a.exec(ctx, "INSERT INTO outbox(payload) SELECT ? WHERE EXISTS (SELECT 1 FROM services WHERE id='webhook' AND config=?) AND EXISTS (SELECT 1 FROM requests WHERE id=?)", encoded(payload), encoded(c), id)
-}
-func (a *App) push(ctx context.Context, row M) {
-	c := a.config("webhook")
-	if !yes(c["enabled"]) {
-		return
-	}
-	if _, err := a.one(ctx, "SELECT 1 FROM outbox WHERE id=? AND payload=?", row["id"], row["payload"]); err != nil {
-		return
-	}
-	h := headers{"Content-Type": "application/json"}
-	if token := str(c, "token"); token != "" {
-		h["Authorization"] = "Bearer " + token
-	}
-	_, _, err := request(ctx, a.client, str(c, "url"), h, strings.NewReader(str(row, "payload")))
-	if ctx.Err() != nil {
-		return
-	}
-	if err == nil || number(row["attempts"]) >= 4 {
-		_ = a.exec(ctx, "DELETE FROM outbox WHERE id=? AND payload=?", row["id"], row["payload"])
-	} else {
-		_ = a.exec(ctx, "UPDATE outbox SET attempts=attempts+1,after=? WHERE id=? AND payload=?", now()+(15000<<number(row["attempts"])), row["id"], row["payload"])
-	}
-	var problem any
-	if err != nil {
-		problem = safeError(err)
-	}
-	_ = a.exec(ctx, "UPDATE services SET synced=?,problem=? WHERE id='webhook' AND config=?", now(), problem, encoded(c))
-	a.notify("refresh")
 }

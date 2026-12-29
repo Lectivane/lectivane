@@ -14,6 +14,15 @@ type directoryPreview struct {
 	provider, base, token string
 	until                 int64
 	readers               []directoryReader
+	plex, allowInvite     bool
+}
+
+// Directory hints are used only while generating the account selector.
+type directoryHints struct {
+	names, linked map[string]bool
+	personal      string
+	skipped       int
+	render        bool
 }
 
 // Both admission paths use this transaction. Matching by email or local
@@ -118,14 +127,19 @@ func (a *App) previewDirectory(ctx context.Context, u user, b M) (M, error) {
 			}
 		}
 	}
-	snap := directoryPreview{provider: id, base: base, token: random(), until: now() + int64(5*time.Minute/time.Millisecond)}
+	return a.directoryResult(ctx, u, directoryPreview{provider: id, base: base}, c, readers, directoryHints{names: names, linked: linked, personal: personal, skipped: skipped, render: yes(b["render"])}), nil
+}
+
+func (a *App) directoryResult(ctx context.Context, u user, snap directoryPreview, c M, readers []directoryReader, hints directoryHints) M {
+	snap.token = random()
+	snap.until = now() + int64(5*time.Minute/time.Millisecond)
 	entries := make([]M, 0, len(readers))
 	for _, r := range readers {
 		row := M{"login": r.login}
 		switch {
-		case linked[r.subject]:
+		case hints.linked[r.subject]:
 			row["status"] = "linked"
-			if r.subject == personal {
+			if r.subject == hints.personal {
 				row["personal"] = true
 			}
 		case r.inactive:
@@ -133,7 +147,7 @@ func (a *App) previewDirectory(ctx context.Context, u user, b M) (M, error) {
 		default:
 			row["key"] = strconv.Itoa(len(snap.readers))
 			row["status"] = "new"
-			if names[strings.ToLower(r.login)] {
+			if hints.names[strings.ToLower(r.login)] {
 				row["status"] = "namesake"
 			}
 			snap.readers = append(snap.readers, r)
@@ -143,11 +157,11 @@ func (a *App) previewDirectory(ctx context.Context, u user, b M) (M, error) {
 	a.lock.Lock()
 	a.directories[u.ID] = snap
 	a.lock.Unlock()
-	if yes(b["render"]) {
+	if hints.render {
 		p := panel{lang: a.interfaceLanguage(ctx, u)}
-		return p.directorySelection(id, c, snap.token, entries, skipped), nil
+		return p.directorySelection(snap.provider, c, snap.token, entries, hints.skipped)
 	}
-	return M{"token": snap.token, "entries": entries, "skipped": skipped}, nil
+	return M{"token": snap.token, "entries": entries, "skipped": hints.skipped}
 }
 
 func (a *App) importDirectory(ctx context.Context, u user, b M) (M, error) {
@@ -164,7 +178,7 @@ func (a *App) importDirectory(ctx context.Context, u user, b M) (M, error) {
 	if !ok {
 		return nil, conflict("Cet aperçu a expiré ou a déjà été utilisé. Rechargez la liste des utilisateurs.")
 	}
-	if !a.managesDirectory(ctx, u, snap.provider) {
+	if !snap.plex && !a.managesDirectory(ctx, u, snap.provider) {
 		return nil, forbidden
 	}
 	keys := asList(b["keys"])
@@ -183,6 +197,11 @@ func (a *App) importDirectory(ctx context.Context, u user, b M) (M, error) {
 	}
 	added := 0
 	err := a.write(ctx, func(tx *sql.Tx) error {
+		if snap.plex {
+			var err error
+			added, err = importPlexReaders(tx, u, snap, chosen)
+			return err
+		}
 		var raw string
 		// A transfer may have occurred after preview, even for the instance owner.
 		err := tx.QueryRow(`SELECT config FROM services WHERE id=? AND EXISTS(

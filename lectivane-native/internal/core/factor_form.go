@@ -49,7 +49,7 @@ func (p *panel) factorRegister() string {
 
 func (p *panel) factorCheck(status M, supportsKeys bool) string {
 	if supportsKeys && yes(status["passkey"]) {
-		p.factorButton("key", "Utiliser une clé d’accès", "KeyRound", "")
+		p.factorButton("key", "Utiliser une clé d’accès", "Passkey", "")
 	}
 	p.WriteString("<form>")
 	if yes(status["active"]) {
@@ -96,7 +96,7 @@ func (p *panel) factorStatus(status M, supportsKeys bool, host string) M {
 		}
 		p.WriteString("</small>")
 	} else if len(keys) < 5 {
-		p.factorButton("register", "Ajouter une clé d’accès", "KeyRound", "")
+		p.factorButton("register", "Ajouter une clé d’accès", "Passkey", "")
 		register := panel{lang: p.lang}
 		out["register"] = register.factorRegister()
 	}

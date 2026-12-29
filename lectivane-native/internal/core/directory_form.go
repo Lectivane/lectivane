@@ -155,17 +155,33 @@ func (p *panel) directorySelection(id string, c M, token string, entries []M, sk
 	}
 	p.WriteString(`<form data-form="confirmReaders" class="accountSelection" data-id="` + html.EscapeString(id) + `" data-token="` + html.EscapeString(token) + `"><div class="directorySource">`)
 	p.directoryHeader(id, name, text(available)+" "+interfaceText(p.lang, count)+" "+interfaceText(p.lang, "à importer · Aperçu valable 5 minutes"))
-	p.WriteString("</div><p>" + p.label("Les personnes cochées se connecteront avec leur compte") + " " + html.EscapeString(name) + p.label(". Elles auront le rôle Lecteur et leurs demandes seront à valider.") + "</p>")
-	if available > 0 {
-		p.directoryAdvice(namedServer(id) && !linked)
-	}
-	p.WriteString("<small>" + p.label("Les mots de passe, les droits et les adresses de livraison restent séparés. Les profils existants sont conservés."))
-	if !yes(c["onlyImported"]) {
-		p.WriteString(p.label(" Tous les comptes de ce serveur peuvent se connecter, même sans import."))
-	}
-	p.WriteString("</small>")
-	if skipped > 0 {
-		p.WriteString("<small>" + text(skipped) + " " + p.label("entrée(s) en double ou sans identifiant exploitable.") + "</small>")
+	p.WriteString("</div>")
+	if yes(c["plex"]) {
+		if yes(c["unavailable"]) {
+			p.paragraph("Plex n’a pas fourni la liste. Réessayez plus tard ou invitez une personne en privé.")
+		} else if len(entries) > 0 {
+			p.paragraph("Seuls les comptes Plex sélectionnés auront accès à Lectivane. Les profils gérés du foyer sont exclus.")
+			p.note("Vous pourrez suspendre un accès depuis la gestion des lecteurs.")
+		} else {
+			p.paragraph("Aucun compte Plex personnel avec un partage actif sur ce serveur.")
+		}
+		if yes(c["allowInvite"]) {
+			p.note("Le lien est valable une seule fois pendant 24 h. Il remplace le précédent. Vérifiez le pseudo reçu avant d’importer ce lecteur.")
+			p.button("cm-plex-invite", "Créer un lien d’invitation", "Link2", "")
+		}
+	} else {
+		p.WriteString("<p>" + p.label("Les personnes cochées se connecteront avec leur compte") + " " + html.EscapeString(name) + p.label(". Elles auront le rôle Lecteur et leurs demandes seront à valider.") + "</p>")
+		if available > 0 {
+			p.directoryAdvice(namedServer(id) && !linked)
+		}
+		p.WriteString("<small>" + p.label("Les mots de passe, les droits et les adresses de livraison restent séparés. Les profils existants sont conservés."))
+		if !yes(c["onlyImported"]) {
+			p.WriteString(p.label(" Tous les comptes de ce serveur peuvent se connecter, même sans import."))
+		}
+		p.WriteString("</small>")
+		if skipped > 0 {
+			p.WriteString("<small>" + text(skipped) + " " + p.label("entrée(s) en double ou sans identifiant exploitable.") + "</small>")
+		}
 	}
 	if len(entries) > 0 {
 		p.WriteString(`<input class="directorySearch" name="queryReaders" type="search" aria-label="` + p.label("Filtrer la liste") + `" placeholder="` + p.label("Rechercher un utilisateur…") + `" autocomplete="off">`)
@@ -173,11 +189,13 @@ func (p *panel) directorySelection(id string, c M, token string, entries []M, sk
 			p.check("allReaders", "Sélectionner les comptes visibles", false)
 		}
 		p.WriteString(`<div class="directoryRows"><small hidden data-no-match>` + p.label("Aucun utilisateur trouvé.") + "</small></div>")
-	} else {
+	} else if !yes(c["plex"]) {
 		p.paragraph("Aucun utilisateur disponible.")
 	}
 	p.WriteString(`<div class="directoryFooter">`)
-	p.button("loadReaders", "Retour", "ArrowLeft", `data-id="`+html.EscapeString(id)+`"`)
+	if !yes(c["plex"]) {
+		p.button("loadReaders", "Retour", "ArrowLeft", `data-id="`+html.EscapeString(id)+`"`)
+	}
 	p.WriteString(`<small role="status" data-amount></small>`)
 	if available > 0 {
 		p.WriteString(`<button type="submit" class="btn primary" disabled>` + p.label("Importer la sélection") + "</button>")

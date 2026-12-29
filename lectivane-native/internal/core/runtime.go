@@ -211,6 +211,11 @@ func (a *App) run(offline bool) {
 					delete(a.tickets, k)
 				}
 			}
+			for k, f := range a.plexFlows {
+				if f.expires <= now() {
+					delete(a.plexFlows, k)
+				}
+			}
 			for k, t := range a.flows {
 				if t.until < now() {
 					delete(a.flows, k)
@@ -225,6 +230,7 @@ func (a *App) run(offline bool) {
 					_ = a.exec(a.ctx, "DELETE FROM availability_watches WHERE sent IS NOT NULL AND sent<?", now()-30*day)
 					a.thumbs.sweep(a.ctx)
 					_ = a.exec(a.ctx, "DELETE FROM plex_requests WHERE expires<=?", now())
+					_ = a.exec(a.ctx, "DELETE FROM plex_invitations WHERE expires<=?", now())
 					_ = a.exec(a.ctx, `DELETE FROM books WHERE updated<? AND id LIKE '%:%' AND id NOT IN (SELECT book_id FROM favorites UNION SELECT book_id FROM reader_shelf UNION SELECT book_id FROM availability_watches UNION SELECT book_id FROM library UNION SELECT book_id FROM requests UNION SELECT book_id FROM book_issues UNION SELECT book_id FROM series_links UNION SELECT book_id FROM highlight_art UNION SELECT book_id FROM highlight_captions UNION SELECT value FROM highlight_feed,json_each(highlight_feed.frozen_ids) UNION SELECT value FROM discovery_feeds,json_each(discovery_feeds.ids))`, now()-7*day)
 				}
 			}
@@ -379,7 +385,7 @@ func (a *App) snapshot(ctx context.Context, u user, lang string) (M, error) {
 		}
 	}
 	if !setup && u.ID == 0 {
-		m["plex"] = a.plexOptions(ctx)
+		m["plex"] = a.plexAvailable(ctx)
 	}
 	m["discovery"] = a.discover(ctx, u, lang, favorites, configs)
 	h := a.highlights(ctx, u)
@@ -497,6 +503,9 @@ func (a *App) snapshot(ctx context.Context, u user, lang string) (M, error) {
 	hook["configured"] = str(hook, "url") != ""
 	delete(hook, "url")
 	m["webhook"] = hook
+	if row, e := a.one(ctx, "SELECT json_extract(config,'$.enabled') AS enabled,problem,synced FROM notification_channels WHERE user_id=? AND channel='email'", u.ID); e == nil {
+		m["notificationEmail"] = row
+	}
 	users, err := a.query(ctx, directoryUsers+" ORDER BY u.id", u.ID)
 	if err != nil {
 		return nil, err

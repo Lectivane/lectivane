@@ -163,7 +163,9 @@ export async function signInStep(mode,onSuccess){
     if(!info.totp)form.querySelector('label').textContent=tr('Code de secours');
     if(info.passkey&&supportsKeys()){
       const button=document.createElement('button');button.type='button';button.id='keyLogin';button.className='primary';
-      button.textContent=keyLabel();button.addEventListener('click',()=>verify(true));form.prepend(button);button.focus();
+      button.innerHTML=icon('Passkey');
+      button.append(keyLabel());
+      button.addEventListener('click',()=>verify(true));form.prepend(button);button.focus();
     }else if(!info.totp)form.querySelector('.signHelp').textContent=tr('Utilisez l’adresse habituelle de votre clé ou un code de secours.');
   }catch{message.textContent=tr('Vérification expirée. Reconnectez-vous.');}
 }

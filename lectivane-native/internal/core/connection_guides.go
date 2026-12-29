@@ -80,6 +80,7 @@ func buildConnectionGuides(lang string, manager bool) (json.RawMessage, error) {
 		return nil, err
 	}
 	for id, g := range guides.Libraries {
+		g.Docs = strings.Replace(g.Docs, "{lang}", lang, 1)
 		if !guideLink(g.Docs) {
 			return nil, fmt.Errorf("documentation invalide pour %s", id)
 		}

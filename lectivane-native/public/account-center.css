@@ -11,7 +11,17 @@ dialog.accountCenter[open] {
 .accountCenter [hidden] {display:none!important}
 .accountCenter .modalHead {flex:none;gap:14px;padding:20px 24px;margin:0;border-bottom:1px solid var(--line)}
 .acIdentity {min-width:0;flex:1;overflow-wrap:anywhere;max-height:17dvh;overflow:auto}
-.acIdentity small {display:block;margin-top:3px}
+.acIdentity>small {display:flex;align-items:center;gap:4px 9px;flex-wrap:wrap;margin-top:4px}
+.accountSource {display:inline-flex;align-items:center;gap:11px;min-width:0;overflow-wrap:anywhere;line-height:1.35}
+.accountSource .serviceLogo {width:36px;height:36px;border-radius:10px}
+.accountSource .serviceLogo img {width:26px;height:26px;border-radius:4px}
+.accountSource strong {display:block;font-size:14px;font-weight:650}
+.acInfo .accountSource small,.cmEntry .accountSource small {display:block;margin:2px 0 0;font-size:12px;font-weight:400;color:var(--muted)}
+.acIdentity .accountSource {gap:5px;color:var(--nav)}
+.acIdentity .accountSource strong {font-size:inherit;font-weight:600}
+.acIdentity .serviceLogo {width:20px;height:20px;border-radius:5px}
+.acIdentity .serviceLogo img {width:15px;height:15px;border-radius:2px}
+.acIdentity .acStatus {margin-left:0}
 .acStatus {display:inline-flex;align-items:center;gap:5px;border-radius:20px;padding:2px 8px;margin-left:6px;color:var(--alert);background:var(--tint);font-size:12px;font-weight:700}
 .acStatus::before {content:'';border-radius:50%;width:6px;height:6px;background:currentColor}
 .acStatus.on {color:var(--green);background:var(--pale)}
@@ -35,9 +45,9 @@ dialog.accountCenter[open] {
 .acMain .acSeparate {display:grid;gap:8px;justify-items:start;border-top:1px solid var(--line);padding-top:15px}
 .acMain .acMail form {margin-top:16px}
 .acMain [data-shelf] small {display:block;margin-top:6px}
-.acInfo {margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 18px;font-size:14px}
+.acInfo {margin:0;display:grid;grid-template-columns:fit-content(39%) minmax(0,1fr);align-items:center;gap:15px 20px;font-size:14px}
 .acInfo dt {color:var(--muted)}
-.acInfo dd {font-weight:600;margin:0}
+.acInfo dd {font-weight:600;margin:0;display:flex}
 .acRows,.acDiff {border:1px solid var(--line);border-radius:14px}
 .acRow {padding:15px 16px;gap:14px;color:var(--ink);border-radius:0}
 .acRow:first-child {border-radius:13px 13px 0 0}

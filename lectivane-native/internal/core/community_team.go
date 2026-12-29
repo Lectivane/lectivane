@@ -76,37 +76,67 @@ func (v communityView) team() string {
 		}
 		p.WriteString(`</section><div class="cmRows">`)
 		for _, admin := range viewRows(v.c, "admins") {
-			p.teamAccount(admin, true, number(admin["id"]) == v.uid)
+			p.teamAdmin(admin, number(admin["id"]) == v.uid)
 		}
 	} else {
 		readers := viewRows(v.c, "readers")
 		p.WriteString(`<section class="cmIntro"><div><h2>` + p.label("Mes lecteurs") + " · " + text(len(readers)) + "</h2>")
 		p.paragraph("Vous gérez ici les lecteurs importés de vos bibliothèques et les lecteurs locaux que vous avez acceptés.")
-		p.WriteString("</div></section>")
+		p.WriteString("</div>")
+		p.readerFilter(readers)
+		p.WriteString("</section>")
 		if reviews := viewRows(v.c, "reviews"); len(reviews) != 0 {
 			p.teamReviews(reviews, viewRows(v.root, "requests"))
 		}
 		p.WriteString(`<div class="cmRows">`)
 		for _, reader := range readers {
-			p.teamAccount(reader, false, false)
+			p.teamReader(reader)
 		}
 	}
 	p.WriteString("</div>")
 	return p.String()
 }
 
-func (p *panel) teamAccount(row M, admin, self bool) {
+func (p *panel) readerFilter(rows []M) {
+	sources := p.directorySources(rows)
+	if len(sources) < 2 {
+		return
+	}
+	p.WriteString(`<select class="cmReaderFilter" aria-label="` + p.label("Filtrer par origine") + `"><option value="">` + p.label("Toutes les origines") + "</option>")
+	for _, src := range sources {
+		p.WriteString(`<option value="` + html.EscapeString(src.key) + `">` + html.EscapeString(src.name) + " · " + text(src.count) + "</option>")
+	}
+	p.WriteString("</select>")
+}
+
+func (p *panel) teamReader(row M) {
+	name := first(str(row, "libraryLogin"), str(row, "name"))
+	src := p.accountSource(row)
+	p.WriteString(`<article class="cmEntry cmReader" data-reader-source="` + html.EscapeString(src.key) + `">`)
+	p.avatar(name, str(row, "color"), str(row, "avatar"))
+	p.WriteString(`<div class="cmReaderName"><b>` + html.EscapeString(name) + "</b>")
+	if yes(row["enabled"]) {
+		p.cmTag("Actif", "ok")
+	} else {
+		p.cmTag("Désactivé", "")
+	}
+	p.WriteString("</div>")
+	p.sourceBadge(src)
+	p.WriteString(`<div class="cmActions">`)
+	p.button("manage-account", "Gérer", "Settings2", cmData(str(row, "id"))+` data-section="home" aria-haspopup="dialog" aria-label="`+p.label("Gérer")+" · "+html.EscapeString(name)+`"`)
+	p.WriteString("</div></article>")
+}
+
+func (p *panel) teamAdmin(row M, self bool) {
 	name := first(str(row, "libraryLogin"), str(row, "name"))
 	p.WriteString(`<article class="cmEntry">`)
 	p.avatar(str(row, "name"), str(row, "color"), str(row, "avatar"))
 	p.WriteString(`<div class="cmBody"><b>` + html.EscapeString(name) + " ")
-	hint, section := "", "home"
-	switch {
-	case self:
+	var hint string
+	if self {
 		p.cmTag("Propriétaire", "ok")
 		hint = p.label("Ressources communes et délégation")
-	case admin:
-		section = "admin"
+	} else {
 		p.cmTag("Administrateur", "")
 		status := "Désactivé"
 		if yes(row["enabled"]) {
@@ -116,16 +146,10 @@ func (p *panel) teamAccount(row M, admin, self bool) {
 			}
 		}
 		hint = text(number(row["used"])) + " / " + text(number(row["quota"])) + " " + p.label("connexions") + " · " + p.label(status)
-	default:
-		status := "Désactivé"
-		if yes(row["enabled"]) {
-			status = "Actif"
-		}
-		hint = first(html.EscapeString(str(row, "origin")), p.label("Lectivane · local")) + " · " + p.label(status)
 	}
 	p.WriteString("</b><small>" + hint + `</small></div><div class="cmActions">`)
 	if !self {
-		p.button("manage-account", "Gérer", "Settings2", cmData(str(row, "id"))+` data-section="`+section+`" aria-haspopup="dialog" aria-label="`+p.label("Gérer")+" · "+html.EscapeString(name)+`"`)
+		p.button("manage-account", "Gérer", "Settings2", cmData(str(row, "id"))+` data-section="admin" aria-haspopup="dialog" aria-label="`+p.label("Gérer")+" · "+html.EscapeString(name)+`"`)
 	}
 	p.WriteString("</div></article>")
 }

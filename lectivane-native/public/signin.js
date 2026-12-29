@@ -1,7 +1,10 @@
 import { tr } from './locale.js';
 import { signInStep } from './security.js';
+import { leaveForPlex, returnFromPlex } from './plex.js';
 const form = document.querySelector('form');
-const withdrawal=/^#retrait=[0-9a-f]{64}$/.test(location.hash)?location.hash:'';
+const plexReturn = form.hasAttribute('data-preview') ? null : returnFromPlex();
+const linkHash = plexReturn?.withdrawal || location.hash;
+const withdrawal=/^#retrait=[0-9a-f]{64}$/.test(linkHash)?linkHash:'';
 if(withdrawal) {
   const intro=document.createElement('p');
   intro.textContent=tr('Connectez-vous avec le compte qui a reçu le lien pour télécharger votre livre.');
@@ -12,13 +15,14 @@ const submit = form.querySelector('[type=submit]');
 const oidc = document.querySelector('#oidc');
 const password = document.querySelector('#password');
 const provider = document.querySelector('#loginProvider');
-const choice = provider?.closest('details');
+const choice = document.querySelector('#loginMethods');
+const defaultSummary = choice?.querySelector('summary').textContent;
 provider?.addEventListener('change',()=>{
   const field=document.querySelector('#username');
   field.placeholder=provider.value.split('-')[0]==='komga'?tr('Adresse e-mail Komga'):tr('Votre identifiant');
   field.maxLength=provider.value?254:50;
   field.minLength=provider.value?1:2;
-  choice.querySelector('summary').textContent=provider.value==='auto'?tr('Choisir mon compte'):'Compte · '+provider.selectedOptions[0].textContent;
+  choice.querySelector('summary').textContent=provider.value==='auto'?defaultSummary:'Compte · '+provider.selectedOptions[0].textContent;
   password.value='';
   password.focus();
 });
@@ -85,7 +89,7 @@ async function authenticate(singleSignOn) {
     if (!response.ok) {
       error.textContent = tr(result.error) || tr('Connexion impossible. Réessayez.');
       if (response.status === 401) {
-        if (choice && data.loginProvider==='auto' && !provisional) {
+        if (provider && data.loginProvider==='auto' && !provisional) {
           error.textContent=tr('Connexion impossible. Vérifiez vos identifiants ou choisissez votre compte ci-dessous.');
           choice.open = true;
         }
@@ -166,43 +170,60 @@ for (const button of document.querySelectorAll('[data-step]')) {
   });
 }
 
-const plexPanel=document.querySelector('#plexPanel');
+const plexPanel = document.querySelector('#plexPanel');
 if (plexPanel && !form.hasAttribute('data-preview')) {
-  const plexStep=document.querySelector('#plexStep');
-  const message=document.querySelector('#plexMessage');
-  const link=document.querySelector('#plexURL');
-  let state;
-  async function plex(action) {
-    if (plexPanel.hasAttribute('aria-busy')) return;
-    plexPanel.setAttribute('aria-busy','true');
-    message.textContent='';
-    const finish=action==='finish';
-    try {
-      const response=await fetch(finish?'/api/plex/finish':'/api/plex/start',{
-        method:'POST',headers:{'Content-Type':'application/json','X-Lectivane':'1'},
-        body:JSON.stringify(finish?{state}:{sessionOnly:!form.elements.remember?.checked,ask:action==='ask',source:document.querySelector('#plexSource').value})
-      });
-      const result=await response.json();
-      plexStep.hidden=true;
-      link.removeAttribute('href');
-      if(!response.ok) {
-        message.textContent=response.status===401?tr('Accès Plex refusé. Pour un premier accès, envoyez une demande au responsable.'):tr(result.error);
-      }else if(!finish){
-        state=result.state;
-        link.href=result.url;
-        plexStep.hidden=false;
-        link.focus();
-      }else if(result.requested) {
-        message.textContent=tr('Demande envoyée. Reconnectez-vous avec Plex après validation.');
-      }else if(result.mfa) {
-        password.value='';
-        history.replaceState(null,'','/connexion?mfa=1'+withdrawal);
-        await signInStep('mfa',()=>location.replace('/'+withdrawal));
-      }else location.replace('/'+withdrawal);
-    }catch{message.textContent=tr('Connexion impossible. Réessayez.');}
-    finally{plexPanel.removeAttribute('aria-busy');}
+  const message = document.querySelector('#plexMessage');
+  const button = document.querySelector('#plex');
+  const shortcut = document.querySelector('#plexShortcut');
+  const invite = /^#plex-invite=[0-9a-f]{64}$/.test(location.hash) ? location.hash.slice(13) : '';
+  if (invite) {
+    history.replaceState(null, '', '/connexion');
+    document.querySelector('#plexHint').hidden = false;
   }
-  document.querySelector('#plex').onclick=()=>plex('login');
-  document.querySelector('#plexAsk').onclick=()=>plex('ask');
-  document.querySelector('#plexFinish').onclick=()=>plex('finish');
+  try { shortcut.checked = localStorage.getItem('lectivane-plex-shortcut') === '1'; }
+  catch { shortcut.disabled = true; }
+  shortcut.addEventListener('change', () => {
+    try {
+      if (shortcut.checked) localStorage.setItem('lectivane-plex-shortcut', '1');
+      else localStorage.removeItem('lectivane-plex-shortcut');
+    } catch { shortcut.checked = false; }
+  });
+  choice.open = !!(shortcut.checked || invite || plexReturn || location.search === '?mode=plex');
+  async function plex(finish) {
+    if (button.disabled || submit.disabled) return;
+    button.disabled = submit.disabled = true;
+    if (oidc) oidc.disabled = true;
+    message.textContent = tr('Connexion à Plex…');
+    password.value = '';
+    try {
+      const response = await fetch(finish ? '/api/plex/finish' : '/api/plex/start', {
+        method: 'POST', headers: {'Content-Type': 'application/json', 'X-Lectivane': '1'},
+        body: JSON.stringify(finish ? {state: plexReturn.state} : {sessionOnly: !form.elements.remember?.checked, invite})
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        message.textContent = response.status === 401 ? tr('Ce compte Plex ne donne pas accès à Lectivane. Contactez votre administrateur.') :
+          response.status === 403 ? tr('Autorisation Plex incomplète ou expirée. Recommencez la connexion.') : tr(result.error);
+      } else if (!finish) {
+        leaveForPlex(result, '/connexion', withdrawal);
+      } else if (result.requested) {
+        message.textContent = tr('Votre réponse a été transmise. Reconnectez-vous avec Plex après confirmation du responsable.');
+      } else if (result.mfa) {
+        history.replaceState(null, '', '/connexion?mfa=1'+withdrawal);
+        await signInStep('mfa', () => location.replace('/'+withdrawal));
+      } else location.replace('/'+withdrawal);
+    } catch (e) {
+      message.textContent = e instanceof TypeError ? tr('Connexion impossible. Réessayez.') : e.message;
+    } finally {
+      button.disabled = submit.disabled = false;
+      if (oidc) oidc.disabled = false;
+    }
+  }
+  button.addEventListener('click', () => plex(false));
+  if (plexReturn?.state) plex(true);
+  else if (plexReturn) message.textContent = tr('Autorisation Plex incomplète ou expirée. Recommencez la connexion.');
+  else if (invite) button.focus();
+} else if (plexReturn || location.hash.startsWith('#plex-invite=')) {
+  history.replaceState(null, '', '/connexion');
+  error.textContent = tr('Ce compte Plex ne donne pas accès à Lectivane. Contactez votre administrateur.');
 }

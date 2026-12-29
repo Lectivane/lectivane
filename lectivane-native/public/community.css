@@ -48,7 +48,27 @@
 .cmRows { display:grid; gap:10px; margin-block:14px 22px; }
 .cmEntry { padding:16px 20px; }
 .cmEntry small { margin-top:4px; }
+.cmActions:has([data-action="peerShares"]) { max-width:100%; }
+.cmActions:has([data-action="peerShares"]) .btn { white-space:normal; overflow-wrap:anywhere; line-height:1.35; text-align:center; text-wrap:balance; }
+[data-form="peerGrant"] { margin-top:14px; }
+@media (max-width:600px) {
+  .cmActions:has([data-action="peerShares"]) .btn { flex-basis:100%; min-height:44px; }
+}
 .cmEntry .cmTag { margin-left:4px; }
+.cmReaderFilter {max-width:min(100%,310px);min-width:min(100%,210px);background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:11px;padding:10px 12px;font:inherit;font-size:14px}
+.cmReader {display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr) auto;gap:10px 14px}
+.cmReader[hidden] {display:none}
+.cmReaderName {display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;min-width:0;overflow-wrap:anywhere}
+.cmReaderName .cmTag {margin:0;border-radius:20px;padding:3px 9px;align-items:center;gap:5px}
+.cmReaderName .cmTag::before {content:'';height:6px;width:6px;border-radius:50%;background:currentColor}
+.cmReader .accountSource {justify-self:start}
+@media (max-width:760px) {
+ .cmIntro .cmReaderFilter {width:100%;max-width:100%;min-height:44px}
+ .cmReader {grid-template-columns:auto minmax(0,1fr) auto;gap:12px}
+ .cmReader .accountSource {grid-column:1/-1;border-top:1px solid var(--line);padding-top:11px;width:100%;gap:13px}
+ .cmReader .cmActions {grid-column:3;grid-row:1}
+ .cmReader .cmActions .btn {min-height:44px;white-space:normal;overflow-wrap:anywhere;max-width:105px}
+}
 .cmBlank { display:grid; gap:9px; padding:36px 22px; justify-items:center; text-align:center; }
 .cmBlank svg { color:var(--accent); }
 .cmPage .danger { color:var(--alert); }

@@ -70,7 +70,7 @@ func TestSpaceServerForms(t *testing.T) {
 		t.Fatal("successors")
 	}
 	get("Admin", "take", 403)
-	must(a.exec(ctx, "INSERT INTO manager_handoffs SELECT id,1,revision FROM community_servers WHERE id=?", id))
+	must(a.exec(ctx, "INSERT INTO manager_handoffs(server,recipient,revision) SELECT id,1,revision FROM community_servers WHERE id=?", id))
 	get("Admin", "take", 200)
 	get("Alice", "take", 403)
 	get("Alice", "undo-transfer", 200)

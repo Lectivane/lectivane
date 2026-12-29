@@ -96,7 +96,7 @@ func peerPanel(lang string, grants []M, local bool, token string) string {
 		p.WriteString(`<div role="status">`)
 		p.paragraph("Copiez cette clé maintenant. Elle ne sera plus affichée.")
 		p.field("peerKey", "Clé de partage", "text", token, `readonly autocomplete="off" spellcheck="false"`)
-		p.note("Sur l’autre instance, ajoutez un serveur Lectivane avec l’adresse de cette instance et cette clé.")
+		p.note("Transmettez cette clé et l’adresse de votre serveur en privé. Le destinataire les utilisera pour ajouter Lectivane à ses bibliothèques. Toute personne qui possède la clé a les mêmes droits.")
 		p.WriteString(`</div>`)
 		p.WriteString(`<div class="actions">`)
 		p.primary("peerCopy", "Copier", "Copy", "")
@@ -104,18 +104,19 @@ func peerPanel(lang string, grants []M, local bool, token string) string {
 		p.WriteString("</div>")
 		return p.String()
 	}
-	p.paragraph("Créez une clé par instance destinataire. Elle donne accès aux fiches des livres stockés ici, y compris les futurs ajouts. Les comptes et les bibliothèques connectées restent privés.")
+	p.paragraph("Créez une clé par serveur Lectivane. Chaque clé donne accès aux fiches de tous vos livres locaux disponibles, y compris les prochains ajouts.")
+	p.note("Vos comptes et les catalogues des bibliothèques connectées restent privés.")
 	p.WriteString(`<form data-form="peerGrant">`)
-	p.field("label", "Nom de l’instance destinataire", "text", "", `required maxlength="64" autocomplete="off"`)
+	p.field("label", "Nom du serveur destinataire", "text", "", `required maxlength="64" autocomplete="off" placeholder="`+p.label("Ex. Club de lecture")+`"`)
 	if local {
 		p.check("files", "Autoriser aussi le téléchargement des fichiers", false)
 	} else {
-		p.note("Pour autoriser les fichiers, activez d’abord leur partage dans Communauté → Bibliothèques → Fichiers locaux.")
+		p.note("Seules les fiches seront partagées. Pour proposer aussi les fichiers, activez leur partage dans Communauté → Bibliothèques → Accès de mes lecteurs avant de créer la clé.")
 	}
 	p.primary("", "Créer une clé", "KeyRound", "")
 	p.WriteString("</form>")
 	if len(grants) > 0 {
-		p.paragraph("Révoquer une clé bloque les prochains accès. Les fiches et les fichiers déjà récupérés restent sur l’autre instance.")
+		p.paragraph("Révoquer une clé bloque les prochains accès. Les fiches et les fichiers déjà récupérés restent sur l’autre serveur.")
 	}
 	for _, g := range grants {
 		scope := "Fiches uniquement"

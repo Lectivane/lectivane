@@ -26,10 +26,11 @@ export function shelfFilters(state, tab) {
   delete counts.reading;
   const glyphs = {reading:'BookOpen', kobo:'BookOpen', favorites: 'Bookmark', want: 'BookOpen', read: 'CheckCheck', alerts: 'Bell'};
   const hint = tab==='reading' ? tr('Vos 20 dernières lectures disponibles. La progression, les signets et les notes sont privés.') : tab === 'kobo' ? '' : tab === 'alerts'
-    ? tr('Vous recevrez un e-mail personnel quand le format choisi sera disponible. Ouvrez la fiche pour arrêter une alerte.')
+    ? state.watchesPaused ? tr('Alertes en pause. Réactivez-les dans Mes notifications.') : tr('Vous recevrez un e-mail personnel quand le format choisi sera disponible. Ouvrez la fiche pour arrêter une alerte.')
     : state.shelfEnabled ? tr('Cette étagère est privée. Sur une fiche, choisissez « À lire » ou « Lu ». Le marque-page garde vos favoris à part.') : '';
   return `<div class="shelfTabs">
     ${segments('shelfTab', tabs, tab, glyphs, counts)}
+    ${tab==='alerts'?button('noticeSettings',tr('Mes notifications'),'Settings2','link'):''}
     ${hint ? `<small>${hint}</small>` : ''}
   </div>`;
 }

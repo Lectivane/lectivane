@@ -81,7 +81,7 @@ function suggestion(row,state){
       <label class="reviewTitle"><input type="checkbox" name="reviewId" value="${row.id}" ${selectable(row)?'':'disabled'}>
         <span><strong>${esc(name)}</strong><small>${esc([old.author,originLabel(row.origin,state.serverManagers),old.isbn].filter(Boolean).join(' · '))}</small></span>
       </label>
-      <span class="confidence ${tier}" title="${esc(tr('Indice de confiance'))}">${score===null?tr('Sans indice'):score+' / 100'}</span>
+      <span class="confidence" data-tier="${tier}" title="${esc(tr('Indice de confiance'))}">${score===null?tr('Sans indice'):score+' / 100'}</span>
     </div>
     ${row.stale?`<small class="invalidReview">${tr('La fiche a changé. Demandez une nouvelle proposition.')}</small>`:''}
     ${row.replaces?`<small class="invalidReview">${tr('La validation remplacera la correction précédente pour cet exemplaire.')}</small>`:''}

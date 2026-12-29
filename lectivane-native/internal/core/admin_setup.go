@@ -10,7 +10,13 @@ import (
 // Read just the requested configuration. Form defaults and credential
 // placeholders use the same sources as snapshot, even after an admin edit.
 func (a *App) adminSetup(ctx context.Context, u user, kind string) (M, error) {
-	if !among(kind, "oidc", "smtp", "webhook", "mailTemplate", "scheduler") {
+	if kind == "webhook" && !a.canManageInstance(u) {
+		return nil, forbidden
+	}
+	if kind == "notifications" || kind == "webhook" {
+		return a.notificationForm(ctx, u, kind)
+	}
+	if !among(kind, "oidc", "smtp", "mailTemplate", "scheduler") {
 		return a.serviceSetup(ctx, u, kind)
 	}
 	if !a.canManageInstance(u) {
@@ -36,9 +42,6 @@ func (a *App) adminSetup(ctx context.Context, u user, kind string) (M, error) {
 		p.oidc(redact(combine(defs.OIDC, c), "secret"))
 	case "smtp":
 		p.smtp(redact(a.cfg.Defaults.mailForm(c), "password"), str(a.recipient(u.ID), "address"))
-	case "webhook":
-		hook := redact(combine(defs.Webhook, c), "token", "url")
-		p.webhook(hook, str(meta, "problem"), number(meta["synced"]))
 	}
 	return M{"html": p.String()}, nil
 }
@@ -126,33 +129,5 @@ func (p *panel) smtp(c M, address string) {
 	}
 	p.WriteString("</div>")
 	p.connectionTest("Tester sans envoyer")
-	p.WriteString("</form>")
-}
-
-func (p *panel) webhook(c M, problem string, synced int64) {
-	p.WriteString("<p>" + p.label("Le webhook reçoit un message JSON avec le titre, l’auteur, le nom du lecteur et le statut choisi.") + "</p>")
-	if problem != "" {
-		p.WriteString(`<p class="danger">` + html.EscapeString(problem) + "</p>")
-	} else if synced > 0 {
-		p.WriteString("<p>" + p.label("Dernier envoi le") + ` <time data-synced="` + text(synced) + `"></time></p>`)
-	}
-	p.WriteString(`<form data-form="webhook">`)
-	p.check("enabled", "Activer les notifications", yes(c["enabled"]))
-	hint := "https://…"
-	if yes(c["url"]) {
-		hint = p.label("Vide pour conserver")
-	}
-	p.field("url", "URL du webhook", "url", "", `placeholder="`+hint+`"`)
-	p.secret("token", "Jeton Bearer (facultatif)", yes(c["token"]))
-	if yes(c["token"]) {
-		p.check("clearToken", "Retirer le jeton", false)
-	}
-	p.WriteString(`<div class="fieldGrid">`)
-	events := stringsOf(c["events"])
-	for _, e := range []formOption{{"pending", "Demande reçue"}, {"rejected", "Refus"}, {"waiting", "Approbation"}, {"queued", "Mise en file"}, {"cancelled", "Annulation"}, {"done", "Téléchargement terminé"}, {"failed", "Échec du transfert"}, {"imported", "Import traité"}, {"import_failed", "Échec de l’import"}, {"mailed", "Mail envoyé"}, {"mail_failed", "Échec du mail"}} {
-		p.check(e.value, e.label, slices.Contains(events, e.value))
-	}
-	p.WriteString("</div>")
-	p.save()
 	p.WriteString("</form>")
 }
