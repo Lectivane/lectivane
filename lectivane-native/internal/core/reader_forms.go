@@ -5,18 +5,20 @@ import (
 	"html"
 )
 
+func (p *panel) recommendationBadge() {
+	p.WriteString(` <span class="lvRecommended">` + p.label("Recommandé") + "</span>")
+}
+
 func (p *panel) readerOption(name, value, current, label, hint string, recommended bool) {
 	p.WriteString(`<label class="raChoice"><input type="radio" name="` + name + `" value="` + value + `"`)
 	if current == value {
 		p.WriteString(" checked")
 	}
-	p.WriteString("><span><b>" + p.label(label) + "</b>")
+	p.WriteString("><span><b>" + p.label(label))
 	if recommended {
-		p.WriteString(`<span class="raBest">`)
-		p.glyph("Check", 14)
-		p.WriteString(p.label("Recommandé") + "</span>")
+		p.recommendationBadge()
 	}
-	p.WriteString("<small>" + p.label(hint) + "</small></span></label>")
+	p.WriteString("</b><small>" + p.label(hint) + "</small></span></label>")
 }
 
 func (p *panel) readerKinds(rules M) {

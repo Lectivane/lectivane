@@ -172,7 +172,7 @@ func (p *panel) sharingOptions(id string, c M) {
 		}
 		p.WriteString(" required><span><strong>" + p.label(mode.title))
 		if mode.key == "files" {
-			p.WriteString(` <span class="cmRecommended">` + p.label("Recommandé") + "</span>")
+			p.recommendationBadge()
 		}
 		p.WriteString("</strong><small>" + p.label(mode.hint) + "</small></span></label>")
 	}

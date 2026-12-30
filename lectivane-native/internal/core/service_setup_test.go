@@ -49,7 +49,7 @@ func TestServiceSetupSharing(t *testing.T) {
 		t.Fatal(err)
 	}
 	doc := str(call(t, a, "Alice", path, nil, 200), "html")
-	for _, want := range []string{"&lt;abc&gt;", "tous les lecteurs, locaux et importés", `name="scope" value="catalog" checked`, "Identifiant OPDS<input", "Mot de passe OPDS<input", `Télécharger directement <span class="cmRecommended">Recommandé</span>`, "Tous les comptes du serveur", "cliquez sur « Importer les lecteurs »", "n’importe aucun compte", `value="custom" selected`, `value="47" required`} {
+	for _, want := range []string{"&lt;abc&gt;", "tous les lecteurs, locaux et importés", `name="scope" value="catalog" checked`, "Identifiant OPDS<input", "Mot de passe OPDS<input", `Télécharger directement <span class="lvRecommended">Recommandé</span>`, "Tous les comptes du serveur", "cliquez sur « Importer les lecteurs »", "n’importe aucun compte", `value="custom" selected`, `value="47" required`} {
 		if !strings.Contains(doc, want) {
 			t.Errorf("delegated panel missing %s", want)
 		}

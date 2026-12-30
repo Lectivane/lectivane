@@ -18,6 +18,9 @@ func TestReaderProfileAndGroup(t *testing.T) {
 	const group = "reader-group"
 	call(t, a, "Local", group, M{"action": "list"}, 403)
 	list := call(t, a, "Alice", group, M{"action": "list"}, 200)
+	if html := str(list, "html"); strings.Count(html, `class="lvRecommended"`) != 1 || !strings.Contains(html, `Lecteur autonome <span class="lvRecommended">Recommandé</span>`) {
+		t.Fatal("expected a single recommendation on the autonomous reader profile")
+	}
 	if len(asList(list["entries"])) != 1 || !strings.Contains(str(list, "html"), `name="preserve" checked`) {
 		t.Fatal("wrong scope")
 	}

@@ -3126,6 +3126,15 @@ details[open] summary {
 .readerLogin [data-login-options] {border-top:1px solid var(--line);padding-top:12px}
 .readerLogin fieldset {border:0;min-width:0;margin:0;padding:0}
 .readerLogin legend {padding:0;font-weight:650}
+.lvRecommended {
+  display:inline-flex;align-items:center;gap:5px;max-width:100%;
+  padding:3px 9px;border-radius:999px;background:#ffdfbd;color:#792900;
+  font-size:12px;font-weight:700;line-height:1.4;vertical-align:middle;overflow-wrap:anywhere;
+}
+.lvRecommended::before {
+  content:"";flex:none;width:15px;height:14px;background:url("/assets/mark.svg") center/contain no-repeat;
+}
+:root[data-theme='dark'] .lvRecommended {background:#583014;color:#ffbd83}
 .loginChoice {display:flex;align-items:flex-start;gap:10px;margin-top:8px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer;background:var(--panel)}
 .loginChoice input[type="radio"] {flex:none;width:17px;height:17px;accent-color:var(--hot);margin:2px 0 0;cursor:pointer}
 .loginChoice:hover,.loginChoice:focus-within {border-color:var(--hot)}

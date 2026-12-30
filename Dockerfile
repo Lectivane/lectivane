@@ -8,8 +8,35 @@ COPY lectivane-native/ ./
 
 # Cible de vérification séparée. Le compilateur C reste hors de l’image livrée.
 FROM sources AS race
+# Répartir uniquement les gros paquets entre processus indépendants. Go conserve
+# les options de test, le détecteur de concurrence et le répertoire du paquet.
+COPY <<'SH' /tmp/race.sh
+set -eu
+workers=$(nproc)
+if [ "$workers" -gt 4 ]; then workers=4; fi
+if [ "$workers" -lt 2 ]; then exec "$@"; fi
+dir=$(mktemp -d)
+"$1" -test.list '^(Test|Example|Fuzz)' > "$dir/list"
+if [ "$(wc -l < "$dir/list")" -lt 100 ]; then exec "$@"; fi
+awk -v n="$workers" -v dir="$dir" '
+  !/^(Test|Example|Fuzz)/ { exit 1 }
+  { print > (dir "/batch-" (NR % n)) }
+' "$dir/list"
+cat "$dir"/batch-* | sort > "$dir/actual"
+sort "$dir/list" > "$dir/expected"
+cmp "$dir/actual" "$dir/expected"
+pids=""
+for batch in "$dir"/batch-*; do
+  names=$(awk '{printf "%s%s", (NR==1 ? "" : "|"), $0}' "$batch")
+  "$@" -test.run="^($names)$" &
+  pids="$pids $!"
+done
+status=0
+for pid in $pids; do wait "$pid" || status=1; done
+exit "$status"
+SH
 RUN apk add --no-cache 'build-base>=0.5-r4' && \
-    CGO_ENABLED=1 go test -mod=readonly -race -timeout=20m -count=1 -shuffle=on ./...
+    CGO_ENABLED=1 go test -mod=readonly -race -exec 'sh /tmp/race.sh' -timeout=30m -count=1 -shuffle=on ./...
 
 FROM sources AS build
 RUN test ! -e data-native && test ! -e downloads-native && test ! -e .env && \
