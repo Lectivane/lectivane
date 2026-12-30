@@ -15,8 +15,11 @@ func accountCenter(lang string, id int64, owner bool, fields M) M {
 	sections := []accountPane{
 		{"home", "Vue d’ensemble", "LayoutGrid", ""},
 		{"profile", "Compte et rôle", "UserRound", str(fields, "profile")},
-		{"requests", "Demandes", "BookOpen", str(fields, "html")},
 	}
+	if fields["sharing"] != nil {
+		sections = append(sections, accountPane{"access", "Accès aux livres", "LibraryBig", str(fields, "sharing")})
+	}
+	sections = append(sections, accountPane{"requests", "Demandes", "BookOpen", str(fields, "torrent") + str(fields, "html")})
 	grant := owner && fields["deposit"] != nil
 	admin := owner && fields["administration"] != nil
 	if grant {
@@ -53,7 +56,7 @@ func accountCenter(lang string, id int64, owner bool, fields M) M {
 		rows, _ = fields["libraryRows"].([]M)
 		out["libraryRows"] = rows
 	}
-	p.accountScenarios(id, owner, grant, rows)
+	p.accountScenarios(id, owner, grant, rows, fields)
 	p.WriteString(`<section data-pane="review" hidden><h3 tabindex="-1">` + p.label("Vérifier les modifications") + `</h3><div class="acDiff"></div></section><section data-pane="discard" hidden><h3 tabindex="-1">` + p.label("Abandonner les modifications ?") + "</h3>")
 	p.paragraph("Les modifications de toutes les rubriques seront perdues.")
 	p.WriteString(`</section></div></div><footer class="acBar"><span role="status"></span><button type="button" class="btn" data-cancel></button><button type="button" class="btn primary" data-next></button></footer>`)
@@ -73,7 +76,7 @@ func (p *panel) accountShortcuts(sections []accountPane) {
 	p.WriteString("</div>")
 }
 
-func (p *panel) accountScenarios(id int64, owner, grant bool, rows []M) {
+func (p *panel) accountScenarios(id int64, owner, grant bool, rows []M, fields M) {
 	p.WriteString(`<section data-pane="test" hidden><h3 tabindex="-1">` + p.label("Tester les droits") + "</h3>")
 	p.note("Aperçu des réglages en cours. Les quotas et la disponibilité des sources restent à vérifier. Aucun transfert ne sera lancé.")
 	p.WriteString(`<label class="field">` + p.label("Action à tester") + `<select name="scenario">`)
@@ -82,6 +85,17 @@ func (p *panel) accountScenarios(id int64, owner, grant bool, rows []M) {
 	}
 	for _, kind := range []formOption{{"book", "Livre"}, {"audio", "Livre audio"}, {"manga", "Manga"}, {"bd", "BD"}} {
 		option(kind.value, p.label("Demande")+" · "+p.label(kind.label))
+	}
+	libraries, _ := fields["sharedLibraries"].([]M)
+	if len(libraries) > 0 {
+		for _, k := range sharedKinds {
+			option("shared-"+k.value, p.label("Accès aux livres")+" · "+p.label(k.label))
+		}
+	}
+	if fields["torrent"] != nil {
+		for _, k := range sharedKinds {
+			option("torrent-"+k.value, p.label("Téléchargement par torrent")+" · "+p.label(k.label))
+		}
 	}
 	option("shelf", p.label("Étagère personnelle"))
 	for _, lib := range rows {
@@ -95,6 +109,9 @@ func (p *panel) accountScenarios(id int64, owner, grant bool, rows []M) {
 		}
 	}
 	p.WriteString(`</select></label><div class="acResult" role="status"></div>`)
+	if len(libraries) > 0 {
+		p.sharingPreview(libraries)
+	}
 	if owner {
 		p.WriteString(`<div class="acSeparate">`)
 		p.button("simulate", "Simuler un parcours", "ArrowRight", `data-id="`+text(id)+`"`)

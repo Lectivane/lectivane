@@ -5,6 +5,7 @@ import {accountRole, avatar, esc, icon, policyPayload,
 const categories = {book:tr('Livre'), audio:tr('Livre audio'), manga:tr('Manga'), bd:tr('BD')};
 const modes = {request:tr('À valider'), auto:tr('Automatique'), deny:tr('Bloqué')};
 const names = {
+  access: [tr('Accès aux livres'),'LibraryBig'],
   home: [tr('Vue d’ensemble'),'LayoutGrid'], profile: [tr('Compte et rôle'),'UserRound'],
   requests: [tr('Demandes'),'BookOpen'], deposit: [tr('Dépôt dans Lectivane'),'BookPlus'],
   libraries: [tr('Bibliothèques'),'Library'], admin: [tr('Administration'),'ShieldCheck'],
@@ -12,6 +13,8 @@ const names = {
   discard: [tr('Abandonner les modifications ?'),'CircleAlert'],
 };
 const labels = {
+  sharing:tr('Bibliothèques partagées'), mode:tr('Téléchargement par torrent'),
+  sharedBook:tr('Livres numériques'), sharedAudio:tr('Livres audio'), sharedManga:tr('Mangas'), sharedBd:tr('Bandes dessinées'),
   ...categories, ...sourceLabel, enabled:tr('Compte actif'), shelf:tr('Étagère personnelle'),
   language:tr('Langue à privilégier'), daily:tr('Demandes sur 24 h'), delivery:tr('Copies autorisées'),
   distantResults:tr('Résultats écartés'), quota:tr('Nombre maximal de serveurs'),
@@ -31,7 +34,9 @@ export function accountContext(s,id,summary=s.activeAccount) {
   const admin=!scoped && !self && c?.admins?.find(a=>a.id===id);
   const grant=!scoped && !self && !!s.deposits?.grants;
   const libraries=admin ? c.servers.filter(lib=>lib.manager===id && lib.provider!=='plex') : [];
-  const sections=['home','profile','requests'];
+  const sections=['home','profile'];
+  if(!admin && !self && !u.oidcManaged && !u.directoryRole)sections.push('access');
+  sections.push('requests');
   if (grant) sections.push('deposit');
   if (admin) sections.push('libraries','admin');
   const role=accountRole(u);
@@ -70,6 +75,13 @@ function snapshot(root,ctx) {
   const form=name=>root.querySelector('[data-form="'+name+'"]');
   const policy=policyPayload(Object.fromEntries(new FormData(form('policy'))));
   const result={policy};
+  const sharing=root.querySelector('[name=sharing]:checked');
+  if(sharing) {
+    policy.sharing=sharing.value;
+    for(const el of root.querySelectorAll('.raKinds input')) policy[el.name]=el.checked;
+  }
+  const route=root.querySelector('[data-torrent-route]')?.dataset;
+  if(route)result.torrentAccess={mode:root.querySelector('[name=readerTorrent]:checked').value,manager:Number(route.torrentRoute),revision:Number(route.revision)};
   const enabled=root.querySelector('[name=enabled]');
   if (enabled) result.enabled={enabled:enabled.checked};
   const grant=form('deposit-grant');
@@ -92,6 +104,7 @@ function overview(ctx,d) {
   const blocked=Object.keys(categories).filter(k=>p[k]==='deny').map(k=>categories[k]);
   const permitted=Object.keys(categories).filter(k=>p[k]!=='deny').map(k=>categories[k]);
   const info={
+    access:p.sharing==='catalog'?tr('Consultation seule'):tr('Selon la bibliothèque'),
     profile:[role,p.shelf?tr('Étagère activée'):tr('Étagère désactivée')].join(' · '),
     requests:[permitted.join(', '),blocked.length?tr('Bloqué')+' · '+blocked.join(', '):''].filter(Boolean).join('   /   '),
     deposit:formats(Object.keys(d.extensions||{}).filter(k=>d.extensions[k])),
@@ -104,6 +117,8 @@ function overview(ctx,d) {
 
 function review(root,ctx,changes) {
   const value=(key,v)=>{
+    if(key==='sharing')return v==='catalog'?tr('Consultation seule'):tr('Selon la bibliothèque');
+    if(key==='mode')return v==='auto'?tr('Automatique si le livre correspond'):v==='deny'?tr('Désactivé'):tr('À valider');
     if (typeof v==='boolean') return v?tr('Oui'):tr('Non');
     if (Object.hasOwn(categories,key)) return modes[v];
     if (Object.hasOwn(sourceLabel,key)) return v==='deny'?tr('Bloqué'):tr('Autorisée');
@@ -128,6 +143,18 @@ function review(root,ctx,changes) {
 
 export function previewRight(d,scenario,depositKinds={}) {
   if (d.enabled?.enabled===false) return [false,tr('Compte désactivé'),'profile'];
+  if (scenario.startsWith('shared-')) {
+    const kind=scenario.slice(7);
+    if(d.policy[kind]==='deny')return [false,tr('Catégorie bloquée'),'requests'];
+    const allowed=d.policy.sharing!=='catalog' && d.policy['shared'+kind[0].toUpperCase()+kind.slice(1)]!==false;
+    return [allowed,allowed?tr('Selon la bibliothèque'):tr('Consultation seule'),'access'];
+  }
+  if (scenario.startsWith('torrent-')) {
+    if(d.policy[scenario.slice(8)]==='deny')return [false,tr('Catégorie bloquée'),'requests'];
+    const mode=d.torrentAccess?.mode;
+    return [mode!=='deny',mode==='deny'?tr('Aucun torrent pour ce lecteur.'):mode==='auto'?
+      tr('Une seule édition fiable peut démarrer dans les limites du groupe. En cas de doute, vous validez.'):tr('Vous choisissez le fichier pour chaque demande.'),'requests'];
+  }
   if (scenario==='shelf') return [d.policy.shelf,d.policy.shelf?tr('Étagère activée'):tr('Étagère désactivée'),'profile'];
   if (scenario.startsWith('lib-')) {
     const enabled=d.libraries[scenario.slice(4)];
@@ -171,6 +198,7 @@ export function openAccountCenter(state,id,initial,fields,{api,openDialog,modal,
   identity.querySelector('.acStatus').before(source);
   const form=find('[data-form=policy]');
   form.id='acPolicy';
+  if(find('[data-torrent-route]')) form.querySelector('.fileSources').hidden=true;
   updatePolicy(form);
   const shelf=form.elements.shelf;
   shelf.setAttribute('form',form.id);
@@ -197,10 +225,28 @@ export function openAccountCenter(state,id,initial,fields,{api,openDialog,modal,
     }
     if (active==='review') find('.acDiff').innerHTML=review(root,ctx,changes);
     if (active==='test') {
-      const [ok,msg,pane]=previewRight(draft,find('[name=scenario]').value,fields.depositKinds);
+      const scenario=find('[name=scenario]').value;
+      const [ok,msg,pane]=previewRight(draft,scenario,fields.depositKinds);
+      const table=find('.raPreview');
+      if(table){
+        table.hidden=!scenario.startsWith('shared-');
+        if(!table.hidden)for(const row of table.children){
+          const label=row.querySelector('strong'), detail=row.querySelector('small');
+          label.dataset.original??=label.textContent;
+          detail.dataset.original??=detail.textContent;
+          row.classList.toggle('restricted',!ok);
+          label.textContent=ok?label.dataset.original:tr('Fiches seules');
+          detail.textContent=ok?detail.dataset.original:msg;
+        }
+      }
       find('.acResult').innerHTML=`<b>${icon(ok?'CircleCheck':'Lock',18)}${ok?tr('Autorisé'):tr('Bloqué')}</b>
         <p>${esc(msg)}</p>${link(pane)}`;
       find('.acResult').classList.toggle('allowed',ok);
+      if(scenario.startsWith('torrent-')){
+        const note=document.createElement('small');
+        note.textContent=(ok?tr('Si le tome est incertain, la demande attend votre validation.')+' ':'')+tr('Aucune recherche réelle dans Prowlarr.');
+        find('.acResult p').after(note);
+      }
     }
     for (const action of root.querySelectorAll('.acSeparate button')) action.disabled=dirty;
     for (const text of root.querySelectorAll('.acSeparate small')) text.hidden=!dirty;
@@ -216,6 +262,8 @@ export function openAccountCenter(state,id,initial,fields,{api,openDialog,modal,
     if (busy) return;
     if (!find('[data-pane="'+key+'"]')) key='home';
     if (!['review','discard'].includes(active)) back=active||'home';
+    if(key==='test' && active==='access')find('[name=scenario]').value='shared-book';
+    if(key==='test' && active==='requests' && find('[data-torrent-route]'))find('[name=scenario]').value='torrent-book';
     active=key;
     for (const pane of root.querySelectorAll('[data-pane]')) pane.hidden=pane.dataset.pane!==key;
     for (const b of modal.querySelectorAll('.acNav button,.acTest')) {

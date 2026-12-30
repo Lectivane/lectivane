@@ -119,6 +119,14 @@ func allowTransfer(tx *sql.Tx, r, o M, auto bool) error {
 	if !active || rules[source] == "deny" || permission(rules, requestKind(r)) == "deny" {
 		return forbidden
 	}
+	if key := str(o, "delegatedGrant"); key != "" {
+		kind, _ := transferKind(r, o, rules, "")
+		if !route.autoReader() || key != route.grant || key != str(decode(r["options"]), "delegatedGrant") || source != "torrent" || o["provider"] != "prowlarr" || number(o["size"]) <= 0 || kind == "review" || kind != requestKind(r) {
+			return forbidden
+		}
+		// The separate grant is specific to this source and category.
+		auto = false
+	}
 	if err := authorizeKind(tx, r, o, rules, auto || yes(o["readerAuto"])); err != nil {
 		return err
 	}

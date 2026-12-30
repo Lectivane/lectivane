@@ -340,6 +340,8 @@ func (a *App) extra(w http.ResponseWriter, r *http.Request) {
 			res, e = a.koboAction(ctx, u, op, b)
 		case "account-rights":
 			e = a.updateAccountRights(ctx, u, b)
+		case "reader-group":
+			res, e = a.readerGroup(ctx, u, b)
 		case "deposits/grant":
 			e = a.grantDeposits(ctx, u, b)
 		case "deposits/confirm":

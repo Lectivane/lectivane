@@ -32,7 +32,7 @@ func TestDirectoryFormsScope(t *testing.T) {
 		t.Fatal("unexpected preview or private data")
 	}
 	body := str(list, "html")
-	if !strings.Contains(body, "1 compte à importer") || !strings.Contains(body, "Sélectionner les comptes visibles") || strings.Contains(body, "checked") || !strings.Contains(body, `type="submit" class="btn primary" disabled`) {
+	if !strings.Contains(body, "1 compte à importer") || !strings.Contains(body, "Sélectionner les comptes visibles") || strings.Contains(body, `name="allReaders" checked`) || strings.Contains(body, `name="readerKey"`) || !strings.Contains(body, `name="importProfile" value="library" checked`) || !strings.Contains(body, `type="submit" class="btn primary" disabled`) {
 		t.Fatal("selection must be explicit")
 	}
 	if err := a.exec(t.Context(), "INSERT INTO manager_links(server,manager,base,subject,login) VALUES(?,2,?,'10','Lou')", id, server.URL); err != nil {

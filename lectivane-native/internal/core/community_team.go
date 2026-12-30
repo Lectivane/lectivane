@@ -79,6 +79,9 @@ func (v communityView) team() string {
 		p.paragraph("Vous gérez ici les lecteurs importés de vos bibliothèques et les lecteurs locaux que vous avez acceptés.")
 		p.WriteString("</div>")
 		p.readerFilter(readers)
+		if len(readers) > 0 {
+			p.button("readerGroup", "Gestion groupée", "Users", "")
+		}
 		p.WriteString("</section>")
 		if reviews := viewRows(v.c, "reviews"); len(reviews) != 0 {
 			p.teamReviews(reviews, viewRows(v.root, "requests"))

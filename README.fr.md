@@ -65,6 +65,8 @@ En mode communautaire, le propriétaire traite les demandes externes par défaut
 
 **Vous utilisez un client de téléchargement séparé ?** Pour que Lectivane retrouve les fichiers terminés, indiquez dans `INCOMING_VOLUME` le chemin du dossier de fin de téléchargement sur l’hôte Docker. Compose le monte en lecture seule dans `/incoming`. Utilisez uniquement des contenus que vous êtes autorisé à télécharger et à partager.
 
+Chaque bibliothèque choisit les fichiers accessibles. Le propriétaire et les administrateurs peuvent simuler les droits par catégorie, mémoriser un profil d’import et modifier plusieurs lecteurs à la fois. Les nouvelles demandes par torrent restent à valider par défaut. Avec l’accord du propriétaire, le responsable peut autoriser un lecteur à lancer automatiquement un téléchargement si une seule édition fiable correspond.
+
 ## Installer avec Docker
 
 Choisissez **une seule méthode** dans un nouveau dossier. L’image Linux AMD64 réunit le serveur Go, l’interface web et SQLite. Vous pouvez commencer avec vos propres livres. Les clients de téléchargement sont facultatifs.
@@ -87,12 +89,12 @@ Dans un terminal Linux ou macOS, conservez `.env` et les deux volumes nommés. P
 
 ```sh
 touch .env
-docker pull ghcr.io/lectivane/lectivane:1.5.2-go.1
+docker pull ghcr.io/lectivane/lectivane:1.5.3-go.1
 docker run -d --name lectivane --init --restart unless-stopped --stop-timeout 25 \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
   --env-file .env -p 127.0.0.1:8792:8792 \
   -v lectivane_data:/data -v lectivane_downloads:/downloads \
-  ghcr.io/lectivane/lectivane:1.5.2-go.1
+  ghcr.io/lectivane/lectivane:1.5.3-go.1
 docker ps --filter name=lectivane
 ```
 

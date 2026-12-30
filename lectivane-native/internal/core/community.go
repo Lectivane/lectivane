@@ -238,9 +238,9 @@ func (a *App) manages(ctx context.Context, u user, id string) bool {
 	return a.db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM community_servers WHERE id=? AND retired=0 AND approved=1 AND (?=1 OR manager=?))", id, u.Admin, u.ID).Scan(&ok) == nil && ok && (u.Admin == 1 || u.Role == "manager")
 }
 
-const scopedReaders = ` FROM users u LEFT JOIN library_accounts l ON l.user_id=u.id LEFT JOIN community_servers s ON s.id=l.provider AND s.retired=0
- WHERE u.id>0 AND u.admin=0 AND u.id NOT IN(SELECT user_id FROM community_managers UNION SELECT user_id FROM oidc_identities WHERE managed=1)
- AND u.id IN(SELECT uid FROM acquisition_access WHERE sponsor=?)`
+const allReaders = ` FROM users u LEFT JOIN library_accounts l ON l.user_id=u.id LEFT JOIN community_servers s ON s.id=l.provider AND s.retired=0
+ WHERE u.id>0 AND u.admin=0 AND u.id NOT IN(SELECT user_id FROM community_managers UNION SELECT user_id FROM oidc_identities WHERE managed=1)`
+const scopedReaders = allReaders + ` AND u.id IN(SELECT uid FROM acquisition_access WHERE sponsor=?)`
 
 func (a *App) manageReader(ctx context.Context, u user, b M) error {
 	id := number(b["user"])

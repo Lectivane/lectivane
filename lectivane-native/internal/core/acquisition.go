@@ -14,6 +14,8 @@ type downloadScope struct {
 	manager, revision     int64
 	indexer, clientConfig M
 	active, requestOnly   bool
+	grant                 string
+	mayDelegate           bool
 }
 
 type accessReader interface {
@@ -25,8 +27,10 @@ func loadAccess(ctx context.Context, db accessReader, uid int64) downloadScope {
 	var indexer, client string
 	err := db.QueryRowContext(ctx, `SELECT a.responsible,coalesce(m.revision,0),coalesce(m.prowlarr,'{}'),
  coalesce(m.torrent,'{}'),a.responsible=0 OR coalesce(m.state='active',0),
- a.owner IS NOT NULL AND a.uid<>a.owner AND a.uid<>a.responsible
- FROM acquisition_access a LEFT JOIN manager_resources m ON m.manager=a.responsible WHERE a.uid=?`, uid).Scan(&p.manager, &p.revision, &indexer, &client, &p.active, &p.requestOnly)
+ a.owner IS NOT NULL AND a.uid<>a.owner AND a.uid<>a.responsible,coalesce(x.grant_key,''),coalesce(m.reader_auto,0)
+ FROM acquisition_access a LEFT JOIN manager_resources m ON m.manager=a.responsible
+ LEFT JOIN reader_automation x ON x.user_id=a.uid AND x.manager=m.manager AND x.revision=m.revision AND m.reader_auto=1 AND m.state='active'
+ WHERE a.uid=?`, uid).Scan(&p.manager, &p.revision, &indexer, &client, &p.active, &p.requestOnly, &p.grant, &p.mayDelegate)
 	if err != nil {
 		return downloadScope{manager: -1, requestOnly: true}
 	}

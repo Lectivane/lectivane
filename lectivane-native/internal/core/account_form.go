@@ -25,6 +25,23 @@ func (a *App) accountForm(ctx context.Context, u user, id int64) (M, error) {
 	profile := panel{lang: p.lang}
 	profile.accountProfile(person, u.ID == id, !owner)
 	out := M{"html": p.String(), "requestOnly": manual, "profile": profile.String()}
+	if str(person, "directoryRole") == "" && !yes(person["oidcManaged"]) {
+		libraries, e := a.readerLibraries(ctx)
+		if e != nil {
+			return nil, e
+		}
+		access := panel{lang: p.lang}
+		access.readerSharing(rules)
+		out["sharing"], out["sharedLibraries"] = access.String(), libraries
+		if !owner {
+			route := a.access(ctx, id)
+			if route.manager == u.ID && route.privateReader() {
+				torrent := panel{lang: p.lang}
+				torrent.readerTorrent(route, rules)
+				out["torrent"] = torrent.String()
+			}
+		}
+	}
 	if owner {
 		out["account"] = accountSummary(person)
 	}
@@ -73,7 +90,7 @@ func (p *panel) approvals(rules M, manual, creating bool) {
 		p.WriteString("</div></fieldset>")
 	}
 	if manual {
-		p.note("Ce compte peut demander les formats autorisés. Seul le responsable choisit le fichier et lance le téléchargement.")
+		p.note("Le lecteur peut demander les formats autorisés. La sélection du fichier dépend des droits du groupe.")
 	} else {
 		p.note("Chaque type a sa propre autorisation. En mode automatique, seuls les fichiers fiables sont téléchargés. Un type bloqué reste visible dans le catalogue.")
 	}

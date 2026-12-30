@@ -94,6 +94,11 @@ func (a *App) resourceForm(ctx context.Context, u user, op, id string, p *panel)
 		p.volumeCap(g, "maxMB", maxGroupMB)
 		p.WriteString("</div>")
 		p.paragraph("Les limites portent sur les 24 dernières heures. Une baisse réduit aussi les réglages du groupe. Une hausse permet à l’administrateur de les augmenter.")
+		if yes(g["delegated"]) && g["state"] == "active" {
+			p.servicePair(decode(g["torrent"]))
+			p.check("readerAuto", "Autoriser cet administrateur à activer les téléchargements automatiques", yes(g["readerAuto"]))
+			p.note("Chaque lecteur doit ensuite être autorisé individuellement. Retirer cet accord rétablit la validation manuelle.")
+		}
 	case "delegate", "centralize":
 		p.WriteString("<h3>" + html.EscapeString(str(g, "name")) + "</h3>")
 		if op == "delegate" {

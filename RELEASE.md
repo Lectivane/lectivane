@@ -1,19 +1,16 @@
-# Lectivane 1.5.2-go.1
+# Lectivane 1.5.3-go.1
 
-This release reduces the work Lectivane does when many readers use the same library. You can move between requests, books and series without reloading lists that have stayed the same.
+Readers can download shared files where the library allows it. Owners and administrators can preview access by category, save an import profile and edit readers in groups. New torrent requests need approval by default. An owner may allow a manager to opt in individual readers for a single reliable match using the manager’s own services.
 
 ## What changed
 
-- **Personal updates.** When you change your shelf, favourites or reading progress, Lectivane refreshes your other devices. Changes to the shared catalogue still reach everyone connected.
-- **Library and series.** Readers opening the same catalogue can share the work of matching volumes. Private books and favourites stay separate. The home page reuses unchanged sections.
-- **Administration.** Requests, imports, notifications and reader lists load in smaller groups. You can search the whole reader directory and keep an account open while the dashboard refreshes.
-- **Reading.** The Kobo shelf displays 12 books at a time. Sync still includes all selected EPUBs. The browser reader and your book files are unchanged.
-- **Server.** Go now handles more of the checks for deliveries and permissions. SQLite reuses up to six read connections between bursts. Personal settings are read together and permissions are checked again on every refresh.
-- **Connectors.** The Comic Vine metadata connector now has its own icon. See the [third-party notices](https://github.com/Lectivane/lectivane/blob/v1.5.2-go.1/THIRD_PARTY_NOTICES.md).
+- **Shared libraries.** Preview direct access, seven-day access after approval and catalogue-only access. Apply a profile to selected readers and keep individual restrictions by default.
+- **Private downloads.** The owner enables automatic selection for an approved group. Its manager grants access to specific readers. Prowlarr searches and torrent credentials remain private. Ambiguous editions and unavailable services require manual review. Withdrawing permission returns unclaimed jobs to the manager.
+- **Existing accounts.** No new automatic permission is granted by the upgrade. Existing requests keep their current status.
 
-## Upgrading from 1.5.1-go.1
+## Upgrading from 1.5.2-go.1
 
-Back up your data and downloads, Compose file and environment settings before upgrading. Keep the same mounts and Compose project name. This update adds no database migrations. Update the server and its embedded interface together, then reload any open browser tabs. To roll back, restore the previous image and its matching backup.
+Back up the data, downloads and configuration before starting the new server. SQLite migration 057 adds import profiles and opt-in permissions. Keep the same mounts and Compose project name. Refresh open tabs after upgrading. To roll back, restore the previous image and its matching data backup.
 
 ## Core features
 
@@ -35,7 +32,7 @@ For offline use, download all five assets listed in `SHA256SUMS` and the checksu
 
 ```sh
 sha256sum --check SHA256SUMS
-docker load -i lectivane-1.5.2-go.1-linux-amd64.tar.gz
+docker load -i lectivane-1.5.3-go.1-linux-amd64.tar.gz
 docker compose -f compose.ghcr.yaml up -d --pull never --wait
 ```
 
@@ -45,12 +42,12 @@ Use a new directory in a POSIX shell. Pull the versioned image first, or load th
 
 ```sh
 touch .env
-docker pull ghcr.io/lectivane/lectivane:1.5.2-go.1
+docker pull ghcr.io/lectivane/lectivane:1.5.3-go.1
 docker run -d --name lectivane --init --restart unless-stopped --stop-timeout 25 \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
   --env-file .env -p 127.0.0.1:8792:8792 \
   -v lectivane_data:/data -v lectivane_downloads:/downloads \
-  ghcr.io/lectivane/lectivane:1.5.2-go.1
+  ghcr.io/lectivane/lectivane:1.5.3-go.1
 docker ps --filter name=lectivane
 ```
 
@@ -58,6 +55,6 @@ docker ps --filter name=lectivane
 
 Open [localhost:8792](http://localhost:8792/) on the host. Create the first local administrator **before** setting `LECTIVANE_OWNER` to that login in `.env`. Apply the setting with the same Compose command or recreate your standalone container with `docker stop lectivane && docker rm lectivane` and the same `docker run` command. Sign in again to upload books. Before upgrading, stop the service and back up the volumes, configuration and any custom mounts.
 
-[Docker without Compose and setup instructions](https://github.com/Lectivane/lectivane/blob/v1.5.2-go.1/README.md) · [Guide en français](https://github.com/Lectivane/lectivane/blob/v1.5.2-go.1/README.fr.md)
+[Docker without Compose and setup instructions](https://github.com/Lectivane/lectivane/blob/v1.5.3-go.1/README.md) · [Guide en français](https://github.com/Lectivane/lectivane/blob/v1.5.3-go.1/README.fr.md)
 
 The image is built from the public sources and includes the AGPL-3.0-only licence and attribution notices. The source ZIP is attached. No personal data, library files, or third-party download clients are bundled.

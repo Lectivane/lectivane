@@ -45,7 +45,7 @@ import { buildHoldings, pendingLookup, availabilityBadge, libraryOrigins, librar
 import { closeReading, renderReadings } from './reading.js';
 import { koboClick, renderKobo } from './kobo.js';
 import { readerActions, shelfBooks, shelfFilters } from './shelf.js';
-import { userDirectory, directoryLogos, bindSelection } from './account-import.js';
+import { userDirectory, directoryLogos, bindSelection, readerProfile, openReaderGroup } from './account-import.js';
 import {showDeposits} from './deposits.js';
 import { updateServicesForm } from './spaces.js';
 import { returnFromPlex } from './plex.js';
@@ -2262,6 +2262,8 @@ async function click(el) {
       toast(remove ? tr('Mention retirée dans Lectivane · Aucun fichier supprimé') : tr('Bibliothèque mise à jour'));
       break;
     }
+    case 'readerGroup':
+      return openReaderGroup({api,modal,openDialog,refresh,report,toast});
     case 'importReaders':
       return adminForm('directory',tr('Importer des utilisateurs'),true,null,{service:'',params:['list'],setup:()=>directoryLogos(modal)});
     case 'librariesForReaders':
@@ -2835,7 +2837,7 @@ async function submitForm(form, submitter) {
     case 'confirmReaders': {
       const version=dialogVersion;
       const keys=new FormData(form).getAll('readerKey');
-      const {added,existing}=await api('account-import/confirm',{token:form.dataset.token,keys});
+      const {added,existing}=await api('account-import/confirm',{token:form.dataset.token,keys,profile:readerProfile(form)});
       const showImported = modal.open && version===dialogVersion;
       if(showImported) modal.close();
       await refresh();

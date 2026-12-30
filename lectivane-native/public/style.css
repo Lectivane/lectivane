@@ -1984,7 +1984,8 @@ form:not(#searchbar, .line, .rqSearch),
   font-weight: 600;
   min-width: 0;
 }
-input:not([type='checkbox'], [type='search'], .loginChoice input),
+input:not([type='checkbox'], [type='radio'], [type='search'], .loginChoice input),
+.raGroup input[type='search'],
 [data-form='volumeLookup'] input[type='search'],
 textarea,
 select {

@@ -105,7 +105,7 @@ type libraryAsset struct {
 }
 
 func (a *App) availableFiles(ctx context.Context, u user, origin, id, format string) ([]libraryAsset, error) {
-	rules := obj(a.policy(u.ID)["rules"])
+	rules := a.libraryRules(ctx, u.ID)
 	if u.ID == 0 || !among(format, "book", "audio") || id == "" || len(id) > 500 || format == "audio" && permission(rules, "audio") == "deny" || format == "book" && !anyPrintAllowed(rules) {
 		return nil, forbidden
 	}
@@ -193,7 +193,7 @@ func (a *App) libraryOptions(ctx context.Context, u user, origin, id, format str
 	if len(items) == 0 && namedServer(origin) {
 		c := a.config(origin)
 		if enabled(c, origin) && yes(c["askFiles"]) {
-			if found, err := a.remoteCandidates(ctx, origin, id, format, c, obj(a.policy(u.ID)["rules"])); err == nil && len(found) > 0 {
+			if found, err := a.remoteCandidates(ctx, origin, id, format, c, a.libraryRules(ctx, u.ID)); err == nil && len(found) > 0 {
 				m["access"] = first(a.fileGrant(ctx, u.ID, origin, id, format), "ask")
 			}
 		}
@@ -420,7 +420,7 @@ func (a *App) sendLibraryFile(ctx context.Context, w http.ResponseWriter, r *htt
 	if err = a.db.QueryRowContext(ctx, "SELECT enabled,admin FROM users WHERE id=?", u.ID).Scan(&active, &admin); err != nil || active != 1 || admin != u.Admin {
 		return false, forbidden
 	}
-	if !allowLibraryFile(obj(a.policy(u.ID)["rules"]), a.config("classification"), str(b, "format"), file.row, file.ext) {
+	if !allowLibraryFile(a.libraryRules(ctx, u.ID), a.config("classification"), str(b, "format"), file.row, file.ext) {
 		return false, forbidden
 	}
 	book := a.displayEdition(ctx, decode(file.row["data"]), str(b, "origin"), str(b, "id"), str(b, "format"))

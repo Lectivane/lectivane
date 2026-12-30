@@ -192,6 +192,9 @@ func (p *panel) directorySelection(id string, c M, token string, entries []M, sk
 	} else if !yes(c["plex"]) {
 		p.paragraph("Aucun utilisateur disponible.")
 	}
+	if available > 0 {
+		p.profileChoices(obj(c["readerProfile"]), true)
+	}
 	p.WriteString(`<div class="directoryFooter">`)
 	if !yes(c["plex"]) {
 		p.button("loadReaders", "Retour", "ArrowLeft", `data-id="`+html.EscapeString(id)+`"`)

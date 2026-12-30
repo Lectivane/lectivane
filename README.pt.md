@@ -65,6 +65,8 @@ No modo comunitário, o proprietário trata dos pedidos externos por predefiniç
 
 **Usa um cliente de transferências separado?** Indique em `INCOMING_VOLUME` o caminho da pasta de transferências concluídas no computador que aloja o Docker. O Compose monta a pasta em modo só de leitura em `/incoming`. Transfira e partilhe apenas conteúdos para os quais tem autorização.
 
+Cada biblioteca decide que ficheiros partilha. O proprietário e os administradores podem simular permissões por categoria, guardar um perfil de importação e editar vários leitores de uma vez. Por predefinição, os pedidos por torrent exigem aprovação. Com a autorização do proprietário, o responsável pode permitir a um leitor iniciar a transferência quando existe uma única correspondência fiável.
+
 ## Instalação com Docker
 
 Escolha **um único método** numa pasta nova. A imagem para Linux AMD64 inclui o servidor Go, a interface web e SQLite. Pode começar com os seus livros. Os clientes de transferências são opcionais.
@@ -87,12 +89,12 @@ Num terminal POSIX, conserve `.env` e os dois volumes com nome. Se utilizar um c
 
 ```sh
 touch .env
-docker pull ghcr.io/lectivane/lectivane:1.5.2-go.1
+docker pull ghcr.io/lectivane/lectivane:1.5.3-go.1
 docker run -d --name lectivane --init --restart unless-stopped --stop-timeout 25 \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
   --env-file .env -p 127.0.0.1:8792:8792 \
   -v lectivane_data:/data -v lectivane_downloads:/downloads \
-  ghcr.io/lectivane/lectivane:1.5.2-go.1
+  ghcr.io/lectivane/lectivane:1.5.3-go.1
 docker ps --filter name=lectivane
 ```
 

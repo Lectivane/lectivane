@@ -11,11 +11,12 @@ import (
 // Only the fields shown in the review are submitted. Role changes and password
 // resets keep their own confirmation and authentication flows.
 type accountChanges struct {
-	User       int64     `json:"user"`
-	Enabled    *bool     `json:"enabled"`
-	Policy     M         `json:"policy"`
-	Extensions *[]string `json:"extensions"`
-	Recipient  *struct {
+	User          int64              `json:"user"`
+	Enabled       *bool              `json:"enabled"`
+	Policy        M                  `json:"policy"`
+	TorrentAccess *torrentPermission `json:"torrentAccess"`
+	Extensions    *[]string          `json:"extensions"`
+	Recipient     *struct {
 		Address   string `json:"address"`
 		Device    string `json:"device"`
 		Automatic bool   `json:"automatic"`
@@ -87,6 +88,21 @@ func (a *App) updateAccountRights(ctx context.Context, u user, b M) error {
 			}
 			if err := a.serverAccessTx(tx, u, M{"id": lib.ID, "manager": id, "revision": revision}, M{"manager": id, "revision": lib.Revision, "receive": *lib.Receive}); err != nil {
 				return err
+			}
+		}
+		if c.TorrentAccess != nil {
+			if owner || c.Enabled != nil && !*c.Enabled && c.TorrentAccess.Mode == "auto" {
+				return forbidden
+			}
+			if err := setReaderTorrent(tx, u, id, c.TorrentAccess); err != nil {
+				return err
+			}
+			if c.Policy == nil {
+				c.Policy = M{}
+			}
+			c.Policy["torrent"] = "request"
+			if c.TorrentAccess.Mode == "deny" {
+				c.Policy["torrent"] = "deny"
 			}
 		}
 		if c.Policy != nil {

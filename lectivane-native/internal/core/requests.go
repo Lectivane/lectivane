@@ -150,7 +150,8 @@ func changeCheckedBookTx(tx *sql.Tx, u user, op string, in input, checkedVolume 
 		return err
 	}
 	status := "pending"
-	if mode == "auto" && route.active && !route.requestOnly {
+	delegated := route.autoReader() && policy["torrent"] != "deny" && category != "review"
+	if delegated || mode == "auto" && route.active && !route.requestOnly {
 		status = "waiting"
 	}
 	if in.Choice != nil {
@@ -218,6 +219,11 @@ func changeCheckedBookTx(tx *sql.Tx, u user, op string, in input, checkedVolume 
 		}
 	}
 	if status == "waiting" {
+		if delegated {
+			if _, err = tx.Exec("UPDATE requests SET options=? WHERE id=?", encoded(M{"delegatedGrant": route.grant}), id); err != nil {
+				return err
+			}
+		}
 		if _, err = tx.Exec("INSERT INTO autoselect(request_id,phase) VALUES(?,'searching')", id); err != nil {
 			return err
 		}

@@ -11,6 +11,7 @@ import (
 // Each preview is bound to the admin, the provider and its current Web server.
 // Only indices into the server-side snapshot can be confirmed by the client.
 type directoryPreview struct {
+	profile               M
 	provider, base, token string
 	until                 int64
 	readers               []directoryReader
@@ -27,7 +28,7 @@ type directoryHints struct {
 
 // Both admission paths use this transaction. Matching by email or local
 // username would let one provider take over an unrelated reader's account.
-func createLibraryReader(tx *sql.Tx, id, base, subject, login string) (int64, error) {
+func createLibraryReader(tx *sql.Tx, id, base, subject, login string, profiles ...M) (int64, error) {
 	alias := login
 	// External logins can be email addresses. Keep them in library_accounts,
 	// out of shared activity logs, requests and default public profile names.
@@ -65,7 +66,20 @@ func createLibraryReader(tx *sql.Tx, id, base, subject, login string) (int64, er
 	if _, err = tx.Exec("INSERT INTO profiles(user_id,display_name) VALUES(?,?)", uid, limit(display, 40)); err != nil {
 		return 0, err
 	}
-	_, err = tx.Exec(`INSERT INTO policies(user_id,rules,daily) VALUES(?,'{"book":"request","audio":"request","manga":"request","bd":"request"}',0)`, uid)
+	var profile M
+	if len(profiles) > 0 {
+		profile = profiles[0]
+	} else {
+		var manager int64
+		if err = tx.QueryRow("SELECT coalesce((SELECT manager FROM community_servers WHERE id=? AND retired=0),(SELECT user_id FROM instance_owner),0)", id).Scan(&manager); err != nil {
+			return 0, err
+		}
+		profile, err = defaultProfile(tx, manager, id, base)
+		if err != nil {
+			return 0, err
+		}
+	}
+	_, err = tx.Exec("INSERT INTO policies(user_id,rules,daily) VALUES(?,?,0)", uid, encoded(combine(M{"book": "request", "audio": "request", "manga": "request", "bd": "request"}, profile)))
 	return uid, err
 }
 
@@ -159,7 +173,8 @@ func (a *App) directoryResult(ctx context.Context, u user, snap directoryPreview
 	a.lock.Unlock()
 	if hints.render {
 		p := panel{lang: a.interfaceLanguage(ctx, u)}
-		return p.directorySelection(snap.provider, c, snap.token, entries, hints.skipped)
+		profile, _ := defaultProfile(a.db, u.ID, snap.provider, snap.base)
+		return p.directorySelection(snap.provider, combine(c, M{"readerProfile": profile}), snap.token, entries, hints.skipped)
 	}
 	return M{"token": snap.token, "entries": entries, "skipped": hints.skipped}
 }
@@ -197,6 +212,18 @@ func (a *App) importDirectory(ctx context.Context, u user, b M) (M, error) {
 	}
 	added := 0
 	err := a.write(ctx, func(tx *sql.Tx) error {
+		var input M
+		if raw, provided := b["profile"]; provided {
+			input = obj(raw)
+			if len(input) == 0 {
+				return invalid
+			}
+		}
+		profile, e := rememberProfile(tx, u, snap, input)
+		if e != nil {
+			return e
+		}
+		snap.profile = profile
 		if snap.plex {
 			var err error
 			added, err = importPlexReaders(tx, u, snap, chosen)
@@ -221,7 +248,7 @@ func (a *App) importDirectory(ctx context.Context, u user, b M) (M, error) {
 			if present {
 				continue
 			}
-			if _, err := createLibraryReader(tx, snap.provider, snap.base, r.subject, r.login); err != nil {
+			if _, err := createLibraryReader(tx, snap.provider, snap.base, r.subject, r.login, snap.profile); err != nil {
 				return err
 			}
 			added++

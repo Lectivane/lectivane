@@ -120,6 +120,14 @@ func (a *App) resources(tx *sql.Tx, u user, b M) error {
 		return err
 	}
 	op := str(b, "action")
+	var readerAuto any
+	if value, provided := b["readerAuto"]; provided {
+		enabled, ok := value.(bool)
+		if !ok || !owner || op != "limits" || state != "active" || !delegated {
+			return forbidden
+		}
+		readerAuto = enabled
+	}
 	action := ""
 	if !delegated && op != "delegate" && (op != "off" || state == "off") {
 		return forbidden
@@ -246,7 +254,8 @@ func (a *App) resources(tx *sql.Tx, u user, b M) error {
 		}
 		rev++
 	}
-	_, err := tx.Exec("UPDATE manager_resources SET revision=?,state=?,prowlarr=?,torrent=?,daily=?,volume_mb=?,reader_mb=?,max_daily=?,max_mb=? WHERE manager=?", rev, state, search, client, daily, mb, min(mb, readerMB), maxDaily, maxMB, id)
+	_, err := tx.Exec(`UPDATE manager_resources SET revision=?,state=?,prowlarr=?,torrent=?,daily=?,volume_mb=?,reader_mb=?,max_daily=?,max_mb=?,
+ reader_auto=CASE WHEN revision<>? OR ?<>'active' THEN 0 ELSE coalesce(?,reader_auto) END WHERE manager=?`, rev, state, search, client, daily, mb, min(mb, readerMB), maxDaily, maxMB, rev, state, readerAuto, id)
 	if err != nil {
 		return err
 	}
@@ -265,6 +274,7 @@ func (a *App) resources(tx *sql.Tx, u user, b M) error {
 }
 
 const resourceFields = `coalesce(m.state,'off') AS state,coalesce(m.revision,0) AS revision,
+ coalesce(m.reader_auto,0) AS readerAuto,
  coalesce(m.daily,30) AS daily,coalesce(m.volume_mb,4096) AS volumeMB,coalesce(m.reader_mb,4096) AS readerMB,coalesce(m.max_daily,30) AS maxDaily,coalesce(m.max_mb,4096) AS maxMB,
  coalesce(m.prowlarr,'{}') AS prowlarr,coalesce(m.torrent,'{}') AS torrent, c.private_downloads AS delegated`
 

@@ -65,6 +65,8 @@ In community mode, the owner handles external requests by default. An administra
 
 **Using a separate download client?** To let Lectivane read finished files, set `INCOMING_VOLUME` to the completed directory on the Docker host. Compose mounts it read-only at `/incoming`. Use only content you are authorised to download and share.
 
+Readers can download shared files where the library allows it. Owners and administrators can preview access by category, save an import profile and edit readers in groups. New torrent requests need approval by default. An owner may allow a manager to opt in individual readers for a single reliable match using the manager’s own services.
+
 ## Install with Docker
 
 Choose **one method** in a new directory. The Linux AMD64 image contains the Go server, web interface and SQLite. You can start with your own files. External clients are optional.
@@ -87,12 +89,12 @@ In a POSIX shell, keep `.env` and both named volumes. For a separate download cl
 
 ```sh
 touch .env
-docker pull ghcr.io/lectivane/lectivane:1.5.2-go.1
+docker pull ghcr.io/lectivane/lectivane:1.5.3-go.1
 docker run -d --name lectivane --init --restart unless-stopped --stop-timeout 25 \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
   --env-file .env -p 127.0.0.1:8792:8792 \
   -v lectivane_data:/data -v lectivane_downloads:/downloads \
-  ghcr.io/lectivane/lectivane:1.5.2-go.1
+  ghcr.io/lectivane/lectivane:1.5.3-go.1
 docker ps --filter name=lectivane
 ```
 

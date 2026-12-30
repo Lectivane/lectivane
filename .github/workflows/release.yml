@@ -11,6 +11,10 @@ on:
         description: "Push this version to GHCR and create a draft GitHub Release"
         type: boolean
         default: false
+      promote:
+        description: "Point GHCR latest at the already published and verified stable release"
+        type: boolean
+        default: false
 
 concurrency:
   group: lectivane-distribution
@@ -20,7 +24,7 @@ permissions: {}
 
 jobs:
   release:
-    if: github.repository == 'Lectivane/lectivane' && github.ref == 'refs/heads/main'
+    if: github.repository == 'Lectivane/lectivane' && github.ref == 'refs/heads/main' && !inputs.promote
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     permissions:
@@ -85,3 +89,33 @@ jobs:
           docker push "$image"
           docker manifest inspect "$image" >/dev/null
           echo "Check package visibility and an anonymous pull before publishing the draft." >> "$GITHUB_STEP_SUMMARY"
+
+  promote:
+    if: github.repository == 'Lectivane/lectivane' && github.ref == 'refs/heads/main' && inputs.promote && !inputs.publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    env:
+      VERSION: ${{ inputs.version }}
+      REPOSITORY: ghcr.io/lectivane/lectivane
+    steps:
+      - name: Promote the stable release without rebuilding
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-go\.[0-9]+$ ]]
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "v$VERSION"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$VERSION" --jq .object.sha)" = "$GITHUB_SHA"
+          export DOCKER_CONFIG="$RUNNER_TEMP/registry"
+          mkdir -m 700 "$DOCKER_CONFIG"
+          image="$REPOSITORY:$VERSION"
+          docker pull --platform linux/amd64 "$image"
+          test "$(docker image inspect "$image" --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}')" = "$GITHUB_SHA"
+          trap 'docker logout ghcr.io >/dev/null || true' EXIT
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag "$image" "$REPOSITORY:latest"
+          docker push "$REPOSITORY:latest"

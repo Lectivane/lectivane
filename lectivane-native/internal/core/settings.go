@@ -385,6 +385,9 @@ func (a *App) savePolicyTx(tx *sql.Tx, id int64, b M, partial bool) error {
 	}
 	prev := decode(raw)
 	rules := combine(M{"language": "fr", "delivery": "all"}, prev)
+	if err := updateSharedRules(rules, b); err != nil {
+		return err
+	}
 	var d any = daily
 	// Older accounts inherited both illustrated categories from book. Keep
 	// their effective permissions when only the book rule is being changed.
@@ -446,6 +449,11 @@ func (a *App) savePolicyTx(tx *sql.Tx, id int64, b M, partial bool) error {
 			return invalid
 		}
 		rules[k] = v
+	}
+	if rules["torrent"] == "deny" {
+		if _, err := tx.Exec("DELETE FROM reader_automation WHERE user_id=?", id); err != nil {
+			return err
+		}
 	}
 	_, err := tx.Exec("INSERT OR REPLACE INTO policies(user_id,rules,daily) VALUES(?,?,?)", id, encoded(rules), number(d))
 	return err

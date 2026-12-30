@@ -27,7 +27,7 @@ func (a *App) requestFile(ctx context.Context, u user, b M) error {
 	if !enabled(c, origin) || !yes(c["askFiles"]) {
 		return forbidden
 	}
-	files, err := a.remoteCandidates(ctx, origin, id, f, c, obj(a.policy(u.ID)["rules"]))
+	files, err := a.remoteCandidates(ctx, origin, id, f, c, a.libraryRules(ctx, u.ID))
 	if err != nil || len(files) == 0 {
 		return forbidden
 	}

@@ -470,16 +470,32 @@ func (a *App) autoSelect(ctx context.Context, r M) {
 	uid := number(r["user_id"])
 	scopeAccess := a.access(ctx, uid)
 	// A group manager may explicitly approve an automatic selection.
+	key := str(decode(r["options"]), "delegatedGrant")
+	delegated := key != ""
+	selected := false
+	if delegated {
+		defer func() {
+			if !selected && ctx.Err() == nil {
+				a.returnToManager(ctx, r)
+			}
+		}()
+		if !scopeAccess.autoReader() || scopeAccess.grant != key || !scopeAccess.matches(r) || !scopeAccess.allowSearch(uid) {
+			return
+		}
+	}
 	// A central request from a reader always needs the owner's own choice.
-	if scopeAccess.requestOnly && scopeAccess.manager == 0 || !scopeAccess.matches(r) || !scopeAccess.allowSearch(uid) {
+	if !delegated && (scopeAccess.requestOnly && scopeAccess.manager == 0 || !scopeAccess.matches(r) || !scopeAccess.allowSearch(uid)) {
 		_ = a.exec(ctx, "UPDATE autoselect SET phase='review',label=? WHERE request_id=? AND phase='searching'", "En attente de prise en charge", id)
 		return
 	}
-	if a.tryPack(ctx, r) {
+	if !delegated && a.tryPack(ctx, r) {
 		return
 	}
 	book := searchReference(decode(r["data"]), r)
 	if yes(book["provisional"]) {
+		if delegated {
+			return
+		}
 		_ = a.exec(ctx, "UPDATE autoselect SET phase='review',label=? WHERE request_id=? AND phase='searching'", "Titre du tome à vérifier avant de choisir un fichier.", id)
 		return
 	}
@@ -489,7 +505,13 @@ func (a *App) autoSelect(ctx context.Context, r M) {
 	if preferred == "any" {
 		preferred = first(str(rules, "language"), "fr")
 	}
-	rows, problems := scopeAccess.releases(ctx, book, str(book, "title"), format, lang, rules, false)
+	if delegated && (rules["torrent"] == "deny" || permission(rules, requestKind(r)) == "deny") {
+		return
+	}
+	rows, problems := scopeAccess.releases(ctx, book, str(book, "title"), format, lang, rules, delegated)
+	if delegated && len(problems) > 0 {
+		return
+	}
 	best := -1
 	var opts M
 	for _, row := range rows {
@@ -501,7 +523,10 @@ func (a *App) autoSelect(ctx context.Context, r M) {
 			}
 		}
 		info, ok := assess(book, row, format, "", preferred)
-		if !ok || !info.strict || info.score <= best || lang != "any" && info.row["language"] != lang || rules[str(row, "source")] == "deny" || !scopeAccess.on(str(row, "provider")) {
+		if !ok || !info.strict || !delegated && info.score <= best || lang != "any" && info.row["language"] != lang || rules[str(row, "source")] == "deny" || !scopeAccess.on(str(row, "provider")) {
+			continue
+		}
+		if delegated && !reliableReaderFile(book, row, info, format, preferred) {
 			continue
 		}
 		if number(row["size"]) > maxBytes() && among(str(row, "source"), "web", "webshare") {
@@ -513,7 +538,12 @@ func (a *App) autoSelect(ctx context.Context, r M) {
 		}
 		o["automatic"] = true
 		o["provider"] = row["provider"]
-		if kind, _ := transferKind(r, o, rules, ""); permission(rules, kind) != "auto" {
+		if delegated {
+			if opts != nil {
+				return
+			}
+			o["delegatedGrant"] = key
+		} else if kind, _ := transferKind(r, o, rules, ""); permission(rules, kind) != "auto" {
 			continue
 		}
 		best = info.score
@@ -542,10 +572,13 @@ func (a *App) autoSelect(ctx context.Context, r M) {
 			return e
 		})
 		if err == nil {
+			selected = true
 			a.event(ctx, id, "queued")
 			return
 		}
 		reason = safeError(err)
 	}
-	_ = a.exec(ctx, "UPDATE autoselect SET phase='review',label=? WHERE request_id=? AND phase='searching'", reason, id)
+	if !delegated {
+		_ = a.exec(ctx, "UPDATE autoselect SET phase='review',label=? WHERE request_id=? AND phase='searching'", reason, id)
+	}
 }

@@ -97,6 +97,7 @@ func (p *panel) directoryWindow(rows []M, origin, term string, page int) ([]M, i
 
 func (p *panel) directoryTools(sources []directorySource, origin string, count, page, pages int) {
 	p.WriteString(`<div class="pageHead"><h1>` + p.label("Utilisateurs") + `</h1><div class="actions directoryActions">`)
+	p.button("readerGroup", "Gestion groupée", "Users", "")
 	p.button("importReaders", "Importer des utilisateurs", "ArrowDownToLine", "")
 	p.primary("newUser", "Ajouter un compte", "UserRoundPlus", "")
 	p.WriteString(`</div></div><div class="directoryTools"><label class="directoryQuery">`)

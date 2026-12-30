@@ -65,6 +65,8 @@ In modalità comunitaria il proprietario gestisce per impostazione predefinita l
 
 **Usi un client di download separato?** In `INCOMING_VOLUME` indica il percorso della cartella dei download completati sul computer che ospita Docker. Compose la monta in sola lettura in `/incoming`. Scarica e condividi solo contenuti autorizzati.
 
+Ogni biblioteca decide quali file condividere. Il proprietario e gli amministratori possono simulare i permessi per categoria, salvare un profilo di importazione e modificare più lettori insieme. Le richieste torrent richiedono approvazione per impostazione predefinita. Con il consenso del proprietario, il responsabile può autorizzare un singolo lettore ad avviare il download se esiste una sola corrispondenza affidabile.
+
 ## Installazione con Docker
 
 Scegli **un solo metodo** in una nuova cartella. L’immagine Linux AMD64 include il server Go, l’interfaccia web e SQLite. Puoi cominciare con i tuoi libri. I client di download sono facoltativi.
@@ -87,12 +89,12 @@ In un terminale POSIX, conserva `.env` e i due volumi con nome. Se usi un client
 
 ```sh
 touch .env
-docker pull ghcr.io/lectivane/lectivane:1.5.2-go.1
+docker pull ghcr.io/lectivane/lectivane:1.5.3-go.1
 docker run -d --name lectivane --init --restart unless-stopped --stop-timeout 25 \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
   --env-file .env -p 127.0.0.1:8792:8792 \
   -v lectivane_data:/data -v lectivane_downloads:/downloads \
-  ghcr.io/lectivane/lectivane:1.5.2-go.1
+  ghcr.io/lectivane/lectivane:1.5.3-go.1
 docker ps --filter name=lectivane
 ```
 

@@ -1,11 +1,12 @@
 import { tr, uiLocale } from './locale.js';
-import { avatar, bytes } from './ui.js';
+import { avatar, bytes, serviceLogo } from './ui.js';
 
 const mib=1024**2;
 const amount=n=>n?bytes(n):'0 '+tr('Mio');
 const pretty=n=>Number(n).toLocaleString(uiLocale);
 const sizeHint=n=>n>=1024?(n%256?'≈ ':'= ')+(n/1024).toLocaleString(uiLocale,{maximumFractionDigits:2})+' '+tr('Gio'):'';
 function prepareResourceForm(f,admin) {
+  for(const slot of f.querySelectorAll('[data-provider-logo]')) slot.outerHTML=serviceLogo(slot.dataset.providerLogo);
   const identity=f.querySelector('.cmCapOwner');
   if(identity && admin) identity.insertAdjacentHTML('afterbegin',avatar(admin));
   for (const label of f.querySelectorAll('[data-maximum]')) {
@@ -49,7 +50,7 @@ export function spacePayload(f,data) {
       prowlarr:{url:data.indexer,key:data.key,distantResults:!!data.distantResults},
       torrent:{tag:data.tag,url:data.url,client:data.client,auth:data.auth,token:data.token,username:data.username,password:data.password,prefix:data.prefix,retrieval:data.retrieval}}];
     case 'cm-delegate':case 'cm-centralize':case 'cm-limits':case 'cm-approve':case 'cm-resume':case 'cm-suspend':case 'cm-off':
-      return ['resources',{...base,...data,action:op.slice(3)}];
+      return ['resources',{...base,...data,...(f.elements?.readerAuto?{readerAuto:f.elements.readerAuto.checked}:{}),action:op.slice(3)}];
     case 'cm-assign':case 'cm-accept-reader':case 'cm-decline-reader':
       return ['sponsor',{user:id,manager:data.manager,action:op.slice(3).split('-')[0]}];
     case 'cm-handoff':case 'cm-take':case 'cm-undo-transfer':

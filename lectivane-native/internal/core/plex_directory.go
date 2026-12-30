@@ -125,7 +125,7 @@ func importPlexReaders(tx *sql.Tx, u user, snap directoryPreview, chosen []direc
 		if used {
 			continue
 		}
-		if _, err = createLibraryReader(tx, snap.provider, plexIssuer, reader.subject, reader.login); err != nil {
+		if _, err = createLibraryReader(tx, snap.provider, plexIssuer, reader.subject, reader.login, snap.profile); err != nil {
 			return 0, err
 		}
 		if _, err = tx.Exec("DELETE FROM plex_requests WHERE subject=?", reader.subject); err != nil {
