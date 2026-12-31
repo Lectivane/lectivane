@@ -219,5 +219,10 @@ func manualCandidate(book, r M, format, q, lang string, allowDistant bool) (cand
 	if reason != "" {
 		return c, reason
 	}
+	// A probable match may have passed the text check without being
+	// eligible for automation. Require review on the manual path as well.
+	if !c.strict && r["source"] == "torrent" && r["provider"] == "prowlarr" && str(book, "title") != "" {
+		c.row["review"] = true
+	}
 	return profileCandidate(book, r, format, c)
 }

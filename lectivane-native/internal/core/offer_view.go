@@ -82,9 +82,14 @@ func (v offerView) card(r M) M {
 			// A bare series number is an observation, not a confirmed volume.
 			if !yes(r["volumeConfirmed"]) {
 				row["match"] = strings.ReplaceAll(interfaceText(v.lang, "Tome {n} à vérifier"), "{n}", n)
-				evidence = interfaceText(v.lang, "Correspondance probable") + " · " + interfaceText(v.lang, "Titre et auteur retrouvés · Tome absent de la fiche")
+				if !yes(r["ambiguousVolume"]) {
+					evidence = interfaceText(v.lang, "Correspondance probable") + " · " + interfaceText(v.lang, "Titre et auteur retrouvés · Tome absent de la fiche")
+				}
 			} else {
 				evidence = strings.ReplaceAll(interfaceText(v.lang, "Titre et auteur retrouvés · Tome {n} confirmé"), "{n}", n)
+				if source := str(r, "volumeSource"); source != "" {
+					evidence += " (" + source + ")"
+				}
 			}
 		} else if !yes(r["reliable"]) && !yes(r["otherFormat"]) {
 			evidence += " · " + interfaceText(v.lang, "Vérification requise")

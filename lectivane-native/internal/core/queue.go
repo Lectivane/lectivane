@@ -37,8 +37,8 @@ func (a *App) chooseWaiting(ctx context.Context, u user, id int64, b M) (any, er
 		return nil, forbidden
 	}
 	lang := first(str(r, "language"), "any")
-	match, reason := manualCandidate(searchReference(decode(r["data"]), r), t.data, t.format, t.query, lang, t.distant)
-	if yes(match.row["otherFormat"]) && !yes(b["acknowledge"]) {
+	match, reason := a.matchTicket(ctx, searchReference(decode(r["data"]), r), t, lang)
+	if needsReviewAck(match, t.direct) && !yes(b["acknowledge"]) {
 		return nil, forbidden
 	}
 	if reason != "" || lang != "any" && match.row["language"] != lang {
@@ -217,8 +217,8 @@ func (a *App) processChange(ctx context.Context, u user, id int64, action string
 			if t.distant && (!canHandle(u, r) || !yes(b["acknowledge"])) {
 				return forbidden
 			}
-			match, reason := manualCandidate(searchReference(decode(r["data"]), r), t.data, t.format, t.query, lang, t.distant)
-			if yes(match.row["otherFormat"]) && !yes(b["acknowledge"]) {
+			match, reason := a.matchTicket(ctx, searchReference(decode(r["data"]), r), t, lang)
+			if needsReviewAck(match, true) && !yes(b["acknowledge"]) {
 				return forbidden
 			}
 			if reason != "" || t.format != r["format"] || t.book != r["book_id"] || lang != "any" && match.row["language"] != lang {

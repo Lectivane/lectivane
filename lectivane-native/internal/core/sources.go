@@ -190,7 +190,7 @@ func (a *App) soulseek(ctx context.Context, c M, q, format string) ([]M, error) 
 	}
 	return rows, nil
 }
-func (a downloadScope) releases(ctx context.Context, b M, q, format, lang string, rules M, prowlarrOnly bool) ([]M, []string) {
+func (a downloadScope) releases(ctx context.Context, b M, q, format, lang string, rules M, prowlarrOnly bool, terms []string) ([]M, []string) {
 	if !a.active {
 		return []M{}, nil
 	}
@@ -201,7 +201,7 @@ func (a downloadScope) releases(ctx context.Context, b M, q, format, lang string
 	jobs := map[string]func() ([]M, error){}
 	if a.on("prowlarr") && (rules["torrent"] != "deny" || rules["usenet"] != "deny") {
 		c := a.config("prowlarr")
-		jobs["prowlarr"] = func() ([]M, error) { return a.searchIndexers(ctx, c, b, q, format, lang, rules) }
+		jobs["prowlarr"] = func() ([]M, error) { return a.searchIndexers(ctx, c, b, q, format, lang, rules, terms) }
 	}
 	if prowlarrOnly {
 		rows, errs := a.collect(ctx, jobs)

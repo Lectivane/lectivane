@@ -11,10 +11,10 @@ import (
 )
 
 type ticket struct {
-	request, user, until     int64
-	book, format, query      string
-	data                     M
-	direct, distant, confirm bool
+	request, user, until        int64
+	book, format, query, volume string
+	data                        M
+	direct, distant, confirm    bool
 }
 type selection struct {
 	id     int64
@@ -302,7 +302,7 @@ func (a *App) offers(ctx context.Context, u user, b M, id int64, suggest bool) (
 	if preferred == "any" {
 		preferred = first(str(rules, "language"), "fr")
 	}
-	rows, problems := scopeAccess.releases(ctx, book, q, format, lang, rules, suggest)
+	rows, problems := scopeAccess.releases(ctx, book, q, format, lang, rules, suggest, manualSearchTerms(book, q, format))
 	if suggest && len(problems) > 0 {
 		return nil, fail{502, "Prowlarr ne répond pas. Vérifiez la connexion."}
 	}
@@ -315,6 +315,7 @@ func (a *App) offers(ctx context.Context, u user, b M, id int64, suggest bool) (
 	}
 	distantRows := []M{}
 	diagnostics := map[string]int{}
+	matchOffer := a.offerMatcher(ctx, book, format, rows...)
 	for _, r := range rows {
 		src := str(r, "source")
 		if rules[src] == "deny" {
@@ -324,7 +325,7 @@ func (a *App) offers(ctx context.Context, u user, b M, id int64, suggest bool) (
 			diagnostics["format"]++
 			continue
 		}
-		info, reason := manualCandidate(book, r, format, q, preferred, allowDistant)
+		info, reason := matchOffer(r, q, preferred, allowDistant)
 		if reason != "" {
 			diagnostics[reason]++
 			continue
@@ -372,11 +373,17 @@ func (a *App) offers(ctx context.Context, u user, b M, id int64, suggest bool) (
 			}
 		}
 		t := ticket{request: id, user: u.ID, book: key, format: format, query: q, data: r, direct: direct, distant: distant, confirm: confirm && direct}
+		if str(info.row, "volumeSource") != "" {
+			t.volume = str(info.row, "detectedVolume")
+		}
 		for _, k := range []string{"name", "title", "author", "indexer"} {
 			info.row[k] = limit(r[k], 360)
 		}
 		info.row = combine(info.row, M{"source": src, "size": number(r["size"]), "seeds": r["seeds"], "direct": direct, "enabled": available})
 		annotateOffer(book, format, info.row)
+		if review && existing != nil && canHandle(u, existing) {
+			info.row["requireAck"] = true
+		}
 		options = append(options, proposedOffer{info, t})
 	}
 	for _, o := range distinctOffers(options) {
@@ -434,8 +441,8 @@ func (a *App) selectOffer(ctx context.Context, u user, b M) (any, error) {
 	if t.distant && (!showDistant(u, rules, scopeAccess.config("prowlarr")) || !yes(b["acknowledge"])) {
 		return nil, forbidden
 	}
-	match, reason := manualCandidate(book, r, t.format, t.query, lang, t.distant)
-	if yes(match.row["otherFormat"]) && !yes(b["acknowledge"]) {
+	match, reason := a.matchTicket(ctx, book, t, lang)
+	if needsReviewAck(match, t.direct) && !yes(b["acknowledge"]) {
 		return nil, forbidden
 	}
 	if reason != "" || lang != "any" && match.row["language"] != lang {
@@ -531,7 +538,8 @@ func (a *App) autoSelect(ctx context.Context, r M) {
 	if delegated && (rules["torrent"] == "deny" || permission(rules, requestKind(r)) == "deny") {
 		return
 	}
-	rows, problems := scopeAccess.releases(ctx, book, str(book, "title"), format, lang, rules, delegated)
+	title := str(book, "title")
+	rows, problems := scopeAccess.releases(ctx, book, title, format, lang, rules, delegated, searchTerms(book, title, format))
 	if delegated && len(problems) > 0 {
 		return
 	}

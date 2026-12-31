@@ -55,6 +55,34 @@ func releaseSeriesPrefix(prefix, author, title string, book M, format string) (s
 	return prefix, pos, num != ""
 }
 
+// Some catalogues include the series in the title, while the indexer inserts
+// a volume between the series and the rest of that same title. Only join the
+// two parts when the complete wording survives and both sides are meaningful.
+func inlineReleaseVolume(label, title, author string, book M, format string) (string, string, bool) {
+	marks := partMarker.FindAllStringIndex(label, 2)
+	if len(marks) != 1 || partMarker.MatchString(title) {
+		return "", "", false
+	}
+	start, end := marks[0][0], marks[0][1]
+	marker := label[start:end]
+	// releaseKey normalizes T01, tome 1 and vol. I, but not a bare number,
+	// a part, a chapter or an omnibus.
+	if !strings.HasPrefix(marker, "tome ") {
+		return "", "", false
+	}
+	prefix, pos, confirmed := releaseSeriesPrefix(label[:end], author, title, book, format)
+	if prefix == "" {
+		return "", "", false
+	}
+	joined := withoutPhrase(label, marker)
+	series := strings.TrimSuffix(prefix, " "+marker)
+	subtitle, ok := strings.CutPrefix(titleInLabel(joined, title, book, format), series+" ")
+	if !ok || len(titleWords(subtitle)) == 0 || !hasWords(label, prefix+" "+subtitle) {
+		return "", "", false
+	}
+	return joined, pos, confirmed
+}
+
 // Recover a manual suggestion from structured metadata only. Reuse assess
 // with the same book and a temporary label, never a refined query, a vote
 // from other indexers or a change to the original ticket or auto-selection.
@@ -65,25 +93,32 @@ func structuredTorrent(book, r M, format, lang string) (candidate, bool) {
 	title, author, id := identifiedTitle(book, format)
 	original := releaseKey(releaseLabel(r))
 	title = releaseKey(titleInLabel(original, title, book, format))
-	if title == "" || author == "" || !hasWords(original, title) {
+	if title == "" || author == "" {
 		return candidate{}, false
+	}
+	label := original
+	var pos string
+	var confirmed bool
+	if !hasWords(label, title) {
+		label, pos, confirmed = inlineReleaseVolume(original, title, author, book, format)
+		if label == "" {
+			return candidate{}, false
+		}
+		title = titleInLabel(label, title, book, format)
 	}
 	if _, conflict := isbnSignals(original, id); conflict {
 		return candidate{}, false
 	}
-	if _, ok := withoutAuthor(withoutPhrase(original, title), author); !ok {
+	if _, ok := withoutAuthor(withoutPhrase(label, title), author); !ok {
 		return candidate{}, false
 	}
-	label := original
 	if format == "audio" {
 		label = audioBitrate.ReplaceAllString(label, "$1")
 	}
 	label = publicationSuffix.ReplaceAllString(label, "$1$2")
 	label, variant := publicationEdition(label, title)
-	var pos string
-	var confirmed bool
 	prefix, _, _ := strings.Cut(" "+label+" ", " "+title+" ")
-	if !partMarker.MatchString(title) && (sequence.MatchString(prefix) || partMarker.MatchString(prefix)) {
+	if pos == "" && !partMarker.MatchString(title) && (sequence.MatchString(prefix) || partMarker.MatchString(prefix)) {
 		var series string
 		series, pos, confirmed = releaseSeriesPrefix(strings.TrimSpace(prefix), author, title, book, format)
 		if series == "" {

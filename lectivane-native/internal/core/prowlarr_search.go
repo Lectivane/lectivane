@@ -95,8 +95,7 @@ func searchTerms(b M, q, format string) []string {
 	return terms
 }
 
-func (a *App) searchIndexers(ctx context.Context, c, b M, q, format, lang string, rules M) ([]M, error) {
-	terms := searchTerms(b, q, format)
+func (a *App) searchIndexers(ctx context.Context, c, b M, q, format, lang string, rules M, terms []string) ([]M, error) {
 	ctx, cancel := context.WithTimeout(ctx, 24*time.Second)
 	defer cancel()
 	var results []M
@@ -222,6 +221,14 @@ func manualMatch(book, r M, format, q, lang string) (candidate, string) {
 	}
 	if nonBook.MatchString(extra) || suspicious.MatchString(label) {
 		return candidate{}, "edition"
+	}
+	if format == "book" {
+		if c, numbered := mangaCandidate(book, r, lang); numbered {
+			if c.row == nil {
+				return candidate{}, "edition"
+			}
+			return c, ""
+		}
 	}
 	if info, ok := assessText(book, r, format, q, lang); ok {
 		return info, ""

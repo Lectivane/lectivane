@@ -1,13 +1,17 @@
-# Lectivane 1.7.0-go.1
+# Lectivane 1.7.1-go.1
 
-Choose SQLite or PostgreSQL before creating a library. The new Docker installer runs in English, French, Spanish, Italian and Portuguese.
+Lectivane now recognises more books, audiobooks and manga in manual searches, even when a catalogue omits the volume number.
 
 ## What changed
 
-- **Guided setup.** Open Lectivane on localhost or over HTTPS. The installer checks your setup code and verifies PostgreSQL over TLS. A failed connection never starts a new SQLite library.
-- **Automated setup.** Set `LECTIVANE_DATABASE_ENGINE=sqlite` to skip the wizard, or supply one PostgreSQL URL via `LECTIVANE_DATABASE_URL_FILE` or `LECTIVANE_DATABASE_URL`. Existing installations keep their engine.
-- **Private configuration.** The server encrypts the database selection and any PostgreSQL credentials entered in the wizard. Credentials supplied through Docker remain under the control of the host.
-- **Docker reference.** All five README files list the Compose settings, volume names and default values.
+- **Titles and series.** A volume marker in the middle of a title, a series prefix or a repeated title is less likely to hide a matching result.
+- **Cross-catalogue checks.** When a volume number is missing, Lectivane can use a matching edition in another active catalogue. The search result shows the source of the confirmation. Conflicting metadata still requires review.
+- **Manga.** Manual searches can try a volume such as `T01`. A chapter, collection or different volume does not qualify as a confirmed match.
+- **Your choice.** Uncertain matches require confirmation before a direct download or approval. These new matches do not expand automatic selection or change anyone’s permissions.
+
+## Upgrading from 1.7.0-go.1
+
+Back up the existing configuration, volumes and external database if applicable. Keep the same mounts and database settings, then update the image and recreate the container. This patch adds no schema migration. For a fresh installation, Docker Compose starts the SQLite or PostgreSQL setup wizard unless you have already configured a database.
 
 ## Required before upgrading from 1.6.0-go.1
 
@@ -27,7 +31,7 @@ Download all six release files into a new directory. Use the archive first. It i
 
 ```sh
 sha256sum --check SHA256SUMS
-docker load -i lectivane-1.7.0-go.1-linux-amd64.tar.gz
+docker load -i lectivane-1.7.1-go.1-linux-amd64.tar.gz
 docker compose -f compose.ghcr.yaml up -d --pull never --wait
 docker compose -f compose.ghcr.yaml ps
 ```
@@ -46,12 +50,12 @@ To use the archive without Compose, verify the checksums and load the Docker ima
 
 ```sh
 touch .env
-docker pull ghcr.io/lectivane/lectivane:1.7.0-go.1
+docker pull ghcr.io/lectivane/lectivane:1.7.1-go.1
 docker run -d --name lectivane --init --restart unless-stopped --stop-timeout 25 \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
   --env-file .env -p 127.0.0.1:8792:8792 \
   -v lectivane_config:/config -v lectivane_data:/data -v lectivane_downloads:/downloads \
-  ghcr.io/lectivane/lectivane:1.7.0-go.1
+  ghcr.io/lectivane/lectivane:1.7.1-go.1
 docker ps --filter name=lectivane
 ```
 
@@ -59,6 +63,6 @@ docker ps --filter name=lectivane
 
 Open [localhost:8792](http://localhost:8792/) on the host. For guided setup, use your `SETUP_TOKEN` or read the generated code with `docker compose -f compose.ghcr.yaml exec lectivane cat /config/setup-code` or `docker exec lectivane cat /config/setup-code`. Use the same code to create the first account. Create the first local administrator **before** setting `LECTIVANE_OWNER` to that login in `.env`. Apply the setting with the same Compose command or recreate your standalone container with `docker stop lectivane && docker rm lectivane` and the same `docker run` command. Sign in again to upload books. Before upgrading, stop the service and back up the volumes, configuration and any custom mounts.
 
-[Docker without Compose and setup instructions](https://github.com/Lectivane/lectivane/blob/v1.7.0-go.1/README.md) · [Guide en français](https://github.com/Lectivane/lectivane/blob/v1.7.0-go.1/README.fr.md)
+[Docker without Compose and setup instructions](https://github.com/Lectivane/lectivane/blob/v1.7.1-go.1/README.md) · [Guide en français](https://github.com/Lectivane/lectivane/blob/v1.7.1-go.1/README.fr.md)
 
 The image is built from the public sources and includes the AGPL-3.0-only licence and attribution notices. The source ZIP is attached. No personal data, library files, or third-party download clients are bundled.

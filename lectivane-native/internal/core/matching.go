@@ -21,11 +21,15 @@ func withoutPhrase(label, phrase string) string {
 	return strings.Join(strings.Fields(strings.Replace(" "+label+" ", " "+phrase+" ", " ", 1)), " ")
 }
 
+func knownByline(author string) bool {
+	return author != "" && !among(author, "auteur inconnu", "inconnu", "unknown", "unknown author", "anonyme")
+}
+
 // A surname or a shared first name alone cannot identify an author. Accept a
 // complete byline, including inverted names and multi-word family names.
 func withoutAuthor(label, author string) (string, bool) {
 	parts := strings.Fields(authorDates.ReplaceAllString(author, ""))
-	if len(parts) == 0 || len(parts) > 30 || among(author, "auteur inconnu", "inconnu", "unknown", "unknown author", "anonyme") {
+	if len(parts) == 0 || len(parts) > 30 || !knownByline(author) {
 		return label, false
 	}
 	for i := range parts {
@@ -128,7 +132,9 @@ func (v offerView) comparison(book, row M, format string, match M) string {
 	label := releaseKey(canonical(first(str(row, "title"), str(row, "name"), str(row, "filename"))))
 	title = releaseKey(titleInLabel(label, title, book, format))
 	signals := []string{}
-	if hasWords(label, title) {
+	// Only structuredTorrent sets detectedVolume, after checking the whole
+	// title even if a series number interrupts it in the original label.
+	if hasWords(label, title) || str(match, "detectedVolume") != "" {
 		signals = append(signals, tr("Titre retrouvé"))
 	} else {
 		signals = append(signals, tr("Titre différent ou incomplet"))

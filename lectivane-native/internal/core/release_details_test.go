@@ -12,6 +12,101 @@ func releaseFixture(label string) M {
 	return M{"provider": "prowlarr", "source": "torrent", "title": label, "seeds": 10, "size": 150000000}
 }
 
+const inlineAudioLabel = "Harry.Potter.T1.A.l.ecole.des.sorciers.J.K.Rowling.2017.FR.[M4B.126kbps]-NOTAG"
+
+func TestSeriesReleaseInlineVolume(t *testing.T) {
+	b := M{"title": "Harry Potter à L'école des Sorciers", "author": "J.K. Rowling", "year": "2017", "formats": []string{"audio"}}
+	known := combine(b, M{"seriesName": "Harry Potter", "seriesNumber": "01"})
+	for _, tc := range []struct {
+		book                  M
+		label, format, volume string
+		confirmed             bool
+	}{
+		{b, inlineAudioLabel, "audio", "1", false},
+		{known, inlineAudioLabel, "audio", "1", true},
+		{b, "Rowling J K Harry Potter vol. I à lécole des sorciers FR MP3 64 kbps", "audio", "1", false},
+		{combine(b, M{"formats": []string{"book"}}), "Harry Potter tome 001 à l'école des Sorciers J.K. Rowling FR EPUB", "book", "1", false},
+		{M{"title": "Les Veilleurs du large", "author": "Léa Dumas", "genre": "BD"}, "Les Veilleurs T02 du large Léa Dumas FR CBZ", "book", "2", false},
+		{M{"title": "Les Veilleurs du large", "author": "Léa Dumas", "genre": "Manga", "seriesNumber": "1", "bookEdition": M{"seriesNumber": "2", "seriesName": "Les Veilleurs"}}, "Les Veilleurs Volume II du large Léa Dumas FR EPUB3", "book", "2", true},
+	} {
+		r := releaseFixture(tc.label)
+		q := str(tc.book, "title")
+		for _, allow := range []bool{false, true} {
+			got, why := manualCandidate(tc.book, r, tc.format, q, "fr", allow)
+			if why != "" || got.strict || !yes(got.row["review"]) || yes(got.row["distant"]) || yes(got.row["otherFormat"]) || got.row["detectedVolume"] != tc.volume || yes(got.row["volumeConfirmed"]) != tc.confirmed || got.row["language"] != "fr" {
+				t.Errorf("%s : %s %+v", tc.label, why, got)
+				continue
+			}
+			evidence := comparison(tc.book, r, tc.format, got.row)
+			if !strings.Contains(evidence, "Titre retrouvé · auteur retrouvé · tome "+tc.volume) || strings.Contains(evidence, "confirmé") != tc.confirmed {
+				t.Error(evidence)
+			}
+		}
+		if auto, ok := assess(tc.book, r, tc.format, q, "fr"); ok && auto.strict || r["title"] != tc.label {
+			t.Error("automatisation ou libellé modifié", tc.label)
+		}
+	}
+}
+
+func TestSeriesReleaseInlineConflicts(t *testing.T) {
+	b := M{"title": "Harry Potter à l’école des sorciers", "author": "J. K. Rowling", "seriesName": "Harry Potter", "seriesNumber": "1", "formats": []string{"audio"}, "isbn": "9782221127483"}
+	for _, change := range [][2]string{
+		{"T1", "T2"}, {"T1", "T0"}, {"T1", "T1.T2"}, {"T1", "T01-03"}, {"T1", "T1.5"}, {"T1", "T1.Ch.02"},
+		{"T1", "Integrale.1"}, {"T1", "Partie.1"}, {"T1", "1"}, {"T1", "T1.Hors.Serie"}, {"T1", "T1.Pack"},
+		{"T1", "T1.9782266320481"}, {"J.K.Rowling", "John.Rowling"}, {"J.K.Rowling", "Rowling"},
+		{"des.sorciers", "des.mages"}, {"ecole", "ecoles"}, {"M4B", "EPUB"}, {"M4B", "M4B.exe"},
+	} {
+		label := strings.Replace(inlineAudioLabel, change[0], change[1], 1)
+		if got, why := manualCandidate(b, releaseFixture(label), "audio", str(b, "title"), "fr", true); why == "" && !yes(got.row["distant"]) {
+			t.Errorf("proposition inattendue %s : %+v", label, got)
+		}
+	}
+	for _, changes := range []M{
+		{"audioEdition": M{"seriesNumber": "2"}},
+		{"seriesName": "Un autre cycle"},
+		{"title": "Harry Potter à l’école des sorciers, tome 2"},
+	} {
+		if got, why := manualCandidate(combine(b, changes), releaseFixture(inlineAudioLabel), "audio", "", "fr", false); why == "" {
+			t.Errorf("%v : %+v", changes, got)
+		}
+	}
+}
+
+func TestSeriesReleaseInlineCards(t *testing.T) {
+	a := testApp(t)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "GET" || r.URL.Path != "/api/v1/search" {
+			t.Error("appel inattendu")
+			http.Error(w, "refus", http.StatusForbidden)
+			return
+		}
+		fmt.Fprintf(w, `[
+		  {"protocol":"torrent","title":%q,"downloadUrl":"https://test.invalid/audio","seeders":53},
+		  {"protocol":"torrent","title":%q,"downloadUrl":"https://test.invalid/en","seeders":54},
+		  {"protocol":"torrent","title":%q,"downloadUrl":"https://test.invalid/print","seeders":90}
+		]`, inlineAudioLabel, strings.Replace(inlineAudioLabel, ".FR.", ".EN.", 1), strings.Replace(inlineAudioLabel, "M4B", "EPUB", 1))
+	}))
+	defer server.Close()
+	call(t, a, "Admin", "services/prowlarr", M{"url": server.URL, "enabled": true, "key": "index"}, 200)
+	call(t, a, "Admin", "policies/2", M{"audio": "auto", "distantResults": "deny"}, 200)
+	b := M{"id": "inline-audio", "title": "Harry Potter à L'école des Sorciers", "author": "J.K. Rowling", "formats": []string{"audio"}, "preferred": "audio", "language": "Français", "year": "2017"}
+	if err := a.saveBooks(t.Context(), []M{b}); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"Alice", "Admin"} {
+		call(t, a, name, "discovery/preferences", M{"language": "fr"}, 200)
+		result := call(t, a, name, "suggestions", M{"id": b["id"], "format": "audio", "view": "cards"}, 200)
+		rows := asList(result["rows"])
+		if len(rows) != 1 || strings.Contains(encoded(result), "test.invalid") {
+			t.Fatalf("%s : %d propositions", name, len(rows))
+		}
+		card := obj(rows[0])
+		if card["title"] != inlineAudioLabel || card["type"] != "M4B" || card["match"] != "Tome 1 à vérifier" || !yes(card["partial"]) || !strings.Contains(str(card, "comparison"), "Titre et auteur retrouvés") || yes(card["direct"]) && (name == "Alice" || !yes(card["requireAck"])) {
+			t.Error("carte ou droits incorrects", name, card["match"], card["comparison"])
+		}
+	}
+}
+
 func TestSeriesReleaseSuggestions(t *testing.T) {
 	a := testApp(t)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -54,6 +54,11 @@ func torrentConflict(book, r M, format string) string {
 	label := releaseKey(releaseLabel(r))
 	title = releaseKey(titleInLabel(label, title, book, format))
 	extra := withoutPhrase(label, title)
+	if stem, _ := mangaTarget(book, format); stem != "" {
+		if why := mangaConflict(label, stem); why != "" {
+			return why
+		}
+	}
 	if torrentChapter.MatchString(extra) {
 		return "chapter"
 	}
