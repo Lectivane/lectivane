@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1120" viewBox="0 0 1440 1120" xml:lang="it" role="img" aria-labelledby="name desc" font-family="Arial, Helvetica, sans-serif">
 <title id="name">Lectivane · Architettura e connessioni</title>
-<desc id="desc">La biblioteca integrata funziona in autonomia. Dieci fonti facoltative possono arricchire il catalogo. Lectivane verifica permessi, formato e duplicati prima di inviare una copia a una delle sette destinazioni compatibili.</desc>
+<desc id="desc">La biblioteca integrata funziona in autonomia. Dieci fonti facoltative possono arricchire il catalogo. Lectivane verifica permessi, formato e duplicati prima di inviare una copia a una delle sette destinazioni compatibili. Per una nuova installazione scegli SQLite, il database predefinito, oppure un server PostgreSQL 16+ esterno. Entrambe le opzioni usano /data e /downloads.</desc>
 <defs>
 <marker id="sync" viewBox="0 0 10 10" markerWidth="4" markerHeight="4" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#007e76"/></marker>
 <marker id="file" viewBox="0 0 10 10" markerWidth="4" markerHeight="4" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#c24b29"/></marker>
@@ -36,8 +36,23 @@
 
 <g transform="translate(537 239)"><rect x="0" y="0" width="366" height="386" rx="26" fill="#112d3b" stroke="none" stroke-width="1.5"/><use href="#lectivane" transform="translate(66 17) scale(1.225)"/><text x="128" y="56" font-family="Georgia,serif" font-size="38" font-weight="bold" fill="#fff">Lectivane</text><text x="183" y="93" font-size="23" font-weight="700" fill="#ffc4a5" text-anchor="middle">Biblioteca autonoma</text><text x="183" y="123" font-size="20" font-weight="500" fill="#b5d7dc" text-anchor="middle">Go  ·  API  ·  :8792</text><path d="M25 144h316" stroke="#34515d" stroke-width="1.3" fill="none"/><rect x="26" y="157" width="30" height="30" rx="10" fill="#274956" stroke="none" stroke-width="1.5"/><text x="41" y="179" font-size="19" font-weight="700" fill="#ffc4a5" text-anchor="middle">1</text><text x="69" y="179" font-size="21" font-weight="600" fill="white" text-anchor="start">Catalogo comune</text><path d="M25 200h316" stroke="#34515d" stroke-width="1.3" fill="none"/><rect x="26" y="213" width="30" height="30" rx="10" fill="#274956" stroke="none" stroke-width="1.5"/><text x="41" y="235" font-size="19" font-weight="700" fill="#ffc4a5" text-anchor="middle">2</text><text x="69" y="235" font-size="21" font-weight="600" fill="white" text-anchor="start">Permessi e formati</text><path d="M25 256h316" stroke="#34515d" stroke-width="1.3" fill="none"/><rect x="26" y="269" width="30" height="30" rx="10" fill="#274956" stroke="none" stroke-width="1.5"/><text x="41" y="291" font-size="19" font-weight="700" fill="#ffc4a5" text-anchor="middle">3</text><text x="69" y="291" font-size="21" font-weight="600" fill="white" text-anchor="start">Controllo duplicati</text><path d="M25 312h316" stroke="#34515d" stroke-width="1.3" fill="none"/><rect x="26" y="325" width="30" height="30" rx="10" fill="#274956" stroke="none" stroke-width="1.5"/><text x="41" y="347" font-size="19" font-weight="700" fill="#ffc4a5" text-anchor="middle">4</text><text x="69" y="347" font-size="21" font-weight="600" fill="white" text-anchor="start">File temporaneo</text></g>
 
-<path d="M720 634l0 74" stroke="#64808c" stroke-width="3.5" fill="none" marker-start="url(#local)" marker-end="url(#local)"/>
-<g transform="translate(537 716)"><rect x="0" y="0" width="366" height="177" rx="22" fill="#eef4f3" stroke="#cddcdb" stroke-width="1.5"/><text x="23" y="42" font-size="24" font-weight="700" fill="#192e38" text-anchor="start">Volumi Docker</text><path d="M23 60h320" stroke="#ccdad8" stroke-width="2" fill="none"/><text x="23" y="98" font-size="21" font-weight="600" fill="#192e38" text-anchor="start">SQLite</text><text x="342" y="98" font-size="20" font-weight="500" fill="#465f69" text-anchor="end">/data</text><text x="23" y="144" font-size="21" font-weight="600" fill="#192e38" text-anchor="start">File locali</text><text x="342" y="144" font-size="20" font-weight="500" fill="#465f69" text-anchor="end">/downloads</text></g>
+<path d="M720 632v28" stroke="#64808c" stroke-width="2.6" fill="none" marker-start="url(#local)" marker-end="url(#local)"/>
+<g id="storage" transform="translate(472 666)">
+  <rect width="496" height="227" rx="22" fill="#eef4f3" stroke="#cddcdb" stroke-width="1.5"/>
+  <g text-anchor="middle" fill="#192e38" font-weight="700">
+    <text x="248" y="37" font-size="24">Database</text>
+    <rect x="16" y="54" width="211" height="94" rx="15" fill="white" stroke="#cddcdb" stroke-width="1.5"/>
+    <text x="121.5" y="92" font-size="24">SQLite</text>
+    <text x="121.5" y="124" font-size="20" font-weight="500" fill="#465f69">Predefinito</text>
+    <text x="248" y="107" font-size="19" fill="#465f69">o</text>
+    <rect x="269" y="54" width="211" height="94" rx="15" fill="white" stroke="#cddcdb" stroke-width="1.5"/>
+    <text x="374.5" y="92" font-size="24">PostgreSQL 16+</text>
+    <text x="374.5" y="124" font-size="20" font-weight="500" fill="#465f69">Server esterno</text>
+  </g>
+  <path d="M22 166h452" stroke="#ccdad8" stroke-width="2"/>
+  <text x="23" y="204" font-size="21" font-weight="700" fill="#192e38">Volumi Docker</text>
+  <text x="473" y="204" font-size="21" font-weight="500" fill="#465f69" text-anchor="end">/data · /downloads</text>
+</g>
 
 <path d="M418 336l112 0" stroke="#007e76" stroke-width="3.5" fill="none" stroke-dasharray="9 7" marker-end="url(#sync)"/>
 <text x="474" y="318" font-size="19" font-weight="600" fill="#007e76" text-anchor="middle">Catalogo</text>

@@ -50,7 +50,7 @@ Guarda os seus romances no Calibre, um amigo partilha mangas através do Kavita 
 
 O Lectivane também funciona de forma autónoma. Ligue uma biblioteca para pesquisar no catálogo sem copiar todos os ficheiros. Por exemplo, ao importar um EPUB do Calibre-Web para o Kavita, o Lectivane verifica as permissões, o formato e a existência de duplicados. O original permanece no Calibre-Web.
 
-[![Dez fontes opcionais alimentam o catálogo do Lectivane. Sete destinos podem receber cópias. As setas tracejadas indicam a sincronização do catálogo e as setas cor de laranja a transferência dos ficheiros.](docs/github/architecture-pt.svg)](docs/github/architecture-pt.svg)
+[![Dez fontes opcionais alimentam o catálogo do Lectivane. Sete destinos podem receber cópias. As setas tracejadas indicam a sincronização do catálogo e as setas cor de laranja a transferência dos ficheiros. Numa instalação nova pode escolher o SQLite por predefinição ou um servidor PostgreSQL 16+ externo. Ambas as opções utilizam /data e /downloads.](docs/github/architecture-pt.svg)](docs/github/architecture-pt.svg)
 
 ## Transferir um livro
 
@@ -76,6 +76,33 @@ Cada biblioteca decide que ficheiros partilha. O proprietário e os administrado
 Escolha **um único método** numa pasta nova. A imagem para Linux AMD64 inclui o servidor Go, a interface web e SQLite. Pode começar com os seus livros. Os clientes de transferências são opcionais.
 
 O SQLite é a opção predefinida. Numa instalação nova pode utilizar [uma base de dados PostgreSQL externa](docs/postgresql.md). Os dados do SQLite não são convertidos automaticamente. Guarde uma cópia da base de dados externa juntamente com os volumes.
+
+<details>
+<summary>PostgreSQL 16+ externo com Docker ou Compose</summary>
+
+Prepare uma base de dados vazia e um utilizador dedicado no servidor PostgreSQL. Guarde o URL completo em `/srv/lectivane/secrets/db-url` e dê permissão de leitura ao UID 1000.
+
+**Compose** · Depois de executar o comando `curl` abaixo, crie `compose.override.yaml` ao lado de `compose.yaml` antes do primeiro arranque.
+
+```yaml
+services:
+  lectivane:
+    environment:
+      LECTIVANE_DATABASE_URL_FILE: /run/secrets/lectivane-db
+    volumes:
+      - /srv/lectivane/secrets/db-url:/run/secrets/lectivane-db:ro
+```
+
+**Docker sem Compose** · Adicione estas duas opções antes do nome da imagem no comando `docker run`.
+
+```text
+--env LECTIVANE_DATABASE_URL_FILE=/run/secrets/lectivane-db
+--mount type=bind,src=/srv/lectivane/secrets/db-url,dst=/run/secrets/lectivane-db,readonly
+```
+
+Se a plataforma já gerir os segredos, `LECTIVANE_DATABASE_URL` aceita diretamente o URL completo. Defina apenas uma variável. Se ambas estiverem vazias, o Lectivane utiliza SQLite.
+
+</details>
 
 Para obter a imagem estável mais recente, use `docker pull ghcr.io/lectivane/lectivane:latest`. Os comandos seguintes indicam a versão exata para permitir repetir a instalação.
 
