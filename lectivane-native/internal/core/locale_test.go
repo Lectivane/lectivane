@@ -30,8 +30,12 @@ func TestInterfaceLanguages(t *testing.T) {
 	check := func(who, lang string) {
 		t.Helper()
 		body := page(who, "/", 200)
+		opening := interfaceText(lang, "Ouverture de votre bibliothèque…")
 		if !strings.Contains(body, `<html lang="`+lang+`"`) || !strings.Contains(body, interfaceText(lang, "Filtres")) || !strings.Contains(body, "</html>") {
 			t.Fatalf("%s expected %s, got %s", who, lang, limit(body, 90))
+		}
+		if !strings.Contains(body, `<p role="status">`+opening+`</p>`) || (lang != "fr" && opening == "Ouverture de votre bibliothèque…") {
+			t.Fatalf("opening status for %s in %s", who, lang)
 		}
 	}
 	check("Admin", "fr")
@@ -47,6 +51,9 @@ func TestInterfaceLanguages(t *testing.T) {
 	profile := M{"displayName": "Accueil", "format": "book", "theme": "dark", "color": "ocean", "language": "fr", "interfaceLanguage": "pt"}
 	call(t, a, "Lecteur", "profile", profile, 200)
 	check("Lecteur", "pt")
+	if !strings.Contains(page("Lecteur", "/", 200), `data-theme="dark"`) {
+		t.Fatal("opening theme missing")
+	}
 	for lang, welcome := range map[string]string{"fr": "Bienvenue", "en": "Welcome", "it": "Benvenuto", "es": "Te damos la bienvenida", "pt": "Boas-vindas"} {
 		call(t, a, "Admin", "interface/default", M{"language": lang}, 200)
 		state := call(t, a, "Admin", "state", nil, 200)
@@ -82,6 +89,9 @@ func TestInterfaceLanguages(t *testing.T) {
 	call(t, a, "Lecteur", "profile", profile, 200)
 	call(t, a, "Lecteur", "theme", M{"theme": "light"}, 200)
 	check("Lecteur", "pt")
+	if !strings.Contains(page("Lecteur", "/", 200), `data-theme="light"`) {
+		t.Fatal("opening theme unchanged")
+	}
 	state := call(t, a, "Lecteur", "state", nil, 200)
 	if obj(state["profile"])["interfaceLanguage"] != "pt" || obj(state["discovery"])["language"] != "fr" || obj(state["profile"])["displayName"] != "Accueil" {
 		t.Fatal("profile settings must remain independent")

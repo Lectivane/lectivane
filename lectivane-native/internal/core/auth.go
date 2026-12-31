@@ -174,11 +174,7 @@ func (a *App) account(ctx context.Context, w http.ResponseWriter, u user, op str
 			if op == "users" && u.Role == "manager" && !managerActive(tx, u.ID) {
 				return forbidden
 			}
-			result, err := tx.Exec(insertAccount, name, stored, op == "setup" || in.Admin && a.ownerID == 0)
-			if err != nil {
-				return err
-			}
-			id, err = result.LastInsertId()
+			err := tx.QueryRow(insertAccount+" RETURNING id", name, stored, op == "setup" || in.Admin && a.ownerID == 0).Scan(&id)
 			if err != nil {
 				return err
 			}

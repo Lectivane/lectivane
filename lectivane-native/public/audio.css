@@ -53,6 +53,27 @@
 .sleeve .backdrop { position: absolute; inset: -25% 0; filter: blur(8px) brightness(.66); }
 .sleeve .generated img { object-fit: contain; background: inherit; }
 .sleeve .generated b { -webkit-line-clamp: 3; }
+/* The carousel, settings and preview have different aspect ratios. Keep the
+   square sleeve and the visible rim together inside the artwork column. */
+.jacketArt:has(> .album) { container-type: size; }
+@media (min-width: 1051px) {
+  /* Reserve the two carousel buttons, their gap and the right inset. */
+  .hero[data-art='jacket'] .jacketArt:has(> .album) { grid-template-columns: 58% 1fr max(8%, 103px); }
+}
+.jacketArt > .album {
+  grid-column: 2;
+  justify-self: center;
+  width: min(100%, 90cqh);
+  padding: 0;
+  aspect-ratio: 100 / 86;
+}
+.jacketArt .sleeve {
+  width: 86%;
+  border-radius: 2.5%;
+  box-shadow: 0 6px 12px #0004, 4px 18px 34px #0005;
+}
+.jacketArt .sleeve img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.jacketArt[hidden] { display: none; }
 .audioCard .jacket, .audioCard:hover .jacket { box-shadow: none; }
 .audioCard .medium {
   display: flex;

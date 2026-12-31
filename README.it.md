@@ -34,6 +34,8 @@
 
 ![La pagina Scopri con Orgoglio e pregiudizio, libri e audiolibri](docs/github/decouvrir-it.jpg)
 
+**[Novità della versione 1.6.0-go.1](RELEASE.md)** · Scegli l’ordine dei classici in primo piano o visualizzali in ordine casuale. Un disco dietro la copertina identifica gli audiolibri. Per le nuove installazioni puoi scegliere PostgreSQL 16+ come alternativa a SQLite, l’opzione predefinita.
+
 ## Una ricerca in tutte le tue biblioteche
 
 Tieni i romanzi in Calibre, un amico condivide i manga da Kavita e i tuoi fumetti sono in una cartella. Carica i fumetti in Lectivane e collega le due biblioteche. Con una sola ricerca puoi confrontare le copie disponibili e scegliere l’edizione che preferisci. Ogni responsabile mantiene il controllo dei propri file e permessi.
@@ -63,6 +65,8 @@ Se il libro è già condiviso, apri la scheda, scegli la copia e seleziona **Sca
 
 In modalità comunitaria il proprietario gestisce per impostazione predefinita le richieste esterne. In modalità avanzata, un amministratore può usare i propri servizi dopo l’approvazione. I lettori possono seguire le richieste senza vedere gli indicizzatori privati o le credenziali.
 
+**Trovare l’edizione giusta.** Lectivane classifica separatamente libri, audiolibri, manga e fumetti. La ricerca di un audiolibro dà la precedenza ai file audio. Per manga e fumetti, un file indicato come EPUB 3 ha la priorità rispetto a un CBZ o CBR equivalente. I torrent duplicati vengono raggruppati. In caso di dubbi sul volume o sul formato è necessaria una verifica manuale.
+
 **Usi un client di download separato?** In `INCOMING_VOLUME` indica il percorso della cartella dei download completati sul computer che ospita Docker. Compose la monta in sola lettura in `/incoming`. Scarica e condividi solo contenuti autorizzati.
 
 Ogni biblioteca decide quali file condividere. Il proprietario e gli amministratori possono simulare i permessi per categoria, salvare un profilo di importazione e modificare più lettori insieme. Le richieste torrent richiedono approvazione per impostazione predefinita. Con il consenso del proprietario, il responsabile può autorizzare un singolo lettore ad avviare il download se esiste una sola corrispondenza affidabile.
@@ -70,6 +74,10 @@ Ogni biblioteca decide quali file condividere. Il proprietario e gli amministrat
 ## Installazione con Docker
 
 Scegli **un solo metodo** in una nuova cartella. L’immagine Linux AMD64 include il server Go, l’interfaccia web e SQLite. Puoi cominciare con i tuoi libri. I client di download sono facoltativi.
+
+SQLite è la scelta predefinita. Per una nuova installazione puoi usare [un database PostgreSQL esterno](docs/postgresql.md). I dati SQLite esistenti non vengono convertiti automaticamente. Salva il database esterno insieme ai volumi.
+
+Per ottenere l’ultima immagine stabile, usa `docker pull ghcr.io/lectivane/lectivane:latest`. I comandi seguenti specificano la versione per permetterti di ripetere l’installazione.
 
 ### Compose con l’immagine precompilata
 
@@ -89,12 +97,12 @@ In un terminale POSIX, conserva `.env` e i due volumi con nome. Se usi un client
 
 ```sh
 touch .env
-docker pull ghcr.io/lectivane/lectivane:1.5.3-go.1
+docker pull ghcr.io/lectivane/lectivane:1.6.0-go.1
 docker run -d --name lectivane --init --restart unless-stopped --stop-timeout 25 \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
   --env-file .env -p 127.0.0.1:8792:8792 \
   -v lectivane_data:/data -v lectivane_downloads:/downloads \
-  ghcr.io/lectivane/lectivane:1.5.3-go.1
+  ghcr.io/lectivane/lectivane:1.6.0-go.1
 docker ps --filter name=lectivane
 ```
 
@@ -180,7 +188,7 @@ Apri un EPUB senza DRM, un file TXT, un PDF non protetto o un archivio CBZ. Sceg
 
 | Volume Docker | Percorso | Contenuto |
 | --- | --- | --- |
-| `data` | `/data` | Database SQLite, account e impostazioni |
+| `data` | `/data` | Database SQLite predefinito, dati locali e cache delle copertine |
 | `downloads` | `/downloads` | Libri locali e download |
 | `incoming` | `/incoming` | Download esterni completati, in sola lettura |
 

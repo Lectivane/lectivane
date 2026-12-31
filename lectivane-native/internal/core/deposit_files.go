@@ -165,20 +165,24 @@ func depositArchive(f *os.File, ext string, size int64) (M, []byte, error) {
 	return inspectArchive(f, ext, size, false)
 }
 
-func inspectArchive(f *os.File, ext string, size int64, requireClear bool) (M, []byte, error) {
+type archiveFiles map[string]*zip.File
+
+// Bound the directory and individual reads for both deposits and torrent
+// verification. No entry is extracted into the filesystem.
+func publicationFiles(f *os.File, ext string, size int64, requireClear bool) (archiveFiles, string, error) {
 	tail := make([]byte, min(size, 65557))
 	if _, e := f.ReadAt(tail, size-int64(len(tail))); e != nil {
-		return nil, nil, e
+		return nil, "", e
 	}
 	i := bytes.LastIndex(tail, []byte("PK\x05\x06"))
 	if i < 0 || len(tail)-i < 22 || binary.LittleEndian.Uint32(tail[i+12:]) > 8<<20 || binary.LittleEndian.Uint16(tail[i+10:]) > 20000 {
-		return nil, nil, errDepositType
+		return nil, "", errDepositType
 	}
 	z, err := zip.NewReader(f, size)
 	if err != nil || len(z.File) > 20000 {
-		return nil, nil, errDepositType
+		return nil, "", errDepositType
 	}
-	files := map[string]*zip.File{}
+	files := archiveFiles{}
 	var firstPage, order string
 	for _, entry := range z.File {
 		if entry.FileInfo().IsDir() {
@@ -186,10 +190,10 @@ func inspectArchive(f *os.File, ext string, size int64, requireClear bool) (M, [
 		}
 		name := entry.Name
 		if !fs.ValidPath(name) || strings.Contains(name, "\\") || !entry.Mode().IsRegular() || len(name) > 1024 || entry.Flags&1 != 0 || files[name] != nil {
-			return nil, nil, errDepositType
+			return nil, "", errDepositType
 		}
 		if requireClear && (strings.EqualFold(name, "META-INF/encryption.xml") || strings.EqualFold(name, "META-INF/rights.xml")) {
-			return nil, nil, errDepositType
+			return nil, "", errDepositType
 		}
 		files[name] = entry
 		if ext == "cbz" && among(extension(name), "png", "jpg", "jpeg", "webp") && !strings.HasPrefix(name, "__MACOSX/") {
@@ -198,22 +202,48 @@ func inspectArchive(f *os.File, ext string, size int64, requireClear bool) (M, [
 			}
 		}
 	}
-	read := func(name string, maxSize int64) []byte {
-		item := files[name]
-		if item == nil || item.UncompressedSize64 > uint64(maxSize) {
-			return nil
-		}
-		r, e := item.Open()
-		if e != nil {
-			return nil
-		}
-		defer r.Close()
-		data, e := readLimited(r, maxSize)
-		if e != nil {
-			return nil
-		}
-		return data
+	return files, firstPage, nil
+}
+
+func (files archiveFiles) read(name string, maxSize int64) []byte {
+	item := files[name]
+	if item == nil || item.UncompressedSize64 > uint64(maxSize) {
+		return nil
 	}
+	r, e := item.Open()
+	if e != nil {
+		return nil
+	}
+	defer r.Close()
+	data, e := readLimited(r, maxSize)
+	if e != nil {
+		return nil
+	}
+	return data
+}
+
+func (files archiveFiles) epubPackage() (string, []byte) {
+	if string(files.read("mimetype", 128)) != "application/epub+zip" {
+		return "", nil
+	}
+	var container struct {
+		Roots []struct {
+			File string `xml:"full-path,attr"`
+		} `xml:"rootfiles>rootfile"`
+	}
+	if xml.Unmarshal(files.read("META-INF/container.xml", 128<<10), &container) != nil || len(container.Roots) == 0 {
+		return "", nil
+	}
+	opf := container.Roots[0].File
+	return opf, files.read(opf, 2<<20)
+}
+
+func inspectArchive(f *os.File, ext string, size int64, requireClear bool) (M, []byte, error) {
+	files, firstPage, err := publicationFiles(f, ext, size, requireClear)
+	if err != nil {
+		return nil, nil, err
+	}
+	read := files.read
 	if ext == "cbz" {
 		if files["META-INF/container.xml"] != nil || files["mimetype"] != nil || firstPage == "" {
 			return nil, nil, errDepositType
@@ -238,18 +268,7 @@ func inspectArchive(f *os.File, ext string, size int64, requireClear bool) (M, [
 		}
 		return M{"title": title, "author": first(c.Writer, c.Penciller), "seriesName": c.Series, "seriesNumber": c.Number, "publisher": c.Publisher, "year": c.Year, "description": c.Summary, "language": c.LanguageISO, "genre": c.Genre, "pages": c.PageCount, "isbn": releaseISBN(c.GTIN)}, jacketThumbnail(data), nil
 	}
-	if string(read("mimetype", 128)) != "application/epub+zip" {
-		return nil, nil, errDepositType
-	}
-	var container struct {
-		Roots []struct {
-			File string `xml:"full-path,attr"`
-		} `xml:"rootfiles>rootfile"`
-	}
-	if xml.Unmarshal(read("META-INF/container.xml", 128<<10), &container) != nil || len(container.Roots) == 0 {
-		return nil, nil, errDepositType
-	}
-	opf := container.Roots[0].File
+	opf, document := files.epubPackage()
 	var pkg struct {
 		XMLName xml.Name `xml:"package"`
 		Info    struct {
@@ -275,7 +294,7 @@ func inspectArchive(f *os.File, ext string, size int64, requireClear bool) (M, [
 			Media string `xml:"media-type,attr"`
 		} `xml:"manifest>item"`
 	}
-	if xml.Unmarshal(read(opf, 2<<20), &pkg) != nil || len(pkg.Manifest) == 0 {
+	if xml.Unmarshal(document, &pkg) != nil || len(pkg.Manifest) == 0 {
 		return nil, nil, errDepositType
 	}
 	p := pkg.Info

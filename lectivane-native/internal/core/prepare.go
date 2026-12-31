@@ -273,6 +273,9 @@ func (a *App) prepared(ctx context.Context, r, j M, tmp string) (*os.File, error
 	}
 	if extension(f.Name()) == "zip" {
 		defer f.Close()
+		if err := checkTorrentPayload(r, "zip"); err != nil {
+			return nil, err
+		}
 		f, err = extract(ctx, f, format, tmp)
 		if err != nil {
 			return nil, err
@@ -287,6 +290,12 @@ func (a *App) prepared(ctx context.Context, r, j M, tmp string) (*os.File, error
 	if e := validateFile(extension(f.Name()), header[:n]); e != nil {
 		_ = f.Close()
 		return nil, e
+	}
+	if str(r, "filename") == "" {
+		if e := checkTorrentFile(r, f); e != nil {
+			_ = f.Close()
+			return nil, e
+		}
 	}
 	return f, nil
 }

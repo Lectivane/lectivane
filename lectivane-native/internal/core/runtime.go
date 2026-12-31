@@ -65,6 +65,8 @@ func newRuntime() *runtimeState {
 	}
 }
 func Start(parent context.Context, s *Store, cfg Config, ui fs.FS) (*App, error) {
+	// Only the database pools need connection credentials.
+	cfg.Defaults.databaseURL = ""
 	if err := s.saveBooks(parent, defs.Catalogue); err != nil {
 		return nil, err
 	}
@@ -627,7 +629,12 @@ func (a *App) snapshot(ctx context.Context, u user, lang string, lazyDirectory b
 		services = append(services, srv)
 	}
 	m["services"] = services
-	m["dashboard"] = adminOverview(services, accounts, dest)
+	dashboard := adminOverview(services, accounts, dest)
+	dashboard["database"] = "SQLite"
+	if a.pgSchema != "" {
+		dashboard["database"] = "PostgreSQL"
+	}
+	m["dashboard"] = dashboard
 	return m, nil
 }
 

@@ -38,6 +38,9 @@ func (a *App) chooseWaiting(ctx context.Context, u user, id int64, b M) (any, er
 	}
 	lang := first(str(r, "language"), "any")
 	match, reason := manualCandidate(searchReference(decode(r["data"]), r), t.data, t.format, t.query, lang, t.distant)
+	if yes(match.row["otherFormat"]) && !yes(b["acknowledge"]) {
+		return nil, forbidden
+	}
 	if reason != "" || lang != "any" && match.row["language"] != lang {
 		return nil, forbidden
 	}
@@ -215,6 +218,9 @@ func (a *App) processChange(ctx context.Context, u user, id int64, action string
 				return forbidden
 			}
 			match, reason := manualCandidate(searchReference(decode(r["data"]), r), t.data, t.format, t.query, lang, t.distant)
+			if yes(match.row["otherFormat"]) && !yes(b["acknowledge"]) {
+				return forbidden
+			}
 			if reason != "" || t.format != r["format"] || t.book != r["book_id"] || lang != "any" && match.row["language"] != lang {
 				return conflict("Le fichier ne correspond plus à la demande. Relancez la recherche.")
 			}

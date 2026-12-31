@@ -270,7 +270,7 @@ func TestAutoSelectAndFolder(t *testing.T) {
 	}
 }
 func TestMigrationPreservesOriginal(t *testing.T) {
-	s := startDB(t)
+	s := sqliteFixture(t)
 	ctx := t.Context()
 	if e := s.exec(ctx, "INSERT INTO sessions VALUES('test',1,1234567);INSERT INTO library VALUES('local','dune','book')"); e != nil {
 		t.Fatal(e)

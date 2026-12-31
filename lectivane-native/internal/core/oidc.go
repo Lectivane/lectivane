@@ -235,11 +235,10 @@ func (a *App) loginOIDC(w http.ResponseWriter, r *http.Request, u user) string {
 			if exists || !accountPattern.MatchString(name) {
 				name = first(name, "Lecteur") + "-" + random()[:8]
 			}
-			result, e := tx.Exec(insertAccount, name, "!oidc", admin)
+			e = tx.QueryRow(insertAccount+" RETURNING id", name, "!oidc", admin).Scan(&uid)
 			if e != nil {
 				return e
 			}
-			uid, _ = result.LastInsertId()
 			if _, e = tx.Exec("INSERT INTO oidc_identities VALUES(?,?,?,1)", iss, sub, uid); e != nil {
 				return e
 			}

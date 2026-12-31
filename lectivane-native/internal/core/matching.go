@@ -114,7 +114,13 @@ func isbnSignals(label, expected string) (equal, different bool) {
 	return
 }
 
-func comparison(book, row M, format string) string {
+func comparison(book, row M, format string, match M) string {
+	return (offerView{}).comparison(book, row, format, match)
+}
+
+func (v offerView) comparison(book, row M, format string, match M) string {
+	tr := func(key string) string { return interfaceText(v.lang, key) }
+	value := func(key, n string) string { return strings.ReplaceAll(tr(key), "{n}", n) }
 	title, author, id := identifiedTitle(book, format)
 	if title == "" {
 		return ""
@@ -123,32 +129,38 @@ func comparison(book, row M, format string) string {
 	title = releaseKey(titleInLabel(label, title, book, format))
 	signals := []string{}
 	if hasWords(label, title) {
-		signals = append(signals, "Titre retrouvé")
+		signals = append(signals, tr("Titre retrouvé"))
 	} else {
-		signals = append(signals, "Titre différent ou incomplet")
+		signals = append(signals, tr("Titre différent ou incomplet"))
 	}
 	if _, ok := withoutAuthor(withoutPhrase(label, title)+" "+canonical(str(row, "author")), author); ok {
-		signals = append(signals, "auteur retrouvé")
+		signals = append(signals, tr("auteur retrouvé"))
 	} else {
-		signals = append(signals, "auteur non confirmé")
+		signals = append(signals, tr("auteur non confirmé"))
 	}
 	want, got := partMarker.FindString(title), partMarker.FindAllString(label, -1)
-	if len(got) > 1 {
-		signals = append(signals, "plusieurs tomes indiqués")
+	if n := str(match, "detectedVolume"); n != "" {
+		if yes(match["volumeConfirmed"]) {
+			signals = append(signals, value("tome {n} confirmé", n))
+		} else {
+			signals = append(signals, value("tome {n} à vérifier", n))
+		}
+	} else if len(got) > 1 {
+		signals = append(signals, tr("plusieurs tomes indiqués"))
 	} else if len(got) > 0 && got[0] != want {
-		signals = append(signals, "numéro à vérifier ("+got[0]+")")
+		signals = append(signals, value("numéro à vérifier ({n})", partMarker.FindStringSubmatch(got[0])[1]))
 	} else if want != "" && len(got) == 0 {
-		signals = append(signals, "tome non indiqué")
+		signals = append(signals, tr("tome non indiqué"))
 	} else if want != "" {
-		signals = append(signals, want+" confirmé")
+		signals = append(signals, value("tome {n} confirmé", partMarker.FindStringSubmatch(want)[1]))
 	}
 	if same, other := isbnSignals(label, id); other {
-		signals = append(signals, "autre ISBN")
+		signals = append(signals, tr("autre ISBN"))
 	} else if same {
-		signals = append(signals, "même ISBN")
+		signals = append(signals, tr("même ISBN"))
 	}
 	if y := str(book, "year"); len(y) == 4 && hasWords(label, y) {
-		signals = append(signals, "année "+y)
+		signals = append(signals, value("année {n}", y))
 	}
 	return strings.Join(signals, " · ")
 }

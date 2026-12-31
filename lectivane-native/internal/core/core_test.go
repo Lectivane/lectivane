@@ -13,12 +13,22 @@ import (
 
 func startDB(t *testing.T) *Store {
 	t.Helper()
+	return seedFixture(t, testStore(t))
+}
+
+func sqliteFixture(t *testing.T) *Store {
+	t.Helper()
 	s, err := Open(t.Context(), t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
+	return seedFixture(t, s)
+}
+
+func seedFixture(t *testing.T, s *Store) *Store {
+	t.Helper()
 	t.Cleanup(s.Close)
-	_, err = s.writer.Exec(`INSERT INTO users(name,password,admin) VALUES('Admin','-',1),('Alice','-',0),('Bob','-',0);
+	_, err := s.writer.Exec(`INSERT INTO users(name,password,admin) VALUES('Admin','-',1),('Alice','-',0),('Bob','-',0);
  INSERT INTO books VALUES('dune','{"id":"dune","title":"Dune","formats":["book","audio"]}','dune|frank herbert','',1)`)
 	if err != nil {
 		t.Fatal(err)
@@ -43,7 +53,11 @@ func TestReaderPoolBurstReuse(t *testing.T) {
 			defer conn.Close()
 			var readOnly bool
 			var current string
-			if err := conn.QueryRowContext(ctx, "PRAGMA query_only").Scan(&readOnly); err != nil || !readOnly {
+			readonlyQuery := "PRAGMA query_only"
+			if postgresTesting() {
+				readonlyQuery = "SELECT current_setting('transaction_read_only') = 'on'"
+			}
+			if err := conn.QueryRowContext(ctx, readonlyQuery).Scan(&readOnly); err != nil || !readOnly {
 				t.Fatalf("read connection is not query-only: %v", err)
 			}
 			if err := conn.QueryRowContext(ctx, "SELECT name FROM users WHERE id=2").Scan(&current); err != nil || current != name {

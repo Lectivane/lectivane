@@ -34,6 +34,8 @@
 
 ![La page Découvrir de Lectivane avec Orgueil et Préjugés, des livres et des livres audio](docs/github/decouvrir-fr.jpg)
 
+**[Nouveautés de la version 1.6.0-go.1](RELEASE.md)** · Affichez les classiques à la une dans l’ordre de votre choix ou de façon aléatoire. Un disque derrière la jaquette distingue les livres audio. Les nouvelles installations peuvent utiliser une base PostgreSQL 16+ externe. SQLite reste le choix par défaut.
+
 ## Une recherche dans toutes vos bibliothèques
 
 Vos romans sont dans Calibre, un ami partage ses mangas depuis Kavita et vos BD attendent dans un dossier. Déposez les BD dans Lectivane et connectez les deux bibliothèques. Une seule recherche vous permet de comparer les exemplaires et de choisir votre édition. Chaque responsable garde la main sur ses fichiers et ses autorisations.
@@ -63,6 +65,8 @@ Le livre est déjà partagé ? Ouvrez sa fiche, choisissez votre exemplaire et
 
 En mode communautaire, le propriétaire traite les demandes externes par défaut. Un administrateur en mode avancé peut utiliser ses propres services après validation. Les lecteurs suivent leurs demandes sans voir les indexeurs privés ni les identifiants.
 
+**Trouver la bonne édition.** Lectivane classe séparément les livres, les livres audio, les mangas et les BD. Une recherche de livre audio privilégie les fichiers audio. Pour les mangas et BD, un EPUB 3 annoncé passe devant un CBZ ou CBR équivalent. Les torrents en double sont regroupés. Si le tome ou le format reste incertain, vous gardez la main sur le choix du fichier.
+
 **Vous utilisez un client de téléchargement séparé ?** Pour que Lectivane retrouve les fichiers terminés, indiquez dans `INCOMING_VOLUME` le chemin du dossier de fin de téléchargement sur l’hôte Docker. Compose le monte en lecture seule dans `/incoming`. Utilisez uniquement des contenus que vous êtes autorisé à télécharger et à partager.
 
 Chaque bibliothèque choisit les fichiers accessibles. Le propriétaire et les administrateurs peuvent simuler les droits par catégorie, mémoriser un profil d’import et modifier plusieurs lecteurs à la fois. Les nouvelles demandes par torrent restent à valider par défaut. Avec l’accord du propriétaire, le responsable peut autoriser un lecteur à lancer automatiquement un téléchargement si une seule édition fiable correspond.
@@ -70,6 +74,10 @@ Chaque bibliothèque choisit les fichiers accessibles. Le propriétaire et les a
 ## Installer avec Docker
 
 Choisissez **une seule méthode** dans un nouveau dossier. L’image Linux AMD64 réunit le serveur Go, l’interface web et SQLite. Vous pouvez commencer avec vos propres livres. Les clients de téléchargement sont facultatifs.
+
+SQLite est utilisé par défaut. Pour une installation neuve, vous pouvez choisir [une base PostgreSQL externe](docs/postgresql.md). Vos données SQLite ne sont jamais converties automatiquement. Sauvegardez la base externe en même temps que les volumes.
+
+Pour récupérer la dernière image stable, utilisez `docker pull ghcr.io/lectivane/lectivane:latest`. Les commandes ci-dessous indiquent une version précise pour pouvoir reproduire l’installation.
 
 ### Compose avec l’image prête à l’emploi
 
@@ -89,12 +97,12 @@ Dans un terminal Linux ou macOS, conservez `.env` et les deux volumes nommés. P
 
 ```sh
 touch .env
-docker pull ghcr.io/lectivane/lectivane:1.5.3-go.1
+docker pull ghcr.io/lectivane/lectivane:1.6.0-go.1
 docker run -d --name lectivane --init --restart unless-stopped --stop-timeout 25 \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
   --env-file .env -p 127.0.0.1:8792:8792 \
   -v lectivane_data:/data -v lectivane_downloads:/downloads \
-  ghcr.io/lectivane/lectivane:1.5.3-go.1
+  ghcr.io/lectivane/lectivane:1.6.0-go.1
 docker ps --filter name=lectivane
 ```
 
@@ -180,7 +188,7 @@ Ouvrez un EPUB sans DRM, un fichier TXT, un PDF non protégé ou une archive CBZ
 
 | Volume Docker | Chemin | Contenu |
 | --- | --- | --- |
-| `data` | `/data` | Base SQLite, comptes et réglages |
+| `data` | `/data` | Base SQLite par défaut, état local et cache des jaquettes |
 | `downloads` | `/downloads` | Livres locaux et téléchargements |
 | `incoming` | `/incoming` | Téléchargements externes terminés, en lecture seule |
 

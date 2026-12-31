@@ -1,7 +1,7 @@
 import { localize, tr } from './locale.js';
 import { esc, icon, button, submit, dataId, bytes, formatName } from './ui.js';
 
-import { authorHint, distantDisclosure, distantCheck } from './selection.js';
+import { authorHint, distantDisclosure, otherFormatsDisclosure, distantCheck } from './selection.js';
 const control = (key, label, glyph, extra = '') =>
   `<button type="button" class="btn ${extra}" data-choice="${key}">${icon(glyph, 16)}${esc(label)}</button>`;
 
@@ -14,7 +14,7 @@ function fileInfo(o) {
     o.seeds == null ? '' : o.seeds + ' source' + (o.seeds === 1 ? '' : 's'),
   ].filter(Boolean);
   return `<div class="fileSummary">
-    <div class="matchTags">${o.ext ? `<span class="fileExt">${esc(o.ext.toUpperCase())}</span>` : ''}
+    <div class="matchTags">${o.type ? `<span class="fileExt">${esc(o.type)}</span>` : ''}
       <span class="matchReason ${o.strongMatch ? 'strongMatch' : ''}">${esc(o.match)}</span>
       ${o.seeds === 0 ? localize('<span class="danger">Sans source</span>') : ''}
     </div>
@@ -25,7 +25,10 @@ function fileInfo(o) {
 
 export function showSuggestions(root, book, format, { api, refresh, noteField, mailField }) {
   let rows = [],
+    others = [],
     distant = [],
+    choices = [],
+    formatsOpen = false,
     expanded = false,
     empty = '',
     limit = 4,
@@ -62,10 +65,12 @@ export function showSuggestions(root, book, format, { api, refresh, noteField, m
           .join('')}</div>
       ${rows.length > limit ? control('more', tr('Afficher plus de fichiers (') + (rows.length - limit) + ')', 'ChevronDown', 'link moreFiles') : ''}`
       : `<div class="matchEmpty">${icon('Search', 19)}<span>${esc(empty)}</span></div>`;
-    if (distant.length) results.insertAdjacentHTML('beforeend', distantDisclosure(distant, distant.map((o,i) =>
+    const examine = (files, offset) => files.map((o,i) =>
       localize`<article class="matchRow">${fileInfo(o)}
-        <button type="button" class="btn pickMatch" data-choice="${rows.length+i}" aria-label="Examiner ${esc(o.title)}">Examiner ${icon('ChevronRight',15)}</button>
-      </article>`).join(''), expanded));
+        <button type="button" class="btn pickMatch" data-choice="${offset+i}" aria-label="Examiner ${esc(o.title)}">Examiner ${icon('ChevronRight',15)}</button>
+      </article>`).join('');
+    if (others.length) results.insertAdjacentHTML('beforeend', otherFormatsDisclosure(others, examine(others, rows.length), formatsOpen));
+    if (distant.length) results.insertAdjacentHTML('beforeend', distantDisclosure(distant, examine(distant, rows.length+others.length), expanded));
   }
   async function load(force = false) {
     request?.abort();
@@ -83,7 +88,10 @@ export function showSuggestions(root, book, format, { api, refresh, noteField, m
         return;
       }
       rows = data.rows;
+      others = data.otherFormats || [];
       distant = data.distant || [];
+      choices = [...rows,...others,...distant];
+      formatsOpen = false;
       expanded = false;
       limit = 4;
       empty = data.message || tr('Aucun fichier trouvé pour cette recherche.');
@@ -94,8 +102,9 @@ export function showSuggestions(root, book, format, { api, refresh, noteField, m
     }
   }
   function choose(i) {
-    expanded = !!results.querySelector('.distantFiles')?.open;
-    const row = (selected = rows[i] || distant[i-rows.length]);
+    formatsOpen = !!results.querySelector('.otherFormats')?.open;
+    expanded = !!results.querySelector('.distantFiles:not(.otherFormats)')?.open;
+    const row = (selected = choices[i]);
     edit.hidden = true;
     search.hidden = true;
     count.textContent = '';
@@ -131,7 +140,7 @@ export function showSuggestions(root, book, format, { api, refresh, noteField, m
       list();
       results.querySelector('[data-choice="' + first + '"]')?.focus({ preventScroll: true });
     } else if (key === 'back') {
-      const i = selected.distant ? rows.length + distant.indexOf(selected) : rows.indexOf(selected);
+      const i = choices.indexOf(selected);
       list();
       results.querySelector('[data-choice="' + i + '"]')?.focus();
     } else choose(Number(key));

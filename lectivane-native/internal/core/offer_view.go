@@ -23,7 +23,7 @@ func (v offerView) message(counts map[string]int, failed bool) string {
 		return tr("Aucun fichier trouvé pour cette recherche.")
 	}
 	var reasons []string
-	for _, d := range []formOption{{"blocked", "type non autorisé"}, {"comic", "BD ou manga"}, {"format", "autre format"}, {"pack", "lot de plusieurs titres"}, {"edition", "titre, auteur ou tome différent"}, {"language", "autre langue"}, {"unknown", "langue non précisée"}, {"invalid", "lien inutilisable"}} {
+	for _, d := range []formOption{{"blocked", "type non autorisé"}, {"comic", "BD ou manga"}, {"format", "autre format"}, {"pack", "lot de plusieurs titres"}, {"chapter", "chapitre isolé"}, {"derivative", "série dérivée"}, {"edition", "titre, auteur ou tome différent"}, {"language", "autre langue"}, {"unknown", "langue non précisée"}, {"invalid", "lien inutilisable"}} {
 		if count := counts[d.value]; count > 0 {
 			reasons = append(reasons, text(count)+" × "+tr(d.label))
 		}
@@ -59,7 +59,7 @@ func (v offerView) card(r M) M {
 	if v.inline && str(r, "author") != "" {
 		row["author"] = r["author"]
 	}
-	for _, field := range []string{"strongMatch", "direct", "requireAck", "distant"} {
+	for _, field := range []string{"strongMatch", "direct", "requireAck", "distant", "otherFormat"} {
 		if yes(r[field]) {
 			row[field] = true
 		}
@@ -71,13 +71,38 @@ func (v offerView) card(r M) M {
 		row["match"] = interfaceText(v.lang, str(r, "match"))
 	}
 	if evidence := str(r, "comparison"); evidence != "" {
-		if !yes(r["reliable"]) {
+		if r["source"] == "torrent" && !yes(r["distant"]) && !yes(r["otherFormat"]) {
+			level := "Correspondance probable"
+			if yes(r["reliable"]) {
+				level = "Correspondance fiable"
+			}
+			row["match"] = interfaceText(v.lang, level)
+		}
+		if n := str(r, "detectedVolume"); n != "" {
+			// A bare series number is an observation, not a confirmed volume.
+			if !yes(r["volumeConfirmed"]) {
+				row["match"] = strings.ReplaceAll(interfaceText(v.lang, "Tome {n} à vérifier"), "{n}", n)
+				evidence = interfaceText(v.lang, "Correspondance probable") + " · " + interfaceText(v.lang, "Titre et auteur retrouvés · Tome absent de la fiche")
+			} else {
+				evidence = strings.ReplaceAll(interfaceText(v.lang, "Titre et auteur retrouvés · Tome {n} confirmé"), "{n}", n)
+			}
+		} else if !yes(r["reliable"]) && !yes(r["otherFormat"]) {
 			evidence += " · " + interfaceText(v.lang, "Vérification requise")
+		}
+		if hint := str(r, "editionHint"); hint != "" {
+			evidence += " · " + interfaceText(v.lang, hint)
 		}
 		row["comparison"] = evidence
 	}
+	if hint := str(r, "formatHint"); hint != "" && !yes(r["distant"]) {
+		evidence := str(row, "comparison")
+		if evidence != "" {
+			evidence += " · "
+		}
+		row["comparison"] = evidence + interfaceText(v.lang, hint)
+	}
 	if v.suggest {
-		if yes(r["review"]) && !yes(r["distant"]) {
+		if yes(r["review"]) && !yes(r["distant"]) && !yes(r["otherFormat"]) {
 			row["partial"] = true
 		}
 		if !yes(r["enabled"]) {
@@ -97,7 +122,7 @@ func (v offerView) card(r M) M {
 	switch {
 	case !yes(r["enabled"]) && (v.request != 0 || v.admin):
 		label = "Client à configurer"
-	case yes(r["distant"]):
+	case yes(r["distant"]) || yes(r["otherFormat"]):
 		label = "Examiner"
 	case v.inline && yes(r["direct"]):
 		label = "Télécharger"
@@ -113,13 +138,15 @@ func (v offerView) card(r M) M {
 
 // Share one confirmation form per distinct action. A result list of several
 // hundred files needs at most three templates and no follow-up HTTP call.
-func (v offerView) project(rows, distant []M, counts map[string]int, errors []string, language string) M {
-	out := M{"rows": rows, "distant": distant, "errors": errors, "language": language}
-	if len(rows) == 0 {
+func (v offerView) project(rows, others, distant []M, counts map[string]int, errors []string, language string) M {
+	out := M{"rows": rows, "otherFormats": others, "distant": distant, "errors": errors, "language": language}
+	if len(rows) == 0 && len(others) > 0 {
+		out["message"] = interfaceText(v.lang, "Seuls des fichiers à vérifier sont disponibles.")
+	} else if len(rows) == 0 {
 		out["message"] = v.message(counts, len(errors) > 0)
 	}
 	forms := M{}
-	for _, list := range [][]M{rows, distant} {
+	for _, list := range [][]M{rows, others, distant} {
 		for i, raw := range list {
 			d := v.card(raw)
 			list[i] = d

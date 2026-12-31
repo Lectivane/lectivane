@@ -26,7 +26,7 @@ func loadAccess(ctx context.Context, db accessReader, uid int64) downloadScope {
 	var p downloadScope
 	var indexer, client string
 	err := db.QueryRowContext(ctx, `SELECT a.responsible,coalesce(m.revision,0),coalesce(m.prowlarr,'{}'),
- coalesce(m.torrent,'{}'),a.responsible=0 OR coalesce(m.state='active',0),
+ coalesce(m.torrent,'{}'),a.responsible=0 OR coalesce(m.state='active',false),
  a.owner IS NOT NULL AND a.uid<>a.owner AND a.uid<>a.responsible,coalesce(x.grant_key,''),coalesce(m.reader_auto,0)
  FROM acquisition_access a LEFT JOIN manager_resources m ON m.manager=a.responsible
  LEFT JOIN reader_automation x ON x.user_id=a.uid AND x.manager=m.manager AND x.revision=m.revision AND m.reader_auto=1 AND m.state='active'

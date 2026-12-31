@@ -56,6 +56,28 @@ func TestFeaturedPreferences(t *testing.T) {
 	}
 }
 
+func TestLocalHighlightOrder(t *testing.T) {
+	a := testApp(t)
+	save := func(h M, status int) { call(t, a, "Admin", "discovery/defaults", M{"highlights": h}, status) }
+	ids := []string{"moby", "austen", "dune", "nuits", "1984", "prince"}
+	for _, shuffle := range []bool{false, true, false} {
+		save(M{"source": "local", "localIds": ids, "shuffleLocal": shuffle}, 200)
+		save(M{"source": "auto", "shuffleLocal": true}, 400)
+		save(M{"source": "local", "shuffleLocal": "oui"}, 400)
+		for _, who := range []string{"Admin", "Alice"} {
+			cfg := obj(call(t, a, who, "state", nil, 200)["highlights"])
+			if encoded(cfg["localIds"]) != encoded(ids) || number(cfg["count"]) != int64(len(ids)) || cfg["shuffleLocal"] != shuffle {
+				t.Fatal("ordre ou nombre de titres perdu", who, cfg)
+			}
+		}
+		save(M{"source": "auto", "count": 1}, 200)
+		prefs := a.highlights(t.Context(), user{})
+		if _, ok := prefs["shuffleLocal"]; ok || number(prefs["count"]) != 1 {
+			t.Fatal(prefs)
+		}
+	}
+}
+
 func TestFeaturedRanking(t *testing.T) {
 	a := testApp(t)
 	ctx := t.Context()

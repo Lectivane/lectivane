@@ -118,8 +118,10 @@ func TestEditionGastonSelectionNoTransfer(t *testing.T) {
 	if e := a.saveBooks(ctx, []M{original}); e != nil {
 		t.Fatal(e)
 	}
-	if e := a.exec(ctx, `INSERT INTO library VALUES('local','hc:70','book');
- INSERT INTO requests(id,user_id,book_id,format,status,created,updated,filename,bytes,category,classified_by) VALUES(103,4,'hc:70','book','done',1,1,'album.pdf',?,'bd','admin')`, len(content)); e != nil {
+	if e := a.exec(ctx, `INSERT INTO library VALUES('local','hc:70','book')`); e != nil {
+		t.Fatal(e)
+	}
+	if e := a.exec(ctx, `INSERT INTO requests(id,user_id,book_id,format,status,created,updated,filename,bytes,category,classified_by) VALUES(103,4,'hc:70','book','done',1,1,'album.pdf',?,'bd','admin')`, len(content)); e != nil {
 		t.Fatal(e)
 	}
 	if e := a.exec(ctx, "INSERT INTO checksums VALUES(103,?)", digest(content)); e != nil {

@@ -104,7 +104,7 @@ func (a *App) mcpSearch(ctx context.Context, name string, args M) (M, error) {
 	}
 	// Skip already visited rows before decoding JSON during a complete scan.
 	if !metadata && query == "" && offset > 0 {
-		stmt += " LIMIT -1 OFFSET ?"
+		stmt += " LIMIT 9223372036854775807 OFFSET ?"
 		params = append(params, offset)
 		offset = 0
 	}

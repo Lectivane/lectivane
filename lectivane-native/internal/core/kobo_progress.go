@@ -57,7 +57,7 @@ func (p epubLocator) displayPercent() int {
 
 func (a *App) koboProgressEnabled(ctx context.Context, uid int64) (bool, error) {
 	var enabled bool
-	err := a.db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM kobo_devices WHERE user_id=? AND progress_enabled)", uid).Scan(&enabled)
+	err := a.db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM kobo_devices WHERE user_id=? AND progress_enabled=1)", uid).Scan(&enabled)
 	return enabled && a.canSyncReading(uid), err
 }
 
@@ -281,7 +281,7 @@ func saveKoboPlace(ctx context.Context, tx *sql.Tx, uid int64, key string, row M
 	err := tx.QueryRowContext(ctx, `SELECT i.cleared_at,coalesce(p.place_changed,0),coalesce(p.revision,0),coalesce(p.progress,0),coalesce(p.locator,'')
  FROM kobo_items i JOIN kobo_devices d ON d.user_id=i.user_id JOIN users u ON u.id=d.user_id
  LEFT JOIN reading_positions p ON p.user_id=i.user_id AND p.origin=i.origin AND p.book_id=i.book_id AND p.ref=?
- WHERE i.user_id=? AND i.id=? AND d.token_hash=? AND d.progress_enabled AND u.enabled AND (i.file_ref=? OR (i.origin='local' AND i.file_ref=''))`, ref, uid, row["id"], key, ref).Scan(&cleared, &changed, &revision, &percent, &prev)
+ WHERE i.user_id=? AND i.id=? AND d.token_hash=? AND d.progress_enabled=1 AND u.enabled=1 AND (i.file_ref=? OR (i.origin='local' AND i.file_ref=''))`, ref, uid, row["id"], key, ref).Scan(&cleared, &changed, &revision, &percent, &prev)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, missing
 	}

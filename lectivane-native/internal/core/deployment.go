@@ -11,6 +11,7 @@ import (
 // DeploymentDefaults supplies fallbacks. Starting a container never rewrites
 // an existing owner's settings, library schedules or reader profiles.
 type DeploymentDefaults struct {
+	databaseURL         string
 	language            string
 	syncMinutes         *int64 // zero means manual, nil means unspecified
 	parallel, mailMaxMB int64
@@ -23,6 +24,11 @@ type DeploymentDefaults struct {
 // Never include the contents of a malformed URL in a startup error.
 func ReadDeployment(getenv func(string) string) (DeploymentDefaults, error) {
 	var d DeploymentDefaults
+	dbURL, err := databaseURL(getenv)
+	if err != nil {
+		return d, err
+	}
+	d.databaseURL = dbURL
 	if zone := getenv("TZ"); zone != "" {
 		if _, err := time.LoadLocation(zone); err != nil || zone == "Local" {
 			return d, fmt.Errorf("TZ doit être un fuseau horaire IANA valide, par exemple Europe/Paris ou UTC")

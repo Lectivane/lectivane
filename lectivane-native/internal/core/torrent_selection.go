@@ -150,7 +150,9 @@ func (a *App) selectTorrentParts(ctx context.Context, id int64) (torrentSelectio
 		return s, err
 	}
 	for _, p := range parts {
-		s.add(state.torrentHash, p, "", false)
+		if torrentFormatTier(requestKind(r), extension(p.Name)) != torrentExcluded {
+			s.add(state.torrentHash, p, "", false)
+		}
 	}
 	if len(s.choices) == 0 {
 		return s, bad("Aucun livre complet sous la limite de taille dans ce transfert.")
@@ -212,6 +214,10 @@ func (a *App) storeTorrentChoice(ctx context.Context, s torrentSelection, item t
 		return slowDown
 	}
 	r, part := s.job, item.part
+	tier := torrentFormatTier(requestKind(r), extension(part.Name))
+	if tier == torrentExcluded || auto && tier < torrentSecondary {
+		return bad(wrongTorrentFormat)
+	}
 	id := number(r["id"])
 	reuse := r["status"] != "done"
 	opts := decode(r["options"])

@@ -34,6 +34,8 @@
 
 ![A página Descobrir com Orgulho e Preconceito, livros e audiolivros](docs/github/decouvrir-pt.jpg)
 
+**[Novidades da versão 1.6.0-go.1](RELEASE.md)** · Escolha a ordem dos clássicos em destaque ou apresente-os por ordem aleatória. Um disco atrás da capa identifica os audiolivros. Nas novas instalações pode escolher PostgreSQL 16+ como alternativa ao SQLite, a opção predefinida.
+
 ## Uma pesquisa em todas as suas bibliotecas
 
 Guarda os seus romances no Calibre, um amigo partilha mangas através do Kavita e tem uma pasta de banda desenhada. Adicione a banda desenhada ao Lectivane e ligue as duas bibliotecas. Uma única pesquisa permite comparar exemplares e escolher a edição que prefere. Cada responsável mantém o controlo dos seus ficheiros e permissões.
@@ -63,6 +65,8 @@ Se o livro já estiver disponível, abra a ficha, escolha o exemplar e selecione
 
 No modo comunitário, o proprietário trata dos pedidos externos por predefinição. No modo avançado, o administrador pode utilizar os seus próprios serviços após aprovação. Os leitores acompanham os pedidos sem ver os indexadores privados nem as credenciais.
 
+**Encontrar a edição certa.** O Lectivane classifica separadamente livros, audiolivros, manga e banda desenhada. A pesquisa de um audiolivro dá prioridade aos ficheiros de áudio. Para manga e banda desenhada, um ficheiro identificado como EPUB 3 tem prioridade sobre um CBZ ou CBR equivalente. Os torrents duplicados são agrupados. Se houver dúvidas sobre o volume ou o formato, é necessária uma verificação manual.
+
 **Usa um cliente de transferências separado?** Indique em `INCOMING_VOLUME` o caminho da pasta de transferências concluídas no computador que aloja o Docker. O Compose monta a pasta em modo só de leitura em `/incoming`. Transfira e partilhe apenas conteúdos para os quais tem autorização.
 
 Cada biblioteca decide que ficheiros partilha. O proprietário e os administradores podem simular permissões por categoria, guardar um perfil de importação e editar vários leitores de uma vez. Por predefinição, os pedidos por torrent exigem aprovação. Com a autorização do proprietário, o responsável pode permitir a um leitor iniciar a transferência quando existe uma única correspondência fiável.
@@ -70,6 +74,10 @@ Cada biblioteca decide que ficheiros partilha. O proprietário e os administrado
 ## Instalação com Docker
 
 Escolha **um único método** numa pasta nova. A imagem para Linux AMD64 inclui o servidor Go, a interface web e SQLite. Pode começar com os seus livros. Os clientes de transferências são opcionais.
+
+O SQLite é a opção predefinida. Numa instalação nova pode utilizar [uma base de dados PostgreSQL externa](docs/postgresql.md). Os dados do SQLite não são convertidos automaticamente. Guarde uma cópia da base de dados externa juntamente com os volumes.
+
+Para obter a imagem estável mais recente, use `docker pull ghcr.io/lectivane/lectivane:latest`. Os comandos seguintes indicam a versão exata para permitir repetir a instalação.
 
 ### Compose com a imagem pré-compilada
 
@@ -89,12 +97,12 @@ Num terminal POSIX, conserve `.env` e os dois volumes com nome. Se utilizar um c
 
 ```sh
 touch .env
-docker pull ghcr.io/lectivane/lectivane:1.5.3-go.1
+docker pull ghcr.io/lectivane/lectivane:1.6.0-go.1
 docker run -d --name lectivane --init --restart unless-stopped --stop-timeout 25 \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
   --env-file .env -p 127.0.0.1:8792:8792 \
   -v lectivane_data:/data -v lectivane_downloads:/downloads \
-  ghcr.io/lectivane/lectivane:1.5.3-go.1
+  ghcr.io/lectivane/lectivane:1.6.0-go.1
 docker ps --filter name=lectivane
 ```
 
@@ -180,7 +188,7 @@ Abra um EPUB sem DRM, um ficheiro TXT, um PDF sem proteção ou um arquivo CBZ. 
 
 | Volume Docker | Caminho | Conteúdo |
 | --- | --- | --- |
-| `data` | `/data` | Base de dados SQLite, contas e definições |
+| `data` | `/data` | Base de dados SQLite por omissão, dados locais e cache das capas |
 | `downloads` | `/downloads` | Livros locais e transferências |
 | `incoming` | `/incoming` | Transferências externas concluídas, só de leitura |
 

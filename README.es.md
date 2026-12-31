@@ -34,6 +34,8 @@
 
 ![La página Descubrir con Orgullo y prejuicio, libros y audiolibros](docs/github/decouvrir-es.jpg)
 
+**[Novedades de 1.6.0-go.1](RELEASE.md)** · Elige el orden de los clásicos destacados o muéstralos al azar. Un disco detrás de la portada identifica los audiolibros. En instalaciones nuevas puedes elegir PostgreSQL 16+ como alternativa a SQLite, la opción predeterminada.
+
 ## Una búsqueda en todas tus bibliotecas
 
 Tienes novelas en Calibre, un amigo comparte manga desde Kavita y guardas tus cómics en una carpeta. Sube los cómics a Lectivane y conecta las dos bibliotecas. Una sola búsqueda te permite comparar los ejemplares disponibles y elegir la edición que prefieras. Cada responsable conserva el control de sus archivos y permisos.
@@ -63,6 +65,8 @@ Si el libro ya está disponible, abre su ficha, elige el ejemplar y pulsa **Desc
 
 En modo comunitario, el propietario tramita por defecto las solicitudes externas. En modo avanzado, cada administrador puede utilizar sus propios servicios una vez aprobados. Los lectores siguen sus solicitudes sin ver los indexadores privados ni las credenciales.
 
+**Encontrar la edición correcta.** Lectivane clasifica por separado libros, audiolibros, manga y cómics. Al buscar un audiolibro se priorizan los archivos de audio. Para manga y cómics se prefiere un EPUB 3 anunciado como tal a un CBZ o CBR equivalente. Los torrents duplicados se agrupan. Si hay dudas sobre el tomo o el formato, tendrás que revisar el archivo antes de elegirlo.
+
 **¿Usas un cliente de descargas aparte?** Indica en `INCOMING_VOLUME` la ruta de la carpeta de descargas finalizadas en el equipo que ejecuta Docker. Compose la monta en modo de solo lectura en `/incoming`. Descarga y comparte solo contenido para el que tengas autorización.
 
 Cada biblioteca decide qué archivos comparte. El propietario y los administradores pueden simular permisos por categoría, guardar un perfil de importación y editar lectores en grupo. Las solicitudes por torrent requieren aprobación de forma predeterminada. Con permiso del propietario, el responsable puede autorizar a un lector a iniciar la descarga cuando exista una única coincidencia fiable.
@@ -70,6 +74,10 @@ Cada biblioteca decide qué archivos comparte. El propietario y los administrado
 ## Instalación con Docker
 
 Elige **un solo método** en una carpeta nueva. La imagen para Linux AMD64 incluye el servidor Go, la interfaz web y SQLite. Puedes empezar con tus propios libros. Los clientes de descarga son opcionales.
+
+SQLite es la opción predeterminada. En instalaciones nuevas puedes utilizar [una base PostgreSQL externa](docs/postgresql.md). No se convierten automáticamente los datos de SQLite. Guarda una copia de la base externa junto con los volúmenes.
+
+Para obtener la última imagen estable, usa `docker pull ghcr.io/lectivane/lectivane:latest`. Los comandos siguientes fijan la versión para que puedas repetir la instalación.
 
 ### Compose con la imagen precompilada
 
@@ -89,12 +97,12 @@ En una terminal POSIX, conserva `.env` y los dos volúmenes con nombre. Si usas 
 
 ```sh
 touch .env
-docker pull ghcr.io/lectivane/lectivane:1.5.3-go.1
+docker pull ghcr.io/lectivane/lectivane:1.6.0-go.1
 docker run -d --name lectivane --init --restart unless-stopped --stop-timeout 25 \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
   --env-file .env -p 127.0.0.1:8792:8792 \
   -v lectivane_data:/data -v lectivane_downloads:/downloads \
-  ghcr.io/lectivane/lectivane:1.5.3-go.1
+  ghcr.io/lectivane/lectivane:1.6.0-go.1
 docker ps --filter name=lectivane
 ```
 
@@ -180,7 +188,7 @@ Abre un EPUB sin DRM, un archivo TXT, un PDF sin protección o un archivo CBZ. P
 
 | Volumen Docker | Ruta | Contenido |
 | --- | --- | --- |
-| `data` | `/data` | Base de datos SQLite, cuentas y ajustes |
+| `data` | `/data` | Base SQLite por defecto, datos locales y caché de portadas |
 | `downloads` | `/downloads` | Libros locales y descargas |
 | `incoming` | `/incoming` | Descargas externas finalizadas, solo lectura |
 

@@ -33,8 +33,10 @@ func koboLocal(t *testing.T, a *App, content []byte) M {
 	if err := os.WriteFile(filepath.Join(a.cfg.Downloads, "demo.epub"), content, 0600); err != nil {
 		t.Fatal(err)
 	}
-	err := a.exec(t.Context(), `INSERT INTO library VALUES('local','dune','book');
- INSERT INTO requests(id,user_id,book_id,format,status,category,bytes,filename,updated) VALUES(20,4,'dune','book','done','book',?,'demo.epub',1)`, len(content))
+	if err := a.exec(t.Context(), `INSERT INTO library VALUES('local','dune','book')`); err != nil {
+		t.Fatal(err)
+	}
+	err := a.exec(t.Context(), `INSERT INTO requests(id,user_id,book_id,format,status,category,bytes,filename,updated) VALUES(20,4,'dune','book','done','book',?,'demo.epub',1)`, len(content))
 	if err != nil {
 		t.Fatal(err)
 	}

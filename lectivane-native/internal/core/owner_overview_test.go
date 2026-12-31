@@ -19,6 +19,13 @@ func TestAdminOverviewVersion(t *testing.T) {
 	got := call(t, a, "Admin", path, nil, 200)
 	version := str(got, "overviewVersion")
 	doc := str(got, "overviewHTML")
+	engine := "SQLite"
+	if postgresTesting() {
+		engine = "PostgreSQL"
+	}
+	if !strings.Contains(doc, "Base de données · "+engine) {
+		t.Error("missing database engine")
+	}
 	if version == "" || strings.Count(doc, `data-action="adminTab"`) != 6 {
 		t.Fatal("missing configuration path")
 	}

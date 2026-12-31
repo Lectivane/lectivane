@@ -1,4 +1,4 @@
-// Lectivane serves the embedded web client and owns the shared SQLite database.
+// Lectivane serves the embedded web client and manages the shared database.
 package main
 
 import (
@@ -28,7 +28,7 @@ import (
 //go:embed public/*.html public/*.js public/*.css public/assets/logos public/assets/reader public/assets/*.svg public/assets/*.woff2 public/assets/*.txt public/assets/*.webp
 var web embed.FS
 
-const version = "1.5.3-go.1"
+const version = "1.6.0-go.1"
 
 func env(k, def string) string {
 	if v := os.Getenv(k); v != "" {
@@ -88,6 +88,9 @@ func run(ctx context.Context, args []string) error {
 		return errors.New("utilisez un dossier distinct de Lectivane 0.6")
 	}
 	if *migrate != "" {
+		if os.Getenv("LECTIVANE_DATABASE_URL") != "" || os.Getenv("LECTIVANE_DATABASE_URL_FILE") != "" {
+			return errors.New("l’option -migrate-from est réservée à SQLite")
+		}
 		if err = core.Migrate(ctx, *migrate, data); err != nil {
 			return err
 		}

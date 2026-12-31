@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="{{.Lang}}">
+<html lang="{{.Lang}}"{{if .Theme}} data-theme="{{.Theme}}"{{end}}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -53,7 +53,22 @@
         </button>
         <div id="account"></div>
       </header>
-      <main id="content" tabindex="-1"><div class="loading">{{tr $.Lang "Ouverture de la bibliothèque…"}}</div></main>
+      <main id="content" tabindex="-1">
+        <div id="opening">
+          <div class="openingInner">
+            <h1>
+              <span class="openingLogo" aria-hidden="true">
+                <img src="/assets/mark.svg" alt="" width="42" height="39" />
+                <svg viewBox="0 0 42 39">
+                  <path fill="#ffb57d" d="M41 7c-7 .6-13 3.2-18.4 8.6V37C28 31.7 34 29 41 28Z" />
+                </svg>
+              </span>Lectivane
+            </h1>
+            <div class="openingTrack" aria-hidden="true"></div>
+            <p role="status">{{tr $.Lang "Ouverture de votre bibliothèque…"}}</p>
+          </div>
+        </div>
+      </main>
       <footer id="vineCredit" hidden><small>{{tr $.Lang "Fiches de BD et de comics fournies en partie par"}} <a href="https://comicvine.gamespot.com/" target="_blank" rel="noopener noreferrer">Comic Vine</a>.</small></footer>
     </div>
     <dialog id="modal" aria-labelledby="modalHeading"></dialog>

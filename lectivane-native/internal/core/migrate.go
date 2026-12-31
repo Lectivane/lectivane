@@ -17,6 +17,9 @@ import (
 func Migrate(ctx context.Context, source, dir string) error {
 	const name = "lectivane-native.sqlite"
 	final := filepath.Join(dir, name)
+	if _, e := os.Lstat(filepath.Join(dir, ".postgresql")); !os.IsNotExist(e) {
+		return errors.New("ce dossier est réservé à PostgreSQL")
+	}
 	if _, e := os.Lstat(final); !os.IsNotExist(e) {
 		return errors.New("la base native existe déjà, aucun écrasement effectué")
 	}

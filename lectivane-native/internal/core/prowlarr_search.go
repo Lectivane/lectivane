@@ -169,7 +169,7 @@ func illustratedBook(book M) bool {
 // work. Do not change the stored metadata or the access checks.
 func searchReference(book, request M) M {
 	if among(requestKind(request), "manga", "bd", "review") {
-		return combine(book, M{"illustratedRequest": true})
+		return combine(book, M{"illustratedRequest": true, "illustratedKind": requestKind(request)})
 	}
 	return book
 }
@@ -180,17 +180,17 @@ func excludesComic(book, row M, format string) bool {
 
 // Keep this opt-in path out of assess and autoSelect. We only relax the
 // bibliographic comparison. Source, language and type checks follow as usual.
-func manualCandidate(book, r M, format, q, lang string, allowDistant bool) (candidate, string) {
+func manualTextCandidate(book, r M, format, q, lang string, allowDistant bool) (candidate, string) {
 	info, reason := manualMatch(book, r, format, q, lang)
 	if reason != "edition" || !allowDistant || r["provider"] != "prowlarr" || str(book, "title") == "" {
 		return info, reason
 	}
-	label := canonical(str(r, "title"))
+	label := releaseLabel(r)
 	title, _, _ := identifiedTitle(book, format)
 	if nonBook.MatchString(withoutPhrase(label, title)) || suspicious.MatchString(label) || releasePack(title, label) {
 		return info, reason
 	}
-	base, ok := assess(M{}, r, format, "", lang)
+	base, ok := assessText(M{}, r, format, "", lang)
 	if !ok || !compatible(format, str(base.row, "ext")) {
 		return candidate{}, "format"
 	}
@@ -209,13 +209,13 @@ func manualMatch(book, r M, format, q, lang string) (candidate, string) {
 		return candidate{}, "comic"
 	}
 	if r["provider"] != "prowlarr" || str(book, "title") == "" {
-		if info, ok := assess(book, r, format, q, lang); ok {
+		if info, ok := assessText(book, r, format, q, lang); ok {
 			return info, ""
 		}
 		return candidate{}, "edition"
 	}
 	title, author, identifier := identifiedTitle(book, format)
-	label := canonical(str(r, "title"))
+	label := releaseLabel(r)
 	extra := withoutPhrase(label, title)
 	if releasePack(title, label) {
 		return candidate{}, "pack"
@@ -223,11 +223,11 @@ func manualMatch(book, r M, format, q, lang string) (candidate, string) {
 	if nonBook.MatchString(extra) || suspicious.MatchString(label) {
 		return candidate{}, "edition"
 	}
-	if info, ok := assess(book, r, format, q, lang); ok {
+	if info, ok := assessText(book, r, format, q, lang); ok {
 		return info, ""
 	}
 	// Reuse the media, category and language parser without the exact title check.
-	base, ok := assess(M{}, r, format, "", lang)
+	base, ok := assessText(M{}, r, format, "", lang)
 	if !ok {
 		return candidate{}, "format"
 	}
@@ -236,6 +236,9 @@ func manualMatch(book, r M, format, q, lang string) (candidate, string) {
 	}
 	if id := isbnInLabel.FindString(label); identifier != "" && id != "" && !matchesISBN(label, identifier) {
 		return candidate{}, "edition"
+	}
+	if info, matched := structuredTorrent(book, r, format, lang); matched {
+		return info, ""
 	}
 	title, label = releaseKey(title), releaseKey(label)
 	wanted, got := partMarker.FindStringSubmatch(title), partMarker.FindAllStringSubmatch(label, -1)

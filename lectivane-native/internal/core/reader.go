@@ -128,7 +128,7 @@ func (a *App) watchAvailability(ctx context.Context, u user, b M) error {
 		if n >= 200 {
 			return bad("Vous avez déjà 200 alertes actives.")
 		}
-		_, err := tx.Exec(`INSERT INTO availability_watches(user_id,book_id,format,created) VALUES(?,?,?,?) ON CONFLICT(user_id,book_id,format) DO UPDATE SET created=excluded.created,attempts=0,next_try=0,sent=NULL WHERE sent IS NOT NULL`, u.ID, id, f, now())
+		_, err := tx.Exec(`INSERT INTO availability_watches(user_id,book_id,format,created) VALUES(?,?,?,?) ON CONFLICT(user_id,book_id,format) DO UPDATE SET created=excluded.created,attempts=0,next_try=0,sent=NULL WHERE availability_watches.sent IS NOT NULL`, u.ID, id, f, now())
 		return err
 	})
 }

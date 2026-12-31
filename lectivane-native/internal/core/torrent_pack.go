@@ -189,7 +189,8 @@ func (a *App) packCandidates(ctx context.Context, r M) (torrentSelection, error)
 		for _, p := range parts {
 			base := partName(p.Name)
 			n, suffix := packPosition(strings.TrimSuffix(base, filepath.Ext(base)))
-			if n != volume || suspicious.MatchString(canonical(base)) || requestKind(r) == "book" && among(extension(base), "cbz", "cbr") {
+			tier := torrentFormatTier(requestKind(r), extension(base))
+			if n != volume || suspicious.MatchString(canonical(base)) || tier == torrentExcluded {
 				continue
 			}
 			lang := packLanguage(name + " " + base)
@@ -199,7 +200,7 @@ func (a *App) packCandidates(ctx context.Context, r M) (torrentSelection, error)
 			if kind, _ := transferKind(r, M{"source": "torrent", "chosenLabel": base}, rules, base); kind != requestKind(r) {
 				continue
 			}
-			exact := trusted && (titleNum == volume || titleNum == "") && want != series && len([]rune(want)) >= 4 && want == suffix && lang != "multi"
+			exact := tier >= torrentSecondary && trusted && (titleNum == volume || titleNum == "") && want != series && len([]rune(want)) >= 4 && want == suffix && lang != "multi"
 			if language := code(book["language"]); language != "" && lang != language {
 				exact = false
 			}

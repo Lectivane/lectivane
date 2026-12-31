@@ -13,7 +13,7 @@ const issuePageSize = 40
 // conversation history. Look up the edition only when the list is opened.
 func (a *App) issueReferences(ctx context.Context, u user) ([]M, error) {
 	rows, err := a.query(ctx, `SELECT i.id,i.user_id,i.format,i.origin,i.status,i.updated,i.purge_at AS purgeAt,i.book_id,`+delegatedIssue+` AS delegated
- FROM book_issues i WHERE (i.user_id=?1 OR delegated) AND (i.purge_at IS NULL OR i.purge_at>?3)
+ FROM book_issues i WHERE `+issueVisibility+`
  ORDER BY i.updated DESC,i.id DESC`, u.ID, u.Admin, now())
 	for _, row := range rows {
 		row["book"] = M{"id": row["book_id"]}

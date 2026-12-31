@@ -48,11 +48,8 @@ func createLibraryReader(tx *sql.Tx, id, base, subject, login string, profiles .
 			alias = connector(id) + "-" + random()[:16]
 		}
 	}
-	result, err := tx.Exec(insertAccount, alias, "!library", 0)
-	if err != nil {
-		return 0, err
-	}
-	uid, err := result.LastInsertId()
+	var uid int64
+	err := tx.QueryRow(insertAccount+" RETURNING id", alias, "!library", 0).Scan(&uid)
 	if err != nil {
 		return 0, err
 	}

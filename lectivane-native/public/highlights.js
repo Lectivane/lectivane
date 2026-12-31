@@ -1,5 +1,5 @@
 import { localize, tr } from './locale.js';
-import { esc, button, dataId, icon, key, norm, sameWork, date } from './ui.js';
+import { esc, button, dataId, icon, key, norm, sameWork, date, coverSources, audioAlbum } from './ui.js';
 import { inLanguage } from './languages.js';
 import { matchesFormat } from './media.js';
 
@@ -18,6 +18,32 @@ export function themeFor(book) {
 }
 const themeURL = name => themes.includes(name) ? '/assets/'+name+'.webp' : '';
 export const slideBackground = book => backgroundURL(book.hash) || themeURL(book.themeArt);
+function chartJacket(book,source,filter='all') {
+  if (!['auto','trending','new','rated','sales','audio'].includes(source)) return;
+  const audio=filter==='audio' || filter==='all' && (source==='audio' || book.preferred==='audio' || book.formats?.length===1 && book.formats[0]==='audio');
+  const sources=coverSources(book,audio?'audio':'book');
+  // Only URLs constructed by Lectivane's metadata proxy can become backgrounds.
+  if (sources.catalogue) return {...sources,audio};
+}
+export function jacketArt(book,priority=false) {
+  const {picture,fallback,audio}=book.jacket;
+  const image=`<img alt="" src="${esc(picture)}" ${priority?'fetchpriority="high"':'loading="lazy"'} data-fallback="${esc(fallback)}">`;
+  return `<span aria-hidden="true" class="jacketArt" data-theme="${themeFor(book)}" style="--jacket:url('${esc(picture)}')">
+    ${audio?audioAlbum(image):image}</span>`;
+}
+export function jacketError(img) {
+  const frame=img.closest('.jacketArt'), next=img.dataset.fallback;
+  if (!frame) return;
+  if(next){
+    delete img.dataset.fallback;
+    frame.style.setProperty('--jacket',"url('"+next+"')");
+    img.src=next;
+    return;
+  }
+  frame.style.setProperty('--jacket',"url('"+themeURL(frame.dataset.theme)+"')");
+  frame.classList.add('landscape');
+  frame.replaceChildren();
+}
 export function framing(art={}) {
   const percent=(n,f,min=0,max=100)=>Number.isInteger(n) && n>=min && n<=max?n:f;
   return `--art-x:${percent(art.focusX,70)}%;--art-y:${percent(art.focusY,50)}%;--art-light:${percent(art.brightness,100,50,120)}%`;
@@ -55,6 +81,7 @@ export function highlights(state, books, language, format) {
       const art=original ? undefined : matchedArt(book,[gallery,feed]) || online;
       seen.add(label);
       list.push({...book, caption:original ? undefined : captions?.find(c=>c.id===book.id),
+        jacket:original || art ? undefined : chartJacket(book,source,format),
         illustration:original ? candidate.illustration : undefined, hash:art?.hash,
         focusX:art?.focusX,focusY:art?.focusY,brightness:art?.brightness,
         autoCredit:online && art===online ? online.credit : undefined, themeArt:original || art ? undefined : themeFor(book)});
@@ -129,8 +156,9 @@ const editorActions=b=>`<div class="featureActions">${button('editArt',tr('Modif
 export function featuredSelection(slides,local=false,ids=[]) {
   return `<div class="${local?'localSelection':'rankedSelection'}">${slides.map((b,i)=>{
     const text=`<span class="featureCaption"><strong>${esc(b.caption?.title||b.title)}</strong><small>${esc(b.caption?.author||b.author)}${b.autoCredit?' · Openverse':''}</small></span>`;
-    const picture=`<img src="${titleArt(b)}" style="${framing(b)}" loading="lazy" alt="">`;
-    return local ? `<div class="featureTile"><label>${picture}<input type="checkbox" name="localBook" value="${esc(b.id)}" ${ids.includes(b.id)?'checked':''}>${text}</label></div>` :
+    const picture=b.jacket ? jacketArt(b) : `<img src="${titleArt(b)}" style="${framing(b)}" loading="lazy" alt="">`;
+    const position=ids.indexOf(b.id)+1;
+    return local ? `<div class="featureTile"><label>${picture}<input type="checkbox" name="localBook" value="${esc(b.id)}" ${position?'checked':''}>${position?`<span class="featureNumber">${position}</span>`:''}${text}</label></div>` :
       `<div class="featureRow"><span class="rankPosition">${i+1}</span>${picture}${text}${editorActions(b)}</div>`;
   }).join('')}</div>`;
 }
@@ -146,9 +174,10 @@ export function highlightPreferences(fields) {
   const provider=fields.highlightSource && pick!=='home'?pick:'';
   const source=fields.highlightSource?.value||pick;
   return {
-    enabled:true, ...(source==='local'?{}:{autoArt:!!fields.autoArt?.checked}),provider,source,count:Number(fields.highlightCount.value),
+    enabled:true, provider,source,
     mode:provider?fields.highlightMode.value:'daily',renew:!!fields.updateChart.value,
-    ...(source==='local'?{localIds:JSON.parse(fields.localSelection.value)}:{}),
+    ...(source==='local'?{localIds:JSON.parse(fields.localSelection.value),shuffleLocal:fields.shuffleLocal.checked}:
+      {autoArt:!!fields.autoArt?.checked,count:Number(fields.highlightCount.value)}),
     url:fields.highlightURL.value.trim(),serpKey:source==='local'?'':fields.serpKey.value,clearKey:source!=='local' && !!fields.clearKey?.checked,
   };
 }
@@ -159,7 +188,8 @@ export function renderSelection(form,state,books,language) {
   if (!cfg.enabled) return;
   const local=p==='local', online=!!cfg.provider;
   const ranking=form.ranking||state.highlights||{};
-  const max=cfg.count;
+  f.highlightCount.closest('label').hidden=local;
+  form.querySelector('#localOrder').hidden=!local;
   const status=form.querySelector('#rankStatus');
   const controls=form.querySelector('[data-action="refreshRanking"]');
   controls.hidden=form.querySelector('#renewal').hidden=!online;
@@ -172,20 +202,22 @@ export function renderSelection(form,state,books,language) {
   const preview={...state,highlights:{...state.highlights,...cfg,ranked:ranking.ranked||[]}};
   if (local) {
     preview.highlights.localIds=[];
-    preview.highlights.count=f.highlightCount.options.length;
+    preview.highlights.count=state.catalogue.length;
   }
   const {slides,fallback}=highlights(preview,books,local?'any':language,'all');
+  form.previewSlides=slides;
   for (const b of slides) if (!books.has(b.id)) books.set(b.id,b);
-  const ids=(cfg.localIds||[]).slice(0,max);
-  if(local) f.localSelection.value=JSON.stringify(ids);
+  const ids=cfg.localIds||[];
   const n=local?ids.length:slides.length;
   const hint=form.querySelector('#sourceHint');
   const selected=n===1?tr('1 titre sélectionné'):n+tr(' titres sélectionnés');
-  status.textContent=local?selected+tr(' sur ')+max:online && form.waiting?tr('Chargement du classement…'):
+  status.textContent=local?(n===1?tr('1 titre à afficher'):n+tr(' titres à afficher')):online && form.waiting?tr('Chargement du classement…'):
     ranking.rankProblem && online?ranking.rankProblem:
     online && !n?tr('Aucun titre compatible avec la langue actuelle.'):
     selected+(online && ranking.rankedAt?' · '+date(ranking.rankedAt):'');
-  hint.textContent=local?tr('Chaque classique conserve son illustration d’origine.')+' '+(n>=max?tr('Décochez un titre pour le remplacer ou augmentez le maximum.'):tr('Cochez les classiques à afficher sur l’accueil.')) :
+  hint.textContent=local?(!n?tr('Choisissez au moins un classique de Lectivane.'):cfg.shuffleLocal?
+    tr('Les titres sont mélangés à chaque ouverture de l’accueil. Votre sélection reste numérotée.'):
+    tr('Les titres s’affichent dans l’ordre de sélection. Décochez puis recochez un titre pour le placer à la fin.')) :
     online?(cfg.mode==='manual'?(cfg.renew?tr('Nouveau classement prêt. Enregistrez pour le publier.'):tr('Le classement restera identique jusqu’à votre prochaine actualisation et son enregistrement.')):tr('Les premiers titres de ce classement sont repris chaque jour. Les textes et les fonds sont retrouvés si le livre revient.')) :
     p==='gallery'?tr('Ajoutez des titres depuis la fiche d’un livre avec « Fond à la une ».') :
     p==='feed'?tr('Indiquez l’adresse de la liste dans les options avancées.'):tr('Les titres suivent vos rubriques de découverte.');
@@ -194,23 +226,28 @@ export function renderSelection(form,state,books,language) {
   const focused=container.contains(document.activeElement)?document.activeElement.value:null;
   container.innerHTML=featuredSelection(slides,local,ids);
   if (local) for(const box of container.querySelectorAll('input')){
-    box.disabled=!box.checked && n>=max;
+    if(!n) box.setCustomValidity(hint.textContent);
     if(box.value===focused) box.focus({preventScroll:true});
   }
   form.querySelector('#artGallery').innerHTML=local || p==='gallery'?'':galleryList(state.highlights);
 }
 export function prepareArtwork(form,book,config,hash) {
+  const slide=form.draft?.form.previewSlides.find(s=>s.id===book.id);
   const feed=matchedArt(book,[(config?.items||[]).filter(i=>i.origin==='feed')]);
   const online=config?.autoArt && config.automatic?.find(i=>i.id===book.id);
-  const current=backgroundURL(hash || feed?.hash || online?.hash);
+  const current=backgroundURL(hash || (slide ? slide.hash : feed?.hash || online?.hash));
+  const jacket=slide ? slide.jacket : chartJacket(book,config?.source);
   const img=form.querySelector('.artPreview img');
   img.dataset.current=current;
   if(!current){
     form.elements.panorama.options[0].remove();
-    form.elements.panorama.value=themeFor(book);
+    if(jacket){
+      form.elements.panorama.add(new Option(tr('Couleurs fondues'),'jacket',true,true),0);
+      img.parentElement.insertAdjacentHTML('beforeend',jacketArt({...book,jacket}));
+    }else form.elements.panorama.value=themeFor(book);
   }
-  img.src=current||themeURL(form.elements.panorama.value);
-  if(!hash && !feed && online && /^https:\/\//.test(online.page)){
+  showPanorama(form);
+  if(!hash && !feed && online && current===backgroundURL(online.hash) && /^https:\/\//.test(online.page)){
     const credit=form.querySelector('[data-credit]');
     const link=credit.querySelector('a');
     link.href=online.page;
@@ -218,6 +255,17 @@ export function prepareArtwork(form,book,config,hash) {
     credit.hidden=false;
   }
   updateArtwork(form,'artQuery');
+}
+function showPanorama(form){
+  const preview=form.querySelector('.artPreview'), img=preview.querySelector(':scope > img');
+  const value=form.elements.panorama.value, automatic=value==='jacket';
+  const jacket=preview.querySelector('.jacketArt');
+  if(jacket) jacket.hidden=!automatic;
+  preview.classList.toggle('blended',automatic);
+  img.hidden=automatic || value==='custom';
+  if(!img.hidden) img.src=themeURL(value)||img.dataset.current;
+  form.querySelector('.artRanges').hidden=automatic;
+  form.elements.textless.closest('label').hidden=automatic;
 }
 const position = form => Object.fromEntries(['focusX','focusY','brightness'].map(k=>[k, Number(form.elements[k].value)]));
 export function updateArtwork(form,field) {
@@ -231,9 +279,6 @@ export function updateArtwork(form,field) {
   if (field==='panorama') {
     clearArtwork(form);
     form.elements.picture.value='';
-    preview.querySelector('canvas').hidden=true;
-    const img=preview.querySelector('img');
-    img.src=themeURL(form.elements.panorama.value)||img.dataset.current;
   }
   if(field==='artQuery'||field==='artProvider'){
     form.querySelector('.artSearch').href='https://www.google.com/search?tbm=isch&q='+encodeURIComponent(form.elements.artQuery.value);
@@ -258,6 +303,8 @@ export function clearArtwork(form) {
   resetViewer(form);
   pictures.delete(form);
   form.elements.panorama.querySelector('option[value="custom"]')?.remove();
+  form.querySelector('.artPreview canvas').hidden=true;
+  showPanorama(form);
   form.querySelector('.artStatus').textContent='';
   form.elements.textless.checked=false;
   for (const btn of form.querySelectorAll('[data-action="pickArtwork"]')) btn.setAttribute('aria-pressed','false');
@@ -363,6 +410,7 @@ export async function artworkPayload(form,id) {
   const path=themeURL(fields.panorama.value)||img.dataset.current;
   let file=pictures.get(form)||fields.picture.files[0];
   const caption={title:fields.artTitle.value.trim(),author:fields.artAuthor.value.trim(),description:fields.artDescription.value.trim()};
+  if(!file && fields.panorama.value==='jacket') return {id,caption,textOnly:true};
   if (!fields.textless.checked) {
     if(file || !fields.panorama.selectedOptions[0].defaultSelected ||
        ['focusX','focusY','brightness'].some(k=>fields[k].value!==fields[k].defaultValue))
@@ -403,6 +451,7 @@ export async function previewArtwork(input,webFile,attempt) {
     custom.disabled=true;
     presets.add(custom,0);
     presets.value='custom';
+    showPanorama(form);
     canvas.hidden=false;
     return true;
   } finally {image.close();}

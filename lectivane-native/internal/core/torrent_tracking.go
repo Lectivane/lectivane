@@ -24,11 +24,19 @@ func qbHash(remote string) string {
 func qbTracked(remote string) bool { return qbHash(remote) != "" || lectivaneTag.MatchString(remote) }
 
 func magnetID(link string) string {
+	v1, v2 := magnetHashes(link)
+	// qBittorrent uses libtorrent’s 20-byte torrent ID, preferring v2 for hybrids.
+	if v2 != "" {
+		return v2[:40]
+	}
+	return v1
+}
+
+func magnetHashes(link string) (v1, v2 string) {
 	u, err := url.Parse(link)
 	if err != nil || u.Scheme != "magnet" {
-		return ""
+		return "", ""
 	}
-	var v1, v2 string
 	for _, xt := range u.Query()["xt"] {
 		xt = strings.ToLower(xt)
 		if h, ok := strings.CutPrefix(xt, "urn:btih:"); ok {
@@ -42,11 +50,10 @@ func magnetID(link string) string {
 			}
 		}
 		if h, ok := strings.CutPrefix(xt, "urn:btmh:1220"); ok && len(h) == 64 && torrentHashRE.MatchString(h) {
-			v2 = h[:40]
+			v2 = h
 		}
 	}
-	// qBittorrent uses libtorrent’s 20-byte torrent ID, preferring v2 for hybrids.
-	return first(v2, v1)
+	return v1, v2
 }
 
 // Have the client resolve HTTP sources in its own network. Recent versions

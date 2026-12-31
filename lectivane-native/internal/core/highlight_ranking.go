@@ -39,10 +39,20 @@ func selectionOptions(in, out M) error {
 		}
 		out["count"] = n
 	}
+	if v, ok := in["shuffleLocal"]; ok {
+		shuffle, valid := v.(bool)
+		if !valid || source != "local" {
+			return invalid
+		}
+		out["shuffleLocal"] = shuffle
+	}
 	if v, ok := in["localIds"]; ok {
 		ids := stringsOf(v)
 		if source != "local" || len(ids) == 0 || len(ids) != len(asList(v)) {
 			return bad("Choisissez au moins un classique de Lectivane.")
+		}
+		if len(ids) > highlightLimit {
+			return bad("Choisissez entre 1 et 24 titres.")
 		}
 		known := map[string]bool{}
 		for _, b := range defs.Catalogue {
@@ -106,10 +116,17 @@ func saveRanking(ctx context.Context, tx *sql.Tx, c M) error {
 		count = number(v)
 	}
 	if ids, ok := c["localIds"].([]string); ok {
-		if int64(len(ids)) > count {
+		// Old clients also submit a ceiling. New selections define their own size.
+		if _, supplied := c["count"]; supplied && int64(len(ids)) > count {
 			return bad("Votre sélection dépasse le nombre de titres choisi.")
 		}
+		count = int64(len(ids))
 		local = encoded(ids)
+	}
+	if shuffle, ok := c["shuffleLocal"].(bool); ok {
+		if _, err := tx.Exec("UPDATE highlight_feed SET shuffle_local=? WHERE id=1", shuffle); err != nil {
+			return err
+		}
 	}
 	if c["mode"] != "manual" {
 		frozen, ts = "[]", 0

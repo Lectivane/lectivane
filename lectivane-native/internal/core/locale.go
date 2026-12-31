@@ -55,11 +55,25 @@ func (a *App) canManageInstance(u user) bool {
 }
 
 func (a *App) interfaceLanguage(ctx context.Context, u user) string {
-	var lang string
-	if u.ID > 0 && a.db.QueryRowContext(ctx, "SELECT ui_language FROM profiles WHERE user_id=?", u.ID).Scan(&lang) == nil && validInterfaceLanguage(lang) {
-		return lang
+	lang, _ := a.interfacePreferences(ctx, u)
+	return lang
+}
+
+// Render the opening screen in the reader's theme before the first state request.
+func (a *App) interfacePreferences(ctx context.Context, u user) (string, string) {
+	var lang, theme string
+	if u.ID > 0 {
+		if err := a.db.QueryRowContext(ctx, "SELECT ui_language,theme FROM profiles WHERE user_id=?", u.ID).Scan(&lang, &theme); err != nil {
+			lang = ""
+		}
+		if theme != "light" && theme != "dark" {
+			theme = "device"
+		}
 	}
-	return a.cfg.Defaults.interfaceDefault(a.config("interface"))
+	if !validInterfaceLanguage(lang) {
+		lang = a.cfg.Defaults.interfaceDefault(a.config("interface"))
+	}
+	return lang, theme
 }
 
 func serveMessages(w http.ResponseWriter, r *http.Request) {

@@ -22,7 +22,7 @@ func (a *App) requestIndex(ctx context.Context, u user, configs map[string]M) ([
 	scope, args := requestScope(u)
 	rows, err := a.query(ctx, `SELECT r.id,r.status,r.user_id,r.updated,r.format,r.book_id,
  a.phase AS selection,
- CASE WHEN r.status IN ('pending','waiting','failed') AND json_extract(b.data,'$.provisional') THEN b.data END AS provisional,
+ CASE WHEN r.status IN ('pending','waiting','failed') AND json_extract(b.data,'$.provisional')=1 THEN b.data END AS provisional,
  CASE WHEN r.status='waiting' AND a.label=? THEN 1
  WHEN r.status='done' AND coalesce(r.filename,'')='' AND EXISTS(SELECT 1 FROM outputs WHERE request_id=r.id) THEN 1 ELSE 0 END AS notice
  FROM requests r JOIN books b ON b.id=r.book_id JOIN users u ON u.id=r.user_id

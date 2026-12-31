@@ -82,14 +82,14 @@ func (a *App) receptionState(ctx context.Context, u user, view M, configs map[st
 	// Resolve permissions and preferences together, independently of the
 	// number of connected servers. Built-in destinations belong to the owner.
 	rows, err := a.query(ctx, `WITH mine(id, priority, position) AS (
- SELECT value,0,key FROM json_each(?1) WHERE ?2=?3 AND ?3>0
- UNION ALL SELECT s.id,1,s.id`+receivingServers+`AND s.manager=?2 AND ?3>0)
+ SELECT value,0,key FROM json_each(?1) WHERE CAST(?2 AS BIGINT)=?3 AND ?3>0
+ UNION ALL SELECT s.id,1,0`+receivingServers+`AND s.manager=?2 AND ?3>0)
  SELECT m.id,coalesce(c.mode,'inherit') AS mode,coalesce(c.notify,0) AS notify,
  json_extract(s.config,'$.serverLabel') AS serverLabel, json_extract(d.config,'$.enabled') AS enabled
  FROM mine m LEFT JOIN reception_choices c ON c.target=m.id AND c.manager=?2
  LEFT JOIN services s ON s.id=m.id AND ?4
  LEFT JOIN services d ON d.id='send'||m.id AND ?4
- ORDER BY m.priority,m.position`, encoded(defs.Targets), u.ID, a.ownerID, filter.paged)
+ ORDER BY m.priority,m.position,m.id`, encoded(defs.Targets), u.ID, a.ownerID, filter.paged)
 	if err != nil {
 		return err
 	}

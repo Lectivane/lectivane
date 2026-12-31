@@ -48,7 +48,7 @@ func TestCommunityHighlightDefaults(t *testing.T) {
 }
 
 func TestClassicHighlightsUpgradePreservesSettings(t *testing.T) {
-	s := startDB(t)
+	s := sqliteFixture(t)
 	ctx := t.Context()
 	for _, setting := range []struct {
 		source, provider string

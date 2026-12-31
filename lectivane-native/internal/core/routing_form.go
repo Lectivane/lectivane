@@ -28,7 +28,7 @@ func (a *App) routingForm(ctx context.Context, u user, kind, id string) (M, erro
 	result := M{}
 	var accounts []M
 	if kind == "simulate" || kind == "destination" {
-		accounts, err = a.query(ctx, `SELECT id,name,enabled,privateMail FROM (`+directoryUsers+`) AS d ORDER BY id`, u.ID)
+		accounts, err = a.query(ctx, `SELECT id,name,enabled,"privateMail" FROM (`+directoryUsers+`) AS d ORDER BY id`, u.ID)
 		if err != nil {
 			return nil, err
 		}

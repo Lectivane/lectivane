@@ -178,6 +178,10 @@ func (a *App) prepareTorrent(ctx context.Context, r M, tmp string) (*os.File, er
 	if err != nil {
 		return nil, err
 	}
+	// torrentFiles guarantees a single file or a set of MP3 tracks.
+	if err := checkTorrentPayload(r, extension(parts[0].Name)); err != nil {
+		return nil, err
+	}
 	names := make([]string, 0, len(parts))
 	for i, p := range parts {
 		name := fmt.Sprintf("torrent-%05d.%s", i, extension(p.Name))

@@ -59,20 +59,23 @@ var suspicious = regexp.MustCompile(`\b(exe|msi|cmd|bat|scr|bdrip|webrip|1080p|2
 // A release group after a bracketed format is not part of the title.
 var releaseGroup = regexp.MustCompile(`(?i)(\[(?:epub|mobi|pdf|azw3|m4b|mp3|cbz|cbr)\])\s*-\s*g11\s*$`)
 var sequence = regexp.MustCompile(`\b(?:(?:tome|vol|volume|part|partie|t) *)?\d{1,2}\b`)
-var allowedNoise = regexp.MustCompile(`\b(?:epub|mobi|azw3|fb2|pdf|cbz|cbr|txt|m4b|mp3|m4a|flac|ogg|opus|zip|rar|livres?|e ?books?|audio|audiobooks?|audible|audiolib|unabridged|version|edition|retail|numerique|texte|integral|v\d+|\d{3,4}(?:kbps|k)?|kbps|stereo|mono)\b`)
-var quality = map[string]int{"epub": 22, "azw3": 14, "mobi": 12, "pdf": 10, "cbz": 10, "cbr": 9, "fb2": 8, "txt": 2, "m4b": 22, "m4a": 15, "mp3": 14, "flac": 12, "ogg": 8, "opus": 8}
+var allowedNoise = regexp.MustCompile(`\b(?:epub|mobi|azw3|fb2|pdf|cbz|cbr|txt|m4b|mp3|m4a|flac|ogg|opus|wav|zip|rar|livres?|e ?books?|audio|audiobooks?|audible|audiolib|unabridged|version|edition|retail|numerique|texte|integral|v\d+|\d{3,4}(?:kbps|k)?|kbps|stereo|mono)\b`)
+var quality = map[string]int{"epub": 22, "azw3": 14, "mobi": 12, "pdf": 10, "cbz": 10, "cbr": 9, "fb2": 8, "txt": 2, "m4b": 22, "m4a": 15, "mp3": 14, "flac": 12, "ogg": 8, "opus": 8, "wav": 8}
 
 func hasWords(label, s string) bool { return s != "" && strings.Contains(" "+label+" ", " "+s+" ") }
-func assess(book, r M, format, q, preferred string) (candidate, bool) {
+func assessText(book, r M, format, q, preferred string) (candidate, bool) {
 	if excludesComic(book, r, format) {
 		return candidate{}, false
 	}
 	title, author, identifier := identifiedTitle(book, format)
-	rawLabel := first(str(r, "title"), str(r, "filename"), str(r, "name"))
-	label := canonical(releaseGroup.ReplaceAllString(rawLabel, "$1"))
+	label := releaseLabel(r)
 	title = releaseKey(titleInLabel(label, title, book, format))
 	label = releaseKey(label)
-	full := canonical(label + " " + str(r, "ext") + " " + str(r, "author"))
+	ext := str(r, "ext")
+	if r["source"] == "torrent" {
+		ext = epubVersion.ReplaceAllString(strings.ToLower(strings.TrimPrefix(ext, ".")), "epub")
+	}
+	full := canonical(label + " " + ext + " " + str(r, "author"))
 	categories := stringsOf(r["categories"])
 	isAudio := mediaAudio.MatchString(full) || slices.Contains(categories, "3030")
 	isBook := mediaBook.MatchString(full) || slices.Contains(categories, "7020") || slices.Contains(categories, "7030")
@@ -123,7 +126,6 @@ func assess(book, r M, format, q, preferred string) (candidate, bool) {
 	if len(langs) > 1 || len(langs) > 0 && lang != "" && !langs[lang] {
 		lang = ""
 	}
-	ext := str(r, "ext")
 	if ext == "" {
 		for word := range strings.FieldsSeq(full) {
 			if quality[word] > 0 && compatible(format, word) {
@@ -209,7 +211,9 @@ func annotateOffer(book M, format string, row M) {
 	if ext == "" {
 		ext = offerTypeHint.FindString(str(row, "name"))
 	}
-	if ext != "" {
+	if yes(row["epub3"]) {
+		row["type"] = "EPUB 3"
+	} else if ext != "" {
 		row["type"] = strings.ToUpper(ext)
 	}
 	match := str(row, "match")
@@ -218,10 +222,12 @@ func annotateOffer(book M, format string, row M) {
 			row["checkAuthor"] = author
 		}
 	}
-	if among(match, "Titre et auteur", "ISBN identique") {
+	if row["source"] == "torrent" && row["reliable"] != nil {
+		row["strongMatch"] = yes(row["reliable"]) && !yes(row["otherFormat"])
+	} else if !yes(row["otherFormat"]) && among(match, "Titre et auteur", "ISBN identique") {
 		row["strongMatch"] = true
 	}
-	if yes(row["distant"]) || yes(row["review"]) && yes(row["direct"]) {
+	if yes(row["otherFormat"]) || yes(row["distant"]) || yes(row["review"]) && yes(row["direct"]) {
 		row["requireAck"] = true
 	}
 }
@@ -302,6 +308,11 @@ func (a *App) offers(ctx context.Context, u user, b M, id int64, suggest bool) (
 	}
 	candidates := []candidate{}
 	allowDistant := showDistant(u, rules, scopeAccess.config("prowlarr"))
+	var options []proposedOffer
+	v := offerView{}
+	if b["view"] == "cards" {
+		v.lang = a.interfaceLanguage(ctx, u)
+	}
 	distantRows := []M{}
 	diagnostics := map[string]int{}
 	for _, r := range rows {
@@ -348,7 +359,7 @@ func (a *App) offers(ctx context.Context, u user, b M, id int64, suggest bool) (
 			continue
 		}
 		if key != "" {
-			info.row["comparison"] = comparison(book, r, format)
+			info.row["comparison"] = v.comparison(book, r, format, info.row)
 			info.row["reliable"] = info.strict
 		}
 		review := yes(info.row["review"])
@@ -360,13 +371,18 @@ func (a *App) offers(ctx context.Context, u user, b M, id int64, suggest bool) (
 				r["clientKey"] = selected["clientKey"]
 			}
 		}
-		t := a.issue(ticket{request: id, user: u.ID, book: key, format: format, query: q, data: r, direct: direct, distant: distant, confirm: confirm && direct})
+		t := ticket{request: id, user: u.ID, book: key, format: format, query: q, data: r, direct: direct, distant: distant, confirm: confirm && direct}
 		for _, k := range []string{"name", "title", "author", "indexer"} {
 			info.row[k] = limit(r[k], 360)
 		}
-		info.row = combine(info.row, M{"ticket": t, "source": src, "size": number(r["size"]), "seeds": r["seeds"], "direct": direct, "enabled": available})
+		info.row = combine(info.row, M{"source": src, "size": number(r["size"]), "seeds": r["seeds"], "direct": direct, "enabled": available})
 		annotateOffer(book, format, info.row)
-		if distant {
+		options = append(options, proposedOffer{info, t})
+	}
+	for _, o := range distinctOffers(options) {
+		info := o.candidate
+		info.row["ticket"] = a.issue(o.ticket)
+		if o.ticket.distant {
 			diagnostics["edition"]++
 			distantRows = append(distantRows, info.row)
 		} else {
@@ -374,16 +390,20 @@ func (a *App) offers(ctx context.Context, u user, b M, id int64, suggest bool) (
 		}
 	}
 	sort.SliceStable(candidates, func(i, j int) bool { return candidates[i].score > candidates[j].score })
-	out := []M{}
+	out, others := []M{}, []M{}
 	for _, c := range candidates {
-		out = append(out, c.row)
+		if yes(c.row["otherFormat"]) {
+			others = append(others, c.row)
+		} else {
+			out = append(out, c.row)
+		}
 	}
 	if b["view"] == "cards" {
-		v := offerView{lang: a.interfaceLanguage(ctx, u), request: id, inline: key == "", suggest: suggest, admin: u.Admin == 1,
+		v = offerView{lang: v.lang, request: id, inline: key == "", suggest: suggest, admin: u.Admin == 1,
 			approving: existing != nil && canHandle(u, existing), pending: existing["status"] == "pending"}
-		return v.project(out, distantRows, diagnostics, problems, lang), nil
+		return v.project(out, others, distantRows, diagnostics, problems, lang), nil
 	}
-	return M{"rows": out, "distant": distantRows, "errors": problems, "language": lang, "excluded": diagnostics}, nil
+	return M{"rows": out, "otherFormats": others, "distant": distantRows, "errors": problems, "language": lang, "excluded": diagnostics}, nil
 }
 func (a *App) selectOffer(ctx context.Context, u user, b M) (any, error) {
 	scopeAccess := a.access(ctx, u.ID)
@@ -415,6 +435,9 @@ func (a *App) selectOffer(ctx context.Context, u user, b M) (any, error) {
 		return nil, forbidden
 	}
 	match, reason := manualCandidate(book, r, t.format, t.query, lang, t.distant)
+	if yes(match.row["otherFormat"]) && !yes(b["acknowledge"]) {
+		return nil, forbidden
+	}
 	if reason != "" || lang != "any" && match.row["language"] != lang {
 		return nil, conflict("La sélection ne correspond plus à vos préférences.")
 	}

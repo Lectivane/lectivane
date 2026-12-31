@@ -134,7 +134,7 @@ func (a *App) roleForm(ctx context.Context, u user, op, id string) (M, error) {
 	p := panel{lang: a.interfaceLanguage(ctx, u)}
 	switch op {
 	case "promote":
-		rows, err := a.query(ctx, `SELECT id,name FROM users u WHERE `+localReader+` AND u.enabled AND (u.id=? OR ?='all') ORDER BY u.id`, id, id)
+		rows, err := a.query(ctx, `SELECT id,name FROM users u WHERE `+localReader+` AND u.enabled=1 AND (u.id=? OR ?) ORDER BY u.id`, number(id), id == "all")
 		if err != nil {
 			return nil, err
 		}

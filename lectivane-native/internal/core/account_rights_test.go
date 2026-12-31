@@ -58,7 +58,7 @@ func TestAccountRightsLibraries(t *testing.T) {
 	call(t, a, "Admin", op, M{"user": 3, "libraries": []M{change}}, 403)
 	call(t, a, "Admin", op, M{"user": 2, "administration": admin, "libraries": []M{change}}, 200)
 	var ok bool
-	if e := a.db.QueryRow("SELECT quota=4 AND local_issues AND direct_library_add AND NOT receive FROM community_managers JOIN community_servers ON user_id=manager WHERE id=?", lib).Scan(&ok); e != nil || !ok {
+	if e := a.db.QueryRow("SELECT quota=4 AND local_issues=1 AND direct_library_add=1 AND receive=0 FROM community_managers JOIN community_servers ON user_id=manager WHERE id=?", lib).Scan(&ok); e != nil || !ok {
 		t.Fatal("library or manager settings missing", e)
 	}
 	call(t, a, "Alice", op, M{"user": 4, "policy": M{"delivery": lib}}, 403)

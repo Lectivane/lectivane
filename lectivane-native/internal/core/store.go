@@ -15,13 +15,14 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-//go:embed migrations/*.sql
+//go:embed migrations/*.sql postgres/*.sql
 var migrations embed.FS
 
 // Avoid logging request values, connection strings or remote responses.
 func errorKind(err error) string { return fmt.Sprintf("%T", err) }
 
 type Store struct {
+	pgSchema     string
 	db, writer   *sql.DB
 	instance     string
 	thumbs       coverDisk
@@ -44,6 +45,12 @@ func OpenWithDefaults(ctx context.Context, dir string, defaults DeploymentDefaul
 	}
 	if err = os.MkdirAll(root, 0700); err != nil {
 		return nil, err
+	}
+	if defaults.databaseURL != "" {
+		return openPostgres(ctx, root, defaults, "lectivane")
+	}
+	if _, err = os.Stat(filepath.Join(root, ".postgresql")); !os.IsNotExist(err) {
+		return nil, fmt.Errorf("ce dossier utilise PostgreSQL, rétablissez la configuration ou choisissez un dossier SQLite distinct")
 	}
 	name := filepath.ToSlash(filepath.Join(root, "lectivane-native.sqlite"))
 	if !strings.HasPrefix(name, "/") {
@@ -96,6 +103,9 @@ func (s *Store) write(ctx context.Context, fn func(*sql.Tx) error) error {
 	return tx.Commit()
 }
 func (s *Store) migrate(ctx context.Context) error {
+	if s.pgSchema != "" {
+		return s.initPostgres(ctx, s.pgSchema)
+	}
 	entries, err := migrations.ReadDir("migrations")
 	if err != nil {
 		return err

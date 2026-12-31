@@ -1,7 +1,7 @@
 import { localize, tr } from './locale.js';
 import {button, dataId, esc, icon, pageTitle, segments} from './ui.js';
 import {languageNames} from './languages.js';
-import {fileLabel, distantDisclosure} from './selection.js';
+import {fileLabel, distantDisclosure, otherFormatsDisclosure} from './selection.js';
 
 export const fileScopes = policy => Object.fromEntries(policy.scopes);
 
@@ -19,7 +19,7 @@ export function searchTabs(files = false) {
 
 export function prepareOffers(data) {
   data.errors ||= [];
-  data.byTicket = new Map([...data.rows,...(data.distant||[])].map(row=>[row.ticket,row]));
+  data.byTicket = new Map([...data.rows,...(data.otherFormats||[]),...(data.distant||[])].map(row=>[row.ticket,row]));
   return data;
 }
 
@@ -41,25 +41,26 @@ function offerButton(o, id, inline) {
 }
 
 const windowSize=40;
-function offerWindow(list,data,inline,distant) {
-  const size=distant ? data.farLimit : data.limit;
+const limits = {moreOffers:'limit',moreDistant:'farLimit',moreFormats:'formatsLimit'};
+function offerWindow(list,data,inline,action='moreOffers') {
+  const size=data[limits[action]];
   const shown=list.slice(0,size||windowSize);
   const more=list.length-shown.length;
   return shown.map(o=>offerButton(o,data.id,inline)).join('')+
-    (more ? button(distant?'moreDistant':'moreOffers',tr('Afficher plus de fichiers (')+more+')','ChevronDown','link moreFiles') : '');
+    (more ? button(action,tr('Afficher plus de fichiers (')+more+')','ChevronDown','link moreFiles') : '');
 }
 export function offersList(data, inline = false) {
   const list = filterOffers(data.rows, data.filters);
-  return offerWindow(list,data,inline,false) ||
+  return offerWindow(list,data,inline) ||
     localize`<div class="noFiles"><p>Aucun fichier ne correspond aux filtres.</p>${button('resetOffers',tr('Effacer les filtres'),'RotateCcw','link')}</div>`;
 }
 
-export function expandOffers(panel,data,inline,distant) {
-  const key=distant?'farLimit':'limit';
+export function expandOffers(area,data,inline,action) {
+  const key=limits[action];
   const at=data[key]||windowSize;
   data[key]=at+windowSize;
-  const area=panel.querySelector(distant?'.distantList':'.offerList');
-  area.innerHTML=distant?offerWindow(data.distant,data,inline,true):offersList(data,inline);
+  const list=action==='moreDistant'?data.distant:data.otherFormats;
+  area.innerHTML=action==='moreOffers'?offersList(data,inline):offerWindow(list,data,inline,action);
   area.querySelectorAll('.release')[at]?.focus({preventScroll:true});
 }
 
@@ -76,7 +77,8 @@ export function offersHTML(data, inline = false) {
         ${data.filtersHTML}
         <div ${inline ? '' : 'id="offerRows"'} class="offerList">${offersList(data, inline)}</div>`
       : `<div class="noFiles" role="status">${icon('SearchX',23)}<p>${esc(message)}</p>${refine}</div>`) +
-    (data.distant?.length ? distantDisclosure(data.distant, offerWindow(data.distant,data,inline,true)) : '');
+    (data.otherFormats?.length ? otherFormatsDisclosure(data.otherFormats, offerWindow(data.otherFormats,data,inline,'moreFormats')) : '') +
+    (data.distant?.length ? distantDisclosure(data.distant, offerWindow(data.distant,data,inline,'moreDistant')) : '');
 }
 
 export function filesPage(view, scopes, language) {

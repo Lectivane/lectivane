@@ -102,9 +102,13 @@ func TestRemoveLocalAccount(t *testing.T) {
 		"NOT EXISTS(SELECT 1 FROM imports WHERE request_id=11)",
 		"NOT EXISTS(SELECT 1 FROM request_mail WHERE request_id=11)",
 		"NOT EXISTS(SELECT 1 FROM outbox WHERE json_extract(payload,'$.id')=11)",
-		"NOT EXISTS(SELECT 1 FROM pragma_foreign_key_check)",
 	} {
 		assertAccountSQL(t, a, q)
+	}
+	if postgresTesting() {
+		assertAccountSQL(t, a, "NOT EXISTS(SELECT 1 FROM pg_constraint WHERE connamespace=current_schema()::regnamespace AND contype='f' AND NOT convalidated)")
+	} else {
+		assertAccountSQL(t, a, "NOT EXISTS(SELECT 1 FROM pragma_foreign_key_check)")
 	}
 	if len(a.tickets) != 1 || a.tickets["b"].user != 4 {
 		t.Fatal("stale tickets")

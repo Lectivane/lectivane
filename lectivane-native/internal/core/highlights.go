@@ -265,14 +265,17 @@ func saveHighlightSettings(ctx context.Context, tx *sql.Tx, c M) error {
 func (a *App) highlights(ctx context.Context, u user) M {
 	var source, uri, msg, provider, mode, local string
 	var refreshed, count, ts int64
-	var enabled bool
-	if a.db.QueryRowContext(ctx, "SELECT enabled,source,url,problem,refreshed,max_titles,provider,renewal,local_ids,frozen_at FROM highlight_feed WHERE id=1").Scan(&enabled, &source, &uri, &msg, &refreshed, &count, &provider, &mode, &local, &ts) != nil {
+	var enabled, shuffle bool
+	if a.db.QueryRowContext(ctx, "SELECT enabled,source,url,problem,refreshed,max_titles,provider,renewal,local_ids,frozen_at,shuffle_local FROM highlight_feed WHERE id=1").Scan(&enabled, &source, &uri, &msg, &refreshed, &count, &provider, &mode, &local, &ts, &shuffle) != nil {
 		return M{"enabled": false}
 	}
 	if !enabled && u.Admin != 1 {
 		return M{"enabled": false}
 	}
 	out := M{"source": source, "enabled": enabled, "count": count, "provider": provider, "mode": mode, "rankedAt": ts}
+	if source == "local" {
+		out["shuffleLocal"] = shuffle
+	}
 	var auto bool
 	var retry int64
 	_ = a.db.QueryRowContext(ctx, "SELECT auto_art,openverse_retry FROM highlight_feed WHERE id=1").Scan(&auto, &retry)

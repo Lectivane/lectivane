@@ -19,8 +19,10 @@ func TestTaskSummaryParity(t *testing.T) {
  INSERT INTO outputs VALUES(40,'forbidden-path');
  INSERT INTO imports(request_id,target,destination,status,error,updated) VALUES
  (40,'email','mail','failed','private diagnostic',23),
- (40,'grimmory','lib','accepted','warning',24);
- INSERT INTO autoselect VALUES(41,'review',?)`, packReview); err != nil {
+ (40,'grimmory','lib','accepted','warning',24)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.exec(t.Context(), `INSERT INTO autoselect VALUES(41,'review',?)`, packReview); err != nil {
 		t.Fatal(err)
 	}
 	for _, endpoint := range []string{"state", "activity"} {

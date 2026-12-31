@@ -20,6 +20,7 @@ coverage/
 !.env.example
 /lectivane-check
 *.exe
+/Atelier-Lectivane-linux-amd64
 node_modules/
 compose.override.yaml
 compose.override.yml

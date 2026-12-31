@@ -206,7 +206,7 @@ func (a *App) koboSync(ctx context.Context, w http.ResponseWriter, r *http.Reque
 		}
 		changes = append(changes, M{"NewEntitlement": item})
 	}
-	result, e := a.writer.ExecContext(ctx, "UPDATE kobo_devices SET synced=? WHERE user_id=? AND token_hash=? AND (?=0 OR progress_enabled)", now(), u.ID, key, progress)
+	result, e := a.writer.ExecContext(ctx, "UPDATE kobo_devices SET synced=? WHERE user_id=? AND token_hash=? AND (?=0 OR progress_enabled=1)", now(), u.ID, key, progress)
 	if e != nil {
 		return e
 	}

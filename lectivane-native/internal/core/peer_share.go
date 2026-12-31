@@ -44,15 +44,12 @@ func (a *App) peerGrants(ctx context.Context, u user, b M) (M, error) {
 			}
 			token = "lvshare_" + random()
 			err := a.write(ctx, func(tx *sql.Tx) error {
-				res, e := tx.Exec(`INSERT INTO library_shares(label,token_hash,files,created)
-      SELECT ?,?,?,? WHERE (SELECT count(*) FROM library_shares)<50 ON CONFLICT(label) DO NOTHING`, name, digest(token), files, now())
-				if e != nil {
-					return e
-				}
-				if n, e := res.RowsAffected(); e != nil || n != 1 {
+				var id int64
+				e := tx.QueryRow(`INSERT INTO library_shares(label,token_hash,files,created)
+      SELECT ?,?,?,? WHERE (SELECT count(*) FROM library_shares)<50 ON CONFLICT DO NOTHING RETURNING id`, name, digest(token), files, now()).Scan(&id)
+				if e == sql.ErrNoRows {
 					return conflict("Nom déjà utilisé ou limite de 50 clés atteinte.")
 				}
-				id, e := res.LastInsertId()
 				if e != nil {
 					return e
 				}
@@ -165,9 +162,12 @@ func (a *App) peerCatalogue(ctx context.Context, after string, files bool) (peer
 	if after != "" && !peerRef.MatchString(after) {
 		return page, invalid
 	}
-	rows, err := a.query(ctx, `SELECT min(r.id) AS id,r.book_id,r.format,r.category,r.filename,r.bytes,c.digest,b.data,
+	// Pick the same file as the download endpoint for each distinct digest.
+	rows, err := a.query(ctx, `WITH page AS (SELECT min(r.id) AS id,c.digest`+
+		peerQuery+` AND c.digest>? GROUP BY c.digest ORDER BY c.digest LIMIT ?)
+ SELECT r.id,r.book_id,r.format,r.category,r.filename,r.bytes,c.digest,b.data,
  e.data AS edition,e.revision,EXISTS(SELECT 1 FROM deposit_covers d WHERE d.book_id=r.book_id) AS cover`+
-		peerQuery+` AND c.digest>? GROUP BY c.digest ORDER BY c.digest LIMIT ?`, after, peerLimit+1)
+		peerQuery+` AND r.id IN (SELECT id FROM page) ORDER BY c.digest`, after, peerLimit+1)
 	if err != nil || len(rows) == 0 {
 		return page, err
 	}

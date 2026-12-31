@@ -19,9 +19,9 @@ func (a *App) homeForm(ctx context.Context, u user) (M, error) {
 	}
 	var h homeSettings
 	var ids string
-	err = a.db.QueryRowContext(ctx, `SELECT enabled,source,provider,renewal,max_titles,local_ids,auto_art,url,problem,refreshed,openverse_retry,
+	err = a.db.QueryRowContext(ctx, `SELECT enabled,source,provider,renewal,max_titles,local_ids,auto_art,url,problem,refreshed,openverse_retry,shuffle_local,
  (SELECT count(*) FROM highlight_art WHERE origin='feed') FROM highlight_feed WHERE id=1`).
-		Scan(&h.enabled, &h.source, &h.provider, &h.mode, &h.limit, &ids, &h.auto, &h.url, &h.problem, &h.refreshed, &h.retry, &h.covers)
+		Scan(&h.enabled, &h.source, &h.provider, &h.mode, &h.limit, &ids, &h.auto, &h.url, &h.problem, &h.refreshed, &h.retry, &h.shuffle, &h.covers)
 	if err != nil {
 		return nil, err
 	}
@@ -39,7 +39,7 @@ func (a *App) homeForm(ctx context.Context, u user) (M, error) {
 }
 
 type homeSettings struct {
-	enabled, auto, key, loading          bool
+	enabled, auto, key, loading, shuffle bool
 	source, provider, mode, url, problem string
 	ids                                  []string
 	limit, covers                        int
@@ -61,6 +61,10 @@ func (p *panel) homeAccess(required bool) {
 
 func (h homeSettings) selection() []string {
 	ids := h.ids
+	if len(ids) > 0 && h.source != "local" {
+		// An unrelated chart can have a smaller limit than the saved selection.
+		return ids
+	}
 	if len(ids) == 0 {
 		for _, b := range defs.Catalogue {
 			if str(b, "illustration") != "" {
@@ -91,7 +95,9 @@ func (p *panel) featureControls(h homeSettings) {
 	}
 	p.WriteString(`><details class="featureDisclosure" open><summary>` + p.label("Source et fonds") + ` <span id="currentSource"></span></summary><div class="featureBody"><div class="featureFields">`)
 	p.choose("highlightProvider", "Source des titres", provider, formOption{"local", "Illustrations Lectivane"}, formOption{"applebooks", "Apple Books France"}, formOption{"hardcover", "Hardcover"}, formOption{"openlibrary", "Open Library"}, formOption{"home", "Rubriques de l’accueil"}, formOption{"gallery", "Mes fonds personnalisés"}, formOption{"feed", "Liste externe"})
-	p.WriteString(`<label class="field">` + p.label("Maximum à afficher") + `<select name="highlightCount">`)
+	p.WriteString(`<div id="localOrder" hidden>`)
+	p.check("shuffleLocal", "Ordre aléatoire", h.shuffle)
+	p.WriteString(`</div><label class="field" hidden>` + p.label("Maximum à afficher") + `<select name="highlightCount">`)
 	for n := 1; n <= highlightLimit; n++ {
 		s := strconv.Itoa(n)
 		p.WriteString(`<option value="` + s + `"`)
@@ -114,7 +120,7 @@ func (p *panel) featureControls(h homeSettings) {
 	p.button("refreshRanking", "Actualiser", "RefreshCw", "hidden")
 	p.WriteString(`</div><small id="sourceHint"></small><div id="artChoices"></div><div id="autoArtwork" hidden>`)
 	p.check("autoArt", "Rechercher un fond sur Openverse pour chaque titre", h.auto)
-	p.note("Lectivane recherche un panorama avec le titre et l’auteur. Sans résultat, un paysage neutre est utilisé. Vos fonds manuels restent prioritaires.")
+	p.note("Vos fonds personnalisés restent prioritaires. Sans panorama, les classements externes reprennent les couleurs de la jaquette. Si elle manque, un paysage prend le relais.")
 	if h.retry > 0 {
 		p.WriteString(`<small role="status" hidden data-retry="` + strconv.FormatInt(h.retry, 10) + `">` + p.label("Quota Openverse atteint. Prochain essai à partir du ") + "</small>")
 	}

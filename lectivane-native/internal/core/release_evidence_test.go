@@ -12,7 +12,7 @@ func TestReleaseEvidence(t *testing.T) {
 		if c, ok := assess(b, row, "book", "", "fr"); !ok || !c.strict || c.row["language"] != "fr" {
 			t.Errorf("%s => %#v", name, c)
 		}
-		if s := comparison(b, row, "book"); !strings.Contains(s, "tome 1 confirmé") || !strings.Contains(s, "auteur retrouvé") {
+		if s := comparison(b, row, "book", nil); !strings.Contains(s, "tome 1 confirmé") || !strings.Contains(s, "auteur retrouvé") {
 			t.Errorf("%s", s)
 		}
 	}

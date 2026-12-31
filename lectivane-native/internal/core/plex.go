@@ -279,11 +279,11 @@ func (a *App) plexManage(r *http.Request, u user, b M) error {
 				return e
 			}
 			id = "plex-" + random()[:12]
-			if _, e := tx.Exec(`INSERT OR IGNORE INTO community_servers(id,provider,label,url,manager,approved,proposed_at) VALUES(?,'plex',?,?,?,?,?)`, id, label, machine, u.ID, owner, now()); e != nil {
+			result, e := tx.Exec(`INSERT OR IGNORE INTO community_servers(id,provider,label,url,manager,approved,proposed_at) VALUES(?,'plex',?,?,?,?,?)`, id, label, machine, u.ID, owner, now())
+			if e != nil {
 				return e
 			}
-			var added bool
-			if err := tx.QueryRow("SELECT changes()").Scan(&added); err != nil || !added {
+			if added, err := result.RowsAffected(); err != nil || added != 1 {
 				return conflict("Ce nom ou ce serveur Plex est déjà enregistré.")
 			}
 			if !owner {

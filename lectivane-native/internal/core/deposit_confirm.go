@@ -196,12 +196,9 @@ func (a *App) confirmDeposit(ctx context.Context, u user, in M) (M, error) {
 		// Existing local file, permission, delivery and cleanup paths all depend
 		// on a completed transfer with a verified checksum.
 		stamp := now()
-		result, e := tx.Exec(`INSERT INTO requests(id,user_id,book_id,format,status,source,progress,filename,bytes,created,updated,category,classified_by)
-  SELECT 1+max(highest,coalesce((SELECT max(id) FROM requests),0)),?,?,?,'done','deposit',100,?,?,?,?,?,'manual' FROM removed_request_id`, u.ID, bookID, format, depositName(token, ext), row["bytes"], stamp, stamp, kind)
+		e = tx.QueryRow(`INSERT INTO requests(id,user_id,book_id,format,status,source,progress,filename,bytes,created,updated,category,classified_by)
+  SELECT 1+max(highest,coalesce((SELECT max(id) FROM requests),0)),?,?,?,'done','deposit',100,?,?,?,?,?,'manual' FROM removed_request_id RETURNING id`, u.ID, bookID, format, depositName(token, ext), row["bytes"], stamp, stamp, kind).Scan(&id)
 		if e != nil {
-			return e
-		}
-		if id, e = result.LastInsertId(); e != nil {
 			return e
 		}
 		if _, e = tx.Exec("INSERT INTO checksums VALUES(?,?)", id, row["digest"]); e != nil {

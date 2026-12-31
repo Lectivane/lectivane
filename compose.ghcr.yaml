@@ -1,7 +1,7 @@
 name: lectivane-native
 services:
   lectivane:
-    image: &lectivane_image ghcr.io/lectivane/lectivane:1.5.3-go.1
+    image: &lectivane_image ghcr.io/lectivane/lectivane:1.6.0-go.1
     init: true
     stop_grace_period: 25s
     restart: unless-stopped
@@ -12,13 +12,16 @@ services:
       # Langue de l’interface et heure du serveur
       TZ: "${TZ:-Europe/Paris}"
       LECTIVANE_DEFAULT_LANGUAGE: "${LECTIVANE_DEFAULT_LANGUAGE:-fr}"
+      # Installation neuve uniquement. SQLite si les deux variables sont vides.
+      LECTIVANE_DATABASE_URL: "${LECTIVANE_DATABASE_URL:-}"
+      LECTIVANE_DATABASE_URL_FILE: "${LECTIVANE_DATABASE_URL_FILE:-}"
       # Valeurs proposées avant personnalisation dans Lectivane
       LECTIVANE_SYNC_MINUTES: "${LECTIVANE_SYNC_MINUTES:-60}"
       LECTIVANE_PARALLEL_DOWNLOADS: "${LECTIVANE_PARALLEL_DOWNLOADS:-2}"
       LECTIVANE_COVER_CACHE_MAX_MB: "${LECTIVANE_COVER_CACHE_MAX_MB:-256}"
       LECTIVANE_MAIL_MAX_MB: "${LECTIVANE_MAIL_MAX_MB:-20}"
       LECTIVANE_PUBLIC_URL: "${LECTIVANE_PUBLIC_URL:-}"
-      LECTIVANE_SOURCE_URL: "${LECTIVANE_SOURCE_URL:-https://github.com/Lectivane/lectivane/archive/refs/tags/v1.5.3-go.1.zip}"
+      LECTIVANE_SOURCE_URL: "${LECTIVANE_SOURCE_URL:-https://github.com/Lectivane/lectivane/archive/refs/tags/v1.6.0-go.1.zip}"
       # Comptes et accès
       LECTIVANE_OWNER: "${LECTIVANE_OWNER:-}"
       LECTIVANE_OWNER_PASSWORD_FILE: "${LECTIVANE_OWNER_PASSWORD_FILE:-}"
@@ -42,6 +45,8 @@ services:
       # Pour un NAS, des chemins absolus peuvent remplacer les volumes nommés.
       - "${DATA_VOLUME:-data}:/data"
       - "${DOWNLOADS_VOLUME:-downloads}:/downloads"
+      # PostgreSQL externe, avec LECTIVANE_DATABASE_URL_FILE=/run/secrets/lectivane-db
+      # - /srv/lectivane/secrets/db-url:/run/secrets/lectivane-db:ro
       - "${INCOMING_VOLUME:-incoming}:/incoming:ro"
       # - /srv/lectivane/manager-8:/incoming-manager/8:ro
       - "${CALIBRE_VOLUME:-calibre_drop}:/imports/calibre"

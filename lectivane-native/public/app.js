@@ -40,7 +40,7 @@ import {pageLink,readPage} from './navigation.js';
 import {classificationData,destinationData,initializeRouting,initializeSimulation,simulationExample,invalidateSimulation,redrawRoutes,routingPayload,simulationData,updateRouting} from './routing.js';
 import { changeSyncInterval } from './sync.js';
 import { showSuggestions } from './suggestions.js';
-import { highlights, slideBackground, framing, prepareArtwork, previewArtwork, updateArtwork, artworkPayload, slideIndicators, highlightHelp, renderSelection, prepareHighlights, chartFields, highlightPreferences, searchArtwork, selectArtwork, stepArtwork, clearArtwork } from './highlights.js';
+import { highlights, slideBackground, framing, prepareArtwork, previewArtwork, updateArtwork, artworkPayload, slideIndicators, highlightHelp, renderSelection, prepareHighlights, chartFields, highlightPreferences, searchArtwork, selectArtwork, stepArtwork, clearArtwork, jacketArt, jacketError } from './highlights.js';
 import { buildHoldings, pendingLookup, availabilityBadge, libraryOrigins, libraryLogo, originLabel } from './holdings.js';
 import { closeReading, renderReadings } from './reading.js';
 import { koboClick, renderKobo } from './kobo.js';
@@ -116,7 +116,8 @@ const communityPage=id=>id==='imports'||id==='community';
 const managedPage=id=>['admin','community','imports','services','users'].includes(id);
 const genres=['Science-fiction','Roman','Thriller','Fantastique','Aventure','Jeunesse','Romance'];
 const theme = () => document.documentElement.dataset.theme;
-document.documentElement.dataset.theme = localStorage.getItem('theme') || 'light';
+const resolveTheme = value => value === 'device' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : value;
+document.documentElement.dataset.theme = resolveTheme(theme() || localStorage.getItem('theme') || 'light');
 
 async function api(url, data, signal, keepalive = false) {
   const res = await fetch(
@@ -277,13 +278,7 @@ async function refreshState(no) {
   if (changed || !state.kobo?.linked) koboPage=0;
   if (state.user && modal.open) updateThread().catch(report);
   if (state.profile) {
-    const preferred = state.profile.theme;
-    document.documentElement.dataset.theme =
-      preferred === 'device'
-        ? matchMedia('(prefers-color-scheme: dark)').matches
-          ? 'dark'
-          : 'light'
-        : preferred;
+    document.documentElement.dataset.theme = resolveTheme(state.profile.theme);
   } else if (changed) document.documentElement.dataset.theme = localStorage.getItem('theme') || 'light';
   updateActivity();
   clearTimeout(discoveryTimer);
@@ -414,10 +409,16 @@ const grid = (list) => `<div class="grid">${list.map((b) => card(b)).join('')}</
 function hero() {
   const { slides: current, fallback } = highlights(state, books, readingLanguage(), format);
   const artwork = new Map(current.map(b=>[b.id,b]));
-  const signature = JSON.stringify([state.highlights?.source,state.highlights?.provider, ...artwork.keys()]);
+  const shuffle=state.highlights?.source==='local' && state.highlights.shuffleLocal;
+  const signature = JSON.stringify([state.highlights?.source,state.highlights?.provider,shuffle,...artwork.keys()]);
   if (signature !== slideSignature) {
     slideSignature = signature;
     slides = current.map(b=>b.id);
+    // Shuffle a presentation copy only. Repainting a slide must not reshuffle it.
+    if(shuffle) for(let i=slides.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [slides[i],slides[j]]=[slides[j],slides[i]];
+    }
     slide = 0;
   }
   const visible = slides.map((_,i)=>i);
@@ -427,8 +428,8 @@ function hero() {
   const title=b.caption?.title||b.title, description=b.caption?.description||b.description;
   const background = slideBackground(b);
   const at = visible.indexOf(slide);
-  return localize`<section class="hero${title.length > 12 ? ' longTitle' : ''}" data-art="${background?'custom':esc(b.illustration)}" aria-label="À la une" aria-roledescription="carrousel">
-    ${background ? `<img class="heroBackground" style="${framing(b)}" alt="" src="${background}" fetchpriority="high">` : ''}
+  return localize`<section class="hero${title.length > 12 ? ' longTitle' : ''}" data-art="${b.jacket?'jacket':background?'custom':esc(b.illustration)}" aria-label="À la une" aria-roledescription="carrousel">
+    ${b.jacket ? jacketArt(b,true) : background ? `<img class="heroBackground" style="${framing(b)}" alt="" src="${background}" fetchpriority="high">` : ''}
     ${presence(b, fmt(b))}
     <div class="heroText" aria-live="polite">
       <div class="overline">${icon('Sparkles', 17)} À la une${fallback && state.user?.admin ? tr(' · Sélection Lectivane') : ''}</div>
@@ -905,6 +906,7 @@ function renderWithActions(html) {
   }
 }
 function navigate(id, initialTab = 'all', focusRequest) {
+  if(id==='home' && route!=='home' && state.highlights?.shuffleLocal) slideSignature='';
   taskIndex=0;
   taskFocus=focusRequest;
   issueIndex=0;
@@ -2466,11 +2468,12 @@ async function click(el) {
       searchInput.focus();
       searchInput.select();
       break;
+    case 'moreFormats':
     case 'moreDistant':
     case 'moreOffers': {
       const area=el.closest('.sourceWork');
       const inline=area.classList.contains('filePage');
-      expandOffers(area,inline?fileView.result:selection,inline,a==='moreDistant');
+      expandOffers(el.closest('.offerList,.distantList'),inline?fileView.result:selection,inline,a);
       break;
     }
     case 'resetOffers':
@@ -2654,6 +2657,7 @@ async function submitForm(form, submitter) {
       break;
     case 'seriesSave':
     case 'seriesReset': {
+      const origin = route;
       const remove = action === 'seriesReset';
       const result = await api('series',{...data,bookId:id,remove});
       modal.close();
@@ -2661,7 +2665,7 @@ async function submitForm(form, submitter) {
       seriesOptions.onlyMissing = false;
       seriesOptions.volumePage=0;
       await refresh();
-      if (route !== 'series') navigate('series');
+      if (route === origin && origin !== 'series') navigate('series');
       toast(remove ? tr('Réglages manuels retirés') : tr('Série enregistrée'));
       break;
     }
@@ -3125,10 +3129,12 @@ modal.addEventListener('change', (e) => {
     if (input.checked) drawSelection(input.form);
   }
   if(input.name==='localBook'){
-    fields.localSelection.value=JSON.stringify([...input.form.querySelectorAll('input[name="localBook"]:checked')].map(box=>box.value));
+    const selection=JSON.parse(fields.localSelection.value).filter(id=>id!==input.value);
+    if(input.checked) selection.push(input.value);
+    fields.localSelection.value=JSON.stringify(selection);
     drawSelection(input.form);
   }
-  if(input.name==='highlightCount') drawSelection(input.form);
+  if(['highlightCount','shuffleLocal'].includes(input.name)) drawSelection(input.form);
   if(['highlightProvider','highlightSource','highlightMode','autoArt'].includes(input.name)){
     if(input.name==='highlightProvider') chartFields(input.form);
     loadSelection(input.form).catch(report);
@@ -3187,6 +3193,7 @@ modal.addEventListener('change', (e) => {
 document.addEventListener(
   'error',
   (e) => {
+    if (e.target.matches?.('.jacketArt img')) jacketError(e.target);
     if (e.target.matches?.('.artPick img')) {
       const fallback=document.createElement('small');
       fallback.textContent=tr('Voir en grand');

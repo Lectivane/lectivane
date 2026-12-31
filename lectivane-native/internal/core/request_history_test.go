@@ -92,7 +92,7 @@ func TestDeletePreservesFilesAndLibrary(t *testing.T) {
 func TestDeleteWhileTransferring(t *testing.T) {
 	a := App{Store: startDB(t)}
 	for _, state := range []string{"queued", "running", "waiting"} {
-		if e := a.exec(t.Context(), "INSERT INTO requests(user_id,book_id,format,status,created,updated) VALUES(2,'dune','book',?,1,1)", state); e != nil {
+		if e := a.exec(t.Context(), "INSERT INTO requests(id,user_id,book_id,format,status,created,updated) VALUES(1,2,'dune','book',?,1,1)", state); e != nil {
 			t.Fatal(e)
 		}
 		if e := a.exec(t.Context(), "INSERT INTO autoselect VALUES(1,'searching',NULL)"); e != nil {

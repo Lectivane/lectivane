@@ -51,7 +51,17 @@ export function distantDisclosure(rows, content, open = false) {
     <div class="distantList">${content}</div>
   </details>`;
 }
+export function otherFormatsDisclosure(rows, content, open = false) {
+  if (!rows.length) return '';
+  return localize`<details class="distantFiles otherFormats" ${open?'open':''}>
+    <summary>${icon('BookCopy',16)} Afficher les autres formats <span class="matchCount">${rows.length}</span>${icon('ChevronDown',16)}</summary>
+    <p>Vérifiez le format et le contenu avant de choisir. Ces fichiers ne sont jamais sélectionnés automatiquement.</p>
+    <div class="distantList">${content}</div>
+  </details>`;
+}
 export function distantCheck(file) {
+  if (file.otherFormat) return localize`<label class="check confirmDistant"><input type="checkbox" name="acknowledge" required>
+    <span>J’ai vérifié le format et l’édition de ce fichier.${file.direct ? '' : tr(' Un administrateur devra valider la demande.')}</span></label>`;
   return file.requireAck ? localize`<label class="check confirmDistant"><input type="checkbox" name="acknowledge" required>
     <span>J’ai vérifié le titre, l’auteur et le tome de ce fichier.${file.direct ? '' : tr(' Un administrateur devra valider la demande.')}</span></label>` : '';
 }

@@ -51,7 +51,7 @@ func (a *App) requestRecovery(handle string) {
 		defer cancel()
 		var id int64
 		var address string
-		err := a.db.QueryRowContext(ctx, `SELECT min(u.id),r.address FROM users u JOIN recipients r ON u.id=r.user_id
+		err := a.db.QueryRowContext(ctx, `SELECT min(u.id),min(r.address) FROM users u JOIN recipients r ON u.id=r.user_id
 		 WHERE (u.name=? OR r.address=? COLLATE NOCASE) AND `+localActive+`
 		 HAVING count(*)=1`, handle, handle).Scan(&id, &address)
 		if err == nil {

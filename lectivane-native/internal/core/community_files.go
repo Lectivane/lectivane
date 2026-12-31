@@ -43,14 +43,11 @@ func (a *App) requestFile(ctx context.Context, u user, b M) error {
 		if n >= 50 {
 			return bad("Vous avez déjà 50 demandes d’accès en attente.")
 		}
-		result, e := tx.Exec("INSERT OR IGNORE INTO community_file_requests(user_id,origin,book_id,format,state,expires) VALUES(?,?,?,?,'pending',?)", u.ID, origin, id, f, t+7*day)
-		if e != nil {
-			return e
-		}
-		if n, _ := result.RowsAffected(); n != 1 {
+		var ticket int64
+		e := tx.QueryRow("INSERT INTO community_file_requests(user_id,origin,book_id,format,state,expires) VALUES(?,?,?,?,'pending',?) ON CONFLICT DO NOTHING RETURNING id", u.ID, origin, id, f, t+7*day).Scan(&ticket)
+		if e == sql.ErrNoRows {
 			return conflict("Cet accès a déjà été demandé.")
 		}
-		ticket, e := result.LastInsertId()
 		if e != nil {
 			return e
 		}

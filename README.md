@@ -34,6 +34,8 @@
 
 ![Lectivane’s Discover page with Pride and Prejudice, books and audiobooks](docs/github/decouvrir-en.jpg)
 
+**[New in 1.6.0-go.1](RELEASE.md)** · Choose the order of featured classics or shuffle them. Audiobooks now stand out with a disc behind the cover. New installations can use external PostgreSQL 16+ or keep SQLite as the default.
+
 ## One search across your shelves
 
 Suppose you keep novels in Calibre, a friend runs Kavita and you have a folder of comics. Add the comics directly to Lectivane and connect the other two libraries. Search once for a title, compare the available copies and choose the edition you want. Each library keeps its own files and permissions.
@@ -63,6 +65,8 @@ For a book you already have access to, open its details, choose a copy and selec
 
 In community mode, the owner handles external requests by default. An administrator with advanced access can use their own approved services. Readers can track their requests without seeing private indexers or credentials.
 
+**Finding the right edition.** Lectivane ranks books, audiobooks, manga and comics separately. A search for an audiobook favours audio files. For comics and manga, a declared EPUB 3 takes priority over an otherwise equivalent CBZ or CBR. Duplicate torrents are grouped. An uncertain volume or format requires a manual check.
+
 **Using a separate download client?** To let Lectivane read finished files, set `INCOMING_VOLUME` to the completed directory on the Docker host. Compose mounts it read-only at `/incoming`. Use only content you are authorised to download and share.
 
 Readers can download shared files where the library allows it. Owners and administrators can preview access by category, save an import profile and edit readers in groups. New torrent requests need approval by default. An owner may allow a manager to opt in individual readers for a single reliable match using the manager’s own services.
@@ -70,6 +74,10 @@ Readers can download shared files where the library allows it. Owners and admini
 ## Install with Docker
 
 Choose **one method** in a new directory. The Linux AMD64 image contains the Go server, web interface and SQLite. You can start with your own files. External clients are optional.
+
+SQLite is the default. For a new installation, you can use [an external PostgreSQL database](docs/postgresql.md) instead. Existing SQLite data is never converted automatically. Back up the external database together with the volumes.
+
+For the newest stable image, use `docker pull ghcr.io/lectivane/lectivane:latest`. The commands below pin the version so you can repeat the installation.
 
 ### Compose with the prebuilt image
 
@@ -89,12 +97,12 @@ In a POSIX shell, keep `.env` and both named volumes. For a separate download cl
 
 ```sh
 touch .env
-docker pull ghcr.io/lectivane/lectivane:1.5.3-go.1
+docker pull ghcr.io/lectivane/lectivane:1.6.0-go.1
 docker run -d --name lectivane --init --restart unless-stopped --stop-timeout 25 \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
   --env-file .env -p 127.0.0.1:8792:8792 \
   -v lectivane_data:/data -v lectivane_downloads:/downloads \
-  ghcr.io/lectivane/lectivane:1.5.3-go.1
+  ghcr.io/lectivane/lectivane:1.6.0-go.1
 docker ps --filter name=lectivane
 ```
 
@@ -180,7 +188,7 @@ Open a DRM-free EPUB, a TXT file, an unprotected PDF or a CBZ archive. Try scrol
 
 | Docker volume | Path | Contents |
 | --- | --- | --- |
-| `data` | `/data` | SQLite database, accounts and settings |
+| `data` | `/data` | SQLite database by default, local state and cover cache |
 | `downloads` | `/downloads` | Local books and downloads |
 | `incoming` | `/incoming` | Completed external downloads, read only |
 

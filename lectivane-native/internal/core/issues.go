@@ -61,7 +61,7 @@ type issueState struct {
 func loadIssue(ctx context.Context, tx *sql.Tx, u user, id int64) (issueState, error) {
 	var s issueState
 	err := tx.QueryRowContext(ctx, `SELECT user_id,status,updated,book_id,format,origin,coalesce(purge_at,0),`+delegatedIssue+` AS delegated FROM book_issues i
-		WHERE id=?3 AND (user_id=?1 OR delegated) AND (purge_at IS NULL OR purge_at>?4)`, u.ID, u.Admin, id, now()).
+		WHERE id=?3 AND (user_id=?1 OR `+delegatedIssue+`) AND (purge_at IS NULL OR purge_at>?4)`, u.ID, u.Admin, id, now()).
 		Scan(&s.owner, &s.status, &s.updated, &s.book, &s.format, &s.origin, &s.purgeAt, &s.delegated)
 	if errors.Is(err, sql.ErrNoRows) {
 		return issueState{}, missing
@@ -182,12 +182,9 @@ func (a *App) reportIssue(ctx context.Context, u user, b M) (M, error) {
 			return err
 		}
 		at := now()
-		res, err := tx.Exec(`INSERT INTO book_issues(user_id,book_id,format,origin,category,status,created,updated)
-    VALUES(?,?,?,?,?,'open',?,?)`, u.ID, book, format, origin, category, at, at)
+		err = tx.QueryRow(`INSERT INTO book_issues(user_id,book_id,format,origin,category,status,created,updated)
+    VALUES(?,?,?,?,?,'open',?,?) RETURNING id`, u.ID, book, format, origin, category, at, at).Scan(&id)
 		if err != nil {
-			return err
-		}
-		if id, err = res.LastInsertId(); err != nil {
 			return err
 		}
 		_, err = tx.Exec("INSERT INTO issue_events(issue_id,user_id,created,status,message) VALUES(?,?,?,'open',?)", id, u.ID, at, message)

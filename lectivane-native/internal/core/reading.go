@@ -88,7 +88,7 @@ func (a *App) readingAction(ctx context.Context, u user, op string, b M) (M, err
 	origin, id := str(b, "origin"), str(b, "id")
 	if op == "reading/open" {
 		row, e := a.one(ctx, `SELECT coalesce(p.revision,0) revision,p.position,p.progress,p.via_kobo,p.locator,s.settings
- FROM (SELECT ? AS uid) me LEFT JOIN reading_positions p ON p.user_id=me.uid AND p.origin=? AND p.book_id=? AND p.ref=?
+ FROM (SELECT CAST(? AS BIGINT) AS uid) me LEFT JOIN reading_positions p ON p.user_id=me.uid AND p.origin=? AND p.book_id=? AND p.ref=?
  LEFT JOIN reading_settings s ON s.user_id=me.uid`, u.ID, origin, id, asset.ref)
 		if e != nil {
 			return nil, e

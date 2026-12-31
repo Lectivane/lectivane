@@ -234,7 +234,15 @@ func (a *App) discover(ctx context.Context, u user, lang string, favorites []M, 
 	}
 	sections, selected := chooseSections(layout, defaults, favorites, raw, status)
 	if u.ID != 0 {
-		requested, _ := a.query(ctx, `SELECT b.data,r.format,r.category,l.language FROM requests r JOIN books b ON r.book_id=b.id LEFT JOIN request_languages l ON l.request_id=r.id WHERE r.created>=? AND r.source IS NOT 'deposit' AND r.status NOT IN ('cancelled','rejected') AND (?2='any' OR l.language IS NULL OR l.language=?2) GROUP BY b.work,r.format,r.category ORDER BY count(*) DESC,max(r.id) DESC`, now()-30*day, lang)
+		// Choose the latest matching edition explicitly for each group.
+		requested, _ := a.query(ctx, `WITH ranked AS (
+ SELECT max(r.id) AS latest,count(*) AS popularity FROM requests r JOIN books b ON r.book_id=b.id
+ LEFT JOIN request_languages l ON l.request_id=r.id WHERE r.created>=? AND r.source IS DISTINCT FROM 'deposit'
+ AND r.status NOT IN ('cancelled','rejected') AND (?2='any' OR l.language IS NULL OR l.language=?2)
+ GROUP BY b.work,r.format,r.category)
+ SELECT b.data,r.format,r.category,l.language FROM ranked JOIN requests r ON r.id=ranked.latest
+ JOIN books b ON r.book_id=b.id LEFT JOIN request_languages l ON l.request_id=r.id
+ ORDER BY ranked.popularity DESC,ranked.latest DESC`, now()-30*day, lang)
 		for _, r := range requested {
 			b := visible(decode(r["data"]))
 			if str(r, "language") != "" && lang != "any" && r["language"] != lang {

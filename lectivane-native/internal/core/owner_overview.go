@@ -41,6 +41,9 @@ func (p *panel) ownerOverview(root M) {
 	p.WriteString(`</div><div class="adminHome"><section class="adminSection"><h2>` + p.label("À traiter") + "</h2>")
 	p.ownerAlerts(root, dash, len(active["libraries"]) != 0)
 	p.WriteString(`</section><section class="adminSection"><h2>` + p.label("Serveur") + "</h2>")
+	if db := str(dash, "database"); among(db, "SQLite", "PostgreSQL") {
+		p.WriteString("<small>" + p.label("Base de données") + " · " + db + "</small>")
+	}
 	tr := func(s string) string { return interfaceText(p.lang, s) }
 	p.adminStep(tr("Utilisateurs et droits"), str(dash, "accounts")+tr(" comptes actifs"), "Users", "nav", "users", false)
 	p.adminStep(tr("Connexions"), str(dash, "enabled")+tr(" services activés"), "Link2", "nav", "services", false)

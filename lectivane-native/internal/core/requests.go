@@ -23,7 +23,7 @@ const sameBookSQL = `(m.id=b.id OR (
  AND NOT (coalesce(json_extract(b.data,'$.archiveShelf'),'') IN ('manga','bd','book')
           AND coalesce(json_extract(m.data,'$.archiveShelf'),'') IN ('manga','bd','book')
           AND json_extract(b.data,'$.archiveShelf')<>json_extract(m.data,'$.archiveShelf'))
- AND coalesce(nullif(json_extract(b.data,'$.seriesNumber'), '')=nullif(json_extract(m.data,'$.seriesNumber'), ''),1)))`
+ AND coalesce(nullif(json_extract(b.data,'$.seriesNumber'), '')=nullif(json_extract(m.data,'$.seriesNumber'), ''),true)))`
 
 const ownedSQL = `SELECT EXISTS(SELECT 1 FROM books b JOIN library l JOIN books m ON m.id=l.book_id
  WHERE b.id=? AND l.format=? AND (l.origin NOT LIKE 'personal:%' OR l.origin=?) AND ` + sameBookSQL + `)`
@@ -186,12 +186,9 @@ func changeCheckedBookTx(tx *sql.Tx, u user, op string, in input, checkedVolume 
 		}
 	}
 	note := []rune(strings.TrimSpace(in.Note))
-	res, err := tx.Exec(`INSERT INTO requests(id,user_id,book_id,format,status,note,created,updated,category,classified_by,classification)
- SELECT 1+max(highest,coalesce((SELECT max(id) FROM requests),0)),?,?,?,?,?,?,?,?,?,? FROM removed_request_id`, u.ID, in.ID, in.Format, status, string(note[:min(len(note), 500)]), now.UnixMilli(), now.UnixMilli(), category, reason, snapshot)
-	if err != nil {
-		return err
-	}
-	id, err := res.LastInsertId()
+	var id int64
+	err = tx.QueryRow(`INSERT INTO requests(id,user_id,book_id,format,status,note,created,updated,category,classified_by,classification)
+ SELECT 1+max(highest,coalesce((SELECT max(id) FROM requests),0)),?,?,?,?,?,?,?,?,?,? FROM removed_request_id RETURNING id`, u.ID, in.ID, in.Format, status, string(note[:min(len(note), 500)]), now.UnixMilli(), now.UnixMilli(), category, reason, snapshot).Scan(&id)
 	if err != nil {
 		return err
 	}

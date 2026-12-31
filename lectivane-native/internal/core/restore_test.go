@@ -11,7 +11,7 @@ import (
 // directory, with no background workers, network calls or live credentials.
 func TestRestoreOfflineDownloadAndPermissions(t *testing.T) {
 	ctx := t.Context()
-	s := startDB(t)
+	s := sqliteFixture(t)
 	original := t.TempDir()
 	const content = "%PDF-1.6 local test book"
 	if e := os.WriteFile(filepath.Join(original, "copy.pdf"), []byte(content), 0600); e != nil {

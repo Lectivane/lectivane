@@ -23,7 +23,7 @@ func TestOfferProjectionControls(t *testing.T) {
 	source := M{"source": "torrent", "name": "Roman", "enabled": true, "author": "A. Test", "ext": "epub", "type": "EPUB", "language": "fr", "direct": true, "ticket": "first", "strongMatch": true, "size": 2191, "seeds": 0, "url": "private", "clientKey": "hidden", "headers": "auth", "secret": "never"}
 	distant := combine(source, M{"ticket": "second", "direct": false, "distant": true, "requireAck": true, "review": true, "checkAuthor": "Alice", "comparison": "titre différent"})
 	linked := offerView{lang: "fr"}
-	got := linked.project([]M{source}, []M{distant}, nil, nil, "fr")
+	got := linked.project([]M{source}, nil, []M{distant}, nil, nil, "fr")
 	if strings.Contains(encoded(got), "private") || strings.Contains(encoded(got), "clientKey") || strings.Contains(encoded(got), "never") {
 		t.Fatal("internal transfer fields leaked")
 	}

@@ -216,7 +216,8 @@ func (a *App) routes(assets fs.FS) http.Handler {
 			}
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			if r.Method != http.MethodHead {
-				_ = index.Execute(w, M{"Lang": a.interfaceLanguage(r.Context(), u)})
+				lang, theme := a.interfacePreferences(r.Context(), u)
+				_ = index.Execute(w, M{"Lang": lang, "Theme": theme})
 			}
 			return
 		}

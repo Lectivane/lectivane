@@ -144,23 +144,33 @@ export function bytes(n) {
 export function empty(glyph, title, info, action = '') {
   return `<div class="empty"><span>${icon(glyph, 28)}</span><h2>${esc(title)}</h2><p>${esc(info)}</p>${action}</div>`;
 }
-export function cover(b, format = b.preferred) {
+// Cards and highlights share the same edition, metadata cache and ISBN fallback.
+export function coverSources(b, format = b.preferred) {
   const audio = format === 'audio';
   const edition=audio ? b.audioEdition : b.bookEdition;
   const isbn=edition?.isbn || (!audio || b.formats?.length===1 ? b.isbn : '');
   const fallback=/^97[89]\d{10}$/.test(isbn) && b.id?.includes(':') ?
     '/api/books/jacket?'+new URLSearchParams({id:b.id,format:audio?'audio':'book',isbn}) : '';
   const original = edition?.cover || b.cover;
-  const shared = /^https:\/\//.test(original) && /^(apple|bnf|gb|hc|hce|hcs|ol|lv|pg|mangadex|anilist|jikan|cv):/.test(b.id);
+  const catalogue = /^(apple|bnf|gb|hc|hce|hcs|ol|lv|pg|mangadex|anilist|jikan|cv):/.test(b.id);
+  const shared = catalogue && /^https:\/\//.test(original);
   const picture = shared ? '/api/books/cover?'+new URLSearchParams({id:b.id,format:audio?'audio':'book'}) :
     original || (!Number.isInteger(b.art) && fallback);
+  return {picture, fallback:fallback===picture?'':fallback, catalogue:shared || (catalogue && !original && !!picture)};
+}
+export function cover(b, format = b.preferred) {
+  const audio = format === 'audio';
+  const {picture,fallback}=coverSources(b,format);
   const color = [...b.title].reduce((n, c) => n + c.charCodeAt(0), 0) % 6;
   const art = Number.isInteger(b.art) && !picture;
   const sleeve = art
     ? `<span class="cover art art${b.art}"></span>`
     : `<span aria-hidden="true" class="cover generated c${color}"><small>${esc(b.author)}</small><b>${esc(b.title)}</b>${icon(audio ? 'Headphones' : 'BookOpen', 26)}${picture ? `<img loading="lazy" src="${esc(picture)}" ${fallback && fallback!==picture?'data-jacket="'+esc(fallback)+'"':''} alt="">` : ''}</span>`;
   if (!audio) return sleeve;
-  return `<span class="album" aria-hidden="true"><span class="sleeve">${art ? `<span class="art backdrop art${b.art}"></span>` : ''}${sleeve}</span></span>`;
+  return audioAlbum((art ? `<span class="art backdrop art${b.art}"></span>` : '')+sleeve);
+}
+export function audioAlbum(content) {
+  return `<span class="album" aria-hidden="true"><span class="sleeve">${content}</span></span>`;
 }
 export function audioLength(raw) {
   const text = String(raw ?? '').trim();
