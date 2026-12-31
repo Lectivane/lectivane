@@ -6,7 +6,11 @@ Depuis la [version 1.6.0-go.1](https://github.com/Lectivane/lectivane/releases/t
 
 Le serveur Docker 1.7 exige un volume de configuration privé. Commencez par la [section de mise à jour](#volumes-et-mise-à-jour) si vous utilisez déjà Lectivane.
 
-Compose crée automatiquement les volumes nommés. Sur une installation neuve, gardez le port sur la boucle locale et lancez `docker compose up -d --build --wait`. Sans configuration de base, ouvrez [Lectivane](http://localhost:8792/) sur l’hôte ou utilisez votre adresse HTTPS. Le navigateur propose **SQLite** et **PostgreSQL** avant de créer la base. Pour obtenir le code à saisir, utilisez la valeur privée de `SETUP_TOKEN` si vous l’avez fournie. Sinon, lisez le code généré depuis le serveur avec `docker compose exec lectivane cat /config/setup-code` ou `docker exec lectivane cat /config/setup-code`. Gardez-le pour la création du premier administrateur. Ne le partagez pas.
+Enregistrez le [Compose de la dernière version stable](https://github.com/Lectivane/lectivane/releases/latest/download/compose.ghcr.yaml) sous le nom `compose.yaml` dans un dossier vide. Gardez le port sur la boucle locale. Exécutez `docker compose pull` puis `docker compose up -d --wait`. Compose crée les volumes automatiquement. Pour suivre le [guide illustré](https://lectivane.org/fr/documentation.html#installer), vous pouvez laisser les variables de base de données vides et démarrer sans fichier `.env`.
+
+1. Ouvrez [Lectivane](http://localhost:8792/) sur l’hôte ou utilisez votre adresse HTTPS.
+2. Sur le serveur, exécutez `docker compose exec lectivane cat /config/setup-code`. Si vous avez défini `SETUP_TOKEN`, utilisez sa valeur. Gardez le code confidentiel pour la création du premier administrateur.
+3. Conservez **SQLite** pour un stockage intégré ou choisissez **PostgreSQL** pour connecter votre serveur externe. Dans ce cas, renseignez la connexion et vérifiez-la avant de confirmer l’installation.
 
 | Démarrage souhaité | Configuration |
 | --- | --- |

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1120" viewBox="0 0 1440 1120" xml:lang="pt" role="img" aria-labelledby="name desc" font-family="Arial, Helvetica, sans-serif">
 <title id="name">Lectivane · Arquitetura e ligações</title>
-<desc id="desc">A biblioteca integrada funciona de forma autónoma. Dez fontes opcionais podem alargar o catálogo. O Lectivane verifica as permissões, o formato e os duplicados antes de enviar uma cópia para um dos sete destinos compatíveis. Numa instalação nova pode escolher o SQLite por predefinição ou um servidor PostgreSQL 16+ externo. Ambas as opções utilizam /data e /downloads.</desc>
+<desc id="desc">A biblioteca integrada funciona de forma autónoma. Dez fontes opcionais podem alargar o catálogo. O Lectivane verifica as permissões, o formato e os duplicados antes de enviar uma cópia para um dos sete destinos compatíveis. Numa instalação nova pode escolher o SQLite por predefinição ou um servidor PostgreSQL 16+ externo. Ambas as opções utilizam /config, /data e /downloads.</desc>
 <defs>
 <marker id="sync" viewBox="0 0 10 10" markerWidth="4" markerHeight="4" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#007e76"/></marker>
 <marker id="file" viewBox="0 0 10 10" markerWidth="4" markerHeight="4" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#c24b29"/></marker>
@@ -50,8 +50,8 @@
     <text x="374.5" y="124" font-size="20" font-weight="500" fill="#465f69">Servidor externo</text>
   </g>
   <path d="M22 166h452" stroke="#ccdad8" stroke-width="2"/>
-  <text x="23" y="204" font-size="21" font-weight="700" fill="#192e38">Volumes Docker</text>
-  <text x="473" y="204" font-size="21" font-weight="500" fill="#465f69" text-anchor="end">/data · /downloads</text>
+  <text x="23" y="204" font-size="19" font-weight="700" fill="#192e38">Volumes Docker</text>
+  <text x="473" y="204" font-size="18" font-weight="500" fill="#465f69" text-anchor="end">/config · /data · /downloads</text>
 </g>
 
 <path d="M418 336l112 0" stroke="#007e76" stroke-width="3.5" fill="none" stroke-dasharray="9 7" marker-end="url(#sync)"/>

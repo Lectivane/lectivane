@@ -35,7 +35,7 @@
 
 ![La pagina Scopri con Orgoglio e pregiudizio, libri e audiolibri](docs/github/decouvrir-it.jpg)
 
-**[Novità della versione 1.7.0-go.1](RELEASE.md)** · Scegli SQLite o PostgreSQL prima di creare la biblioteca. Docker richiede il volume privato `/config`.
+**[Novità della versione 1.7.0-go.1](RELEASE.md)** · Avvia Docker Compose e scegli il database nel browser. [Apri la guida illustrata all’installazione](https://lectivane.org/it/documentation.html#installer)
 
 > **Docker** · Se usi già Docker, aggiungi `-v lectivane_config:/config` o integra il nuovo file Compose prima di aggiornare. Mantieni `/data` e `/downloads` invariati.
 
@@ -53,7 +53,7 @@ Tieni i romanzi in Calibre, un amico condivide i manga da Kavita e i tuoi fumett
 
 Lectivane funziona anche in autonomia. Collega una biblioteca per consultarne il catalogo senza copiare tutti i file. Ad esempio, quando importi un EPUB da Calibre-Web in Kavita, Lectivane controlla i permessi, il formato e gli eventuali duplicati. L’originale rimane in Calibre-Web.
 
-[![Dieci fonti facoltative alimentano il catalogo di Lectivane. Sette destinazioni possono ricevere copie. Le frecce tratteggiate indicano la sincronizzazione del catalogo e quelle arancioni il trasferimento dei file. Per una nuova installazione scegli SQLite, il database predefinito, oppure un server PostgreSQL 16+ esterno. Entrambe le opzioni usano /data e /downloads.](docs/github/architecture-it.svg)](docs/github/architecture-it.svg)
+[![Dieci fonti facoltative alimentano il catalogo di Lectivane. Sette destinazioni possono ricevere copie. Le frecce tratteggiate indicano la sincronizzazione del catalogo e quelle arancioni il trasferimento dei file. Per una nuova installazione scegli SQLite, il database predefinito, oppure un server PostgreSQL 16+ esterno. Entrambe le opzioni usano /config, /data e /downloads.](docs/github/architecture-it.svg)](docs/github/architecture-it.svg)
 
 ## Scaricare un libro
 
@@ -76,16 +76,44 @@ Ogni biblioteca decide quali file condividere. Il proprietario e gli amministrat
 
 ## Installazione con Docker
 
-Scegli **un solo metodo** in una nuova cartella. L’immagine Linux AMD64 include il server Go, l’interfaccia web e SQLite. Puoi cominciare con i tuoi libri. I client di download sono facoltativi.
+### Installare l’ultima versione stabile su Linux AMD64
 
-SQLite è la scelta predefinita. Per una nuova installazione puoi usare [un database PostgreSQL esterno](docs/postgresql.md). I dati SQLite esistenti non vengono convertiti automaticamente. Salva il database esterno insieme ai volumi.
+Esegui questi comandi in una cartella vuota. **Non servono un account GitHub, un file `.env` o un database esterno.** Compose scarica l’immagine pubblica e crea il volume privato `/config` insieme a `/data` e `/downloads`.
+
+Il link seguente scarica sempre il file Compose dell’[ultima versione stabile](https://github.com/Lectivane/lectivane/releases/latest). Il file indica la versione esatta dell’immagine. Serve Docker Compose con l’opzione `--wait`.
+
+```sh
+curl -fL https://github.com/Lectivane/lectivane/releases/latest/download/compose.ghcr.yaml -o compose.yaml
+docker compose config --quiet
+docker compose pull
+docker compose up -d --wait
+docker compose ps
+```
+
+### Completare l’installazione nel browser
+
+1. Sul server esegui `docker compose exec lectivane cat /config/setup-code`. Mantieni segreto il codice. Se hai impostato `SETUP_TOKEN`, usa quel valore.
+2. Apri [Lectivane](http://localhost:8792/) sul computer che ospita Docker. Da un altro dispositivo usa l’indirizzo HTTPS che hai configurato.
+3. Lascia selezionato **SQLite** per usare il database integrato. Per **PostgreSQL 16+**, inserisci host, porta, nome del database vuoto, utente e password. Lectivane verifica il certificato TLS del server.
+4. Inserisci il codice, premi **Verifica e continua** e usa di nuovo il codice per creare il primo account amministratore.
+
+<p align="center">
+  <a href="https://lectivane.org/it/documentation.html#installer"><img src="docs/github/installation-it.png" width="430" alt="Installazione di Lectivane con SQLite selezionato e PostgreSQL disponibile"></a><br>
+  <a href="https://lectivane.org/it/documentation.html#installer"><strong>Apri la guida illustrata all’installazione</strong></a>
+</p>
+
+> Hai già installato Lectivane? Conserva i volumi e il database. Aggiungi `/config` prima di aggiornare dalla versione 1.6. La procedura guidata appare solo sulle nuove installazioni e non converte i database esistenti.
+
+### Altri metodi di installazione
 
 <details>
-<summary>PostgreSQL 16+ esterno con Docker o Compose</summary>
+<summary>Installazione automatica e PostgreSQL esterno</summary>
+
+Per saltare la procedura guidata, imposta `LECTIVANE_DATABASE_ENGINE=sqlite` o fornisci un URL di connessione a PostgreSQL. Consulta la [guida ai database e agli aggiornamenti](docs/postgresql.md).
 
 Prepara un database vuoto e un utente dedicato sul server PostgreSQL. Salva l’URL completo in `/srv/lectivane/secrets/db-url` e consenti all’UID 1000 di leggere il file.
 
-**Compose** · Dopo il comando `curl` riportato sotto, crea `compose.override.yaml` accanto a `compose.yaml` prima del primo avvio.
+**Compose** · Dopo il comando `curl` riportato sopra, crea `compose.override.yaml` accanto a `compose.yaml` prima del primo avvio.
 
 ```yaml
 services:
@@ -103,34 +131,14 @@ services:
 --mount type=bind,src=/srv/lectivane/secrets/db-url,dst=/run/secrets/lectivane-db,readonly
 ```
 
-Se la piattaforma gestisce già i segreti, `LECTIVANE_DATABASE_URL` accetta direttamente l’URL completo. Senza URL, una nuova installazione apre la procedura guidata.
+Se la piattaforma gestisce già i segreti, `LECTIVANE_DATABASE_URL` accetta direttamente l’URL completo.
 
 </details>
 
-### Installare da GitHub
+<details>
+<summary>Docker senza Compose</summary>
 
-Scarica i sei file della stessa [versione](https://github.com/Lectivane/lectivane/releases/tag/v1.7.0-go.1) in una nuova cartella. Puoi avviare Lectivane dall’archivio anche prima che l’immagine sia disponibile su GHCR.
-
-1. `sha256sum --check SHA256SUMS`
-2. `docker load -i lectivane-1.7.0-go.1-linux-amd64.tar.gz`
-3. `docker compose -f compose.ghcr.yaml up -d --pull never --wait`
-
-> Usa i comandi di download seguenti solo se la versione corrispondente è disponibile su GHCR. Il tag `latest` può ancora indicare la versione precedente.
-> `docker pull ghcr.io/lectivane/lectivane:latest`
-
-### Compose con l’immagine precompilata
-
-Il link seguente scarica sempre il file Compose dell’[ultima versione stabile](https://github.com/Lectivane/lectivane/releases/latest). Il file indica la versione esatta dell’immagine. Serve Docker Compose con l’opzione `--wait`.
-
-```sh
-curl -fL https://github.com/Lectivane/lectivane/releases/latest/download/compose.ghcr.yaml -o compose.yaml
-docker compose config --quiet
-docker compose pull
-docker compose up -d --wait
-docker compose ps
-```
-
-### Docker senza Compose
+Usa `docker pull ghcr.io/lectivane/lectivane:latest` per scaricare l’immagine stabile corrente. L’esempio seguente usa una versione specifica. Per la procedura guidata, leggi il codice con `docker exec lectivane cat /config/setup-code`.
 
 In un terminale POSIX, conserva `.env` e i tre volumi con nome. Se usi un client di download separato, aggiungi `--mount type=bind,src=/srv/libri/completati,dst=/incoming,readonly` prima del nome dell’immagine, adattando il percorso sul computer host.
 
@@ -145,7 +153,21 @@ docker run -d --name lectivane --init --restart unless-stopped --stop-timeout 25
 docker ps --filter name=lectivane
 ```
 
-### Compilazione dai sorgenti
+</details>
+
+<details>
+<summary>Installazione offline da GitHub</summary>
+
+Scarica i sei file della stessa [versione](https://github.com/Lectivane/lectivane/releases/tag/v1.7.0-go.1) in una nuova cartella. Dopo aver verificato le somme di controllo, rinomina `compose.ghcr.yaml` in `compose.yaml` e segui i passaggi nel browser indicati sopra.
+
+1. `sha256sum --check SHA256SUMS`
+2. `docker load -i lectivane-1.7.0-go.1-linux-amd64.tar.gz`
+3. `docker compose up -d --pull never --wait`
+
+</details>
+
+<details>
+<summary>Compilazione dai sorgenti</summary>
 
 Con Git e Docker Compose puoi creare [l’immagine](Dockerfile) sul tuo computer.
 
@@ -157,17 +179,15 @@ docker compose up -d --build --wait
 docker compose ps
 ```
 
-### Primo accesso
+</details>
 
-Per una nuova biblioteca, leggi il codice di installazione sul server e conservalo per il primo account.
+### Abilitare il caricamento dei libri per il proprietario
 
-- Compose · `docker compose exec lectivane cat /config/setup-code`
-- Docker · `docker exec lectivane cat /config/setup-code`
+L’interfaccia si apre in francese. Puoi cambiare lingua nel profilo.
 
-1. Apri [Lectivane](http://localhost:8792/) sul computer che ospita il servizio e crea il primo amministratore locale. L’interfaccia si avvia in francese. Puoi cambiare la lingua nel tuo profilo.
-2. **Dopo aver creato l’account**, aggiungi `LECTIVANE_OWNER=Camille` a `.env` e sostituisci `Camille` con il nome utente esatto dell’amministratore. Il proprietario potrà così caricare libri.
-3. Con Compose, esegui `docker compose up -d --wait`. Con `docker run`, arresta e rimuovi solo il contenitore con `docker stop lectivane && docker rm lectivane`. Ripeti `docker run` con gli stessi volumi. Accedi di nuovo.
-4. Aggiungi un EPUB senza DRM che puoi condividere, controlla i dati e conferma la scheda. Apri il libro per provare il lettore.
+1. **Dopo aver creato l’account**, aggiungi `LECTIVANE_OWNER=Camille` a `.env` e sostituisci `Camille` con il nome utente esatto dell’amministratore. Il proprietario potrà così caricare libri.
+2. Con Compose, esegui `docker compose up -d --wait`. Con `docker run`, arresta e rimuovi solo il contenitore con `docker stop lectivane && docker rm lectivane`. Ripeti `docker run` con gli stessi volumi. Accedi di nuovo.
+3. Aggiungi un EPUB senza DRM che puoi condividere, controlla i dati e conferma la scheda. Apri il libro per provare il lettore.
 
 Se la pagina non si carica, controlla lo [stato del server](http://localhost:8792/health). Per impostazione predefinita la porta è accessibile solo dal computer che ospita il servizio.
 
@@ -195,8 +215,6 @@ Dopo aver modificato `.env`, ricrea il contenitore come indicato sopra. Mantieni
 ## Variabili Docker
 
 Compose legge `.env` accanto a `compose.yaml` sull’host. Un trattino indica un valore vuoto. Proteggi i segreti. Con `docker run` imposta direttamente porte e volumi.
-
-**Prima installazione** · Compose crea il volume privato `/config`. Conservalo insieme a `/data`. Al primo avvio senza configurazione del database, apri Lectivane tramite HTTPS o localhost, scegli SQLite o PostgreSQL e inserisci `SETUP_TOKEN`. Se è vuoto, esegui `docker compose exec lectivane cat /config/setup-code`. Conserva il codice per il primo account. Con `docker run` leggilo tramite `docker exec lectivane cat /config/setup-code`.
 
 | Variable | Valore predefinito | Utilizzo |
 | --- | --- | --- |
