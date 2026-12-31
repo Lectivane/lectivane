@@ -43,7 +43,7 @@ fi
 probe=''
 created=''
 cleanup() {
-    if [[ -n "$probe" ]]; then docker rm -f "$probe" >/dev/null || true; fi
+    if [[ -n "$probe" ]]; then docker rm -fv "$probe" >/dev/null || true; fi
     if [[ -n "$created" && ${LECTIVANE_ROOTLESS_BUILD:-} == 1 ]] &&
        [[ $(docker image inspect "$image" --format '{{.Id}}' 2>/dev/null || true) == "$created" ]]; then
         docker image rm --no-prune "$image" >/dev/null || true
@@ -59,7 +59,7 @@ gzip -t "$out/$archive"
 docker image load -i "$out/$archive"
 [[ $(docker image inspect --format '{{.Id}}' "$image") == "$created" ]]
 probe=$(docker run --detach --pull=never --init --network none --read-only --cap-drop=ALL \
-    --security-opt=no-new-privileges:true --tmpfs /tmp --tmpfs /data:uid=1000,gid=1000 \
+    --security-opt=no-new-privileges:true --tmpfs /tmp -v /config -v /data -e LECTIVANE_DATABASE_ENGINE=sqlite \
     --tmpfs /downloads:uid=1000,gid=1000 "$image")
 for n in {1..30}; do
     if docker exec "$probe" lectivane -health >/dev/null 2>&1; then break; fi

@@ -8,6 +8,12 @@ coverage/
 /.local/
 /.tools/
 /.secrets/
+/config/
+.lectivane-key
+.lectivane-*
+instance.bin
+setup-code
+Lectivane-Unraid-prive*.zip
 /Acces-Bibliotheques-Test.txt
 *.key
 *.pem

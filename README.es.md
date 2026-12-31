@@ -26,6 +26,7 @@
 <p align="center">
   <a href="#descargar-un-libro">Descargas</a> ·
   <a href="#instalación-con-docker">Instalación</a> ·
+  <a href="#variables-de-docker">Variables de Docker</a> ·
   <a href="#aplicaciones-compatibles">Compatibilidad</a> ·
   <a href="#lee-a-tu-ritmo">Lectura</a> ·
   <a href="#mantenimiento-del-servidor">Mantenimiento</a> ·
@@ -34,7 +35,9 @@
 
 ![La página Descubrir con Orgullo y prejuicio, libros y audiolibros](docs/github/decouvrir-es.jpg)
 
-**[Novedades de 1.6.0-go.1](RELEASE.md)** · Elige el orden de los clásicos destacados o muéstralos al azar. Un disco detrás de la portada identifica los audiolibros. En instalaciones nuevas puedes elegir PostgreSQL 16+ como alternativa a SQLite, la opción predeterminada.
+**[Novedades de 1.7.0-go.1](RELEASE.md)** · Elige SQLite o PostgreSQL antes de crear tu biblioteca. Docker ahora requiere un volumen privado `/config`.
+
+> **Docker** · Si ya usas Docker, añade `-v lectivane_config:/config` o incorpora el nuevo archivo Compose antes de actualizar. Conserva `/data` y `/downloads` sin cambios.
 
 ## Una búsqueda en todas tus bibliotecas
 
@@ -100,11 +103,20 @@ services:
 --mount type=bind,src=/srv/lectivane/secrets/db-url,dst=/run/secrets/lectivane-db,readonly
 ```
 
-Si tu plataforma ya gestiona secretos, `LECTIVANE_DATABASE_URL` admite la URL completa directamente. Define solo una variable. Si ambas están vacías, Lectivane utiliza SQLite.
+Si tu plataforma ya gestiona secretos, `LECTIVANE_DATABASE_URL` admite la URL completa directamente. Sin URL, una instalación nueva abre el asistente.
 
 </details>
 
-Para obtener la última imagen estable, usa `docker pull ghcr.io/lectivane/lectivane:latest`. Los comandos siguientes fijan la versión para que puedas repetir la instalación.
+### Instalar desde GitHub
+
+Descarga los seis archivos de la misma [versión](https://github.com/Lectivane/lectivane/releases/tag/v1.7.0-go.1) en una carpeta nueva. Puedes iniciar Lectivane desde el archivo incluso antes de la publicación de la imagen en GHCR.
+
+1. `sha256sum --check SHA256SUMS`
+2. `docker load -i lectivane-1.7.0-go.1-linux-amd64.tar.gz`
+3. `docker compose -f compose.ghcr.yaml up -d --pull never --wait`
+
+> Utiliza los comandos de descarga siguientes solo si la versión correspondiente está disponible en GHCR. La etiqueta `latest` puede seguir apuntando a la versión anterior.
+> `docker pull ghcr.io/lectivane/lectivane:latest`
 
 ### Compose con la imagen precompilada
 
@@ -120,16 +132,16 @@ docker compose ps
 
 ### Docker sin Compose
 
-En una terminal POSIX, conserva `.env` y los dos volúmenes con nombre. Si usas un cliente de descargas aparte, añade `--mount type=bind,src=/srv/libros/completados,dst=/incoming,readonly` antes del nombre de la imagen y adapta la ruta del equipo anfitrión.
+En una terminal POSIX, conserva `.env` y los tres volúmenes con nombre. Si usas un cliente de descargas aparte, añade `--mount type=bind,src=/srv/libros/completados,dst=/incoming,readonly` antes del nombre de la imagen y adapta la ruta del equipo anfitrión.
 
 ```sh
 touch .env
-docker pull ghcr.io/lectivane/lectivane:1.6.0-go.1
+docker pull ghcr.io/lectivane/lectivane:1.7.0-go.1
 docker run -d --name lectivane --init --restart unless-stopped --stop-timeout 25 \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
   --env-file .env -p 127.0.0.1:8792:8792 \
-  -v lectivane_data:/data -v lectivane_downloads:/downloads \
-  ghcr.io/lectivane/lectivane:1.6.0-go.1
+  -v lectivane_config:/config -v lectivane_data:/data -v lectivane_downloads:/downloads \
+  ghcr.io/lectivane/lectivane:1.7.0-go.1
 docker ps --filter name=lectivane
 ```
 
@@ -146,6 +158,11 @@ docker compose ps
 ```
 
 ### Primer inicio de sesión
+
+Si la biblioteca es nueva, consulta el código de instalación en el servidor y guárdalo para crear la primera cuenta.
+
+- Compose · `docker compose exec lectivane cat /config/setup-code`
+- Docker · `docker exec lectivane cat /config/setup-code`
 
 1. Abre [Lectivane](http://localhost:8792/) en el equipo anfitrión y crea el primer administrador local. La interfaz se inicia en francés. Puedes cambiar el idioma en tu perfil.
 2. **Después de crear la cuenta**, añade `LECTIVANE_OWNER=Camille` a `.env` y sustituye `Camille` por el nombre de usuario exacto del administrador. Así el propietario podrá subir libros.
@@ -172,6 +189,91 @@ LECTIVANE_COVER_CACHE_MAX_MB=256
 - **Modo comunitario.** La cuenta conserva el rol de propietario. El propietario gestiona por defecto las descargas externas y puede autorizar a otras cuentas a subir determinados formatos.
 
 Tras editar `.env`, vuelve a crear el contenedor como se indica más arriba. Mantén el archivo en privado. Los ajustes de red y volúmenes se aplican a Compose. Con `docker run`, cambia directamente las opciones de puerto y montaje.
+
+</details>
+
+## Variables de Docker
+
+Compose lee `.env` junto a `compose.yaml` en el host. Un guion indica un valor vacío. Protege los secretos. Con `docker run` define los puertos y montajes directamente.
+
+**Primera instalación** · Compose crea el volumen privado `/config`. Consérvalo junto con `/data`. En una instalación nueva sin ajustes de base, abre Lectivane por HTTPS o en localhost, elige SQLite o PostgreSQL e introduce `SETUP_TOKEN`. Si está vacío, ejecuta `docker compose exec lectivane cat /config/setup-code`. Conserva el código para crear la primera cuenta. Con `docker run`, consúltalo mediante `docker exec lectivane cat /config/setup-code`.
+
+| Variable | Por defecto | Uso |
+| --- | --- | --- |
+| `BIND_ADDRESS` | `127.0.0.1` | Dirección del host. `0.0.0.0` escucha en todas las interfaces IPv4. |
+| `LECTIVANE_NATIVE_PORT` | `8792` | Puerto publicado en el host. |
+| `LECTIVANE_DATABASE_ENGINE` | — | En blanco abre el asistente en instalaciones nuevas. `sqlite` inicia directamente. `postgresql` exige una conexión. |
+| `LECTIVANE_DATABASE_URL` | — | URL completa de PostgreSQL 16+. Basta para seleccionar PostgreSQL. Visible para administradores de Docker. |
+| `LECTIVANE_DATABASE_URL_FILE` | — | Archivo con la URL montado en modo de solo lectura en el contenedor. Deja vacía la URL directa. |
+| `SETUP_TOKEN` | — | Código privado inicial. Configúralo antes de exponer el servicio. |
+| `LECTIVANE_OWNER` | — | Administrador local propietario de la comunidad. La elección se conserva. |
+| `LECTIVANE_OWNER_PASSWORD_FILE` | — | Archivo montado de la contraseña inicial del propietario. Requiere una base vacía y `LECTIVANE_OWNER`. |
+| `TZ` | `Europe/Paris` | Zona horaria IANA para tareas. |
+| `LECTIVANE_DEFAULT_LANGUAGE` | `fr` | Idioma inicial de la interfaz. `fr` `en` `es` `it` `pt` |
+| `LECTIVANE_PUBLIC_URL` | — | URL HTTPS para enlaces y Kobo, sin ruta. |
+| `COOKIE_SECURE` | `false` | Usa `true` tras un proxy HTTPS. |
+
+<details>
+<summary><strong>Almacenamiento e importación</strong></summary>
+
+Usa un volumen o una ruta absoluta del host. La ruta interna es fija. Para `/config` crea una carpeta vacía con UID 1000 y permisos 0700. Monta las descargas terminadas en modo de solo lectura.
+
+| Compose | Por defecto | En el contenedor | Docker |
+| --- | --- | --- | --- |
+| `CONFIG_VOLUME` | `config` | — | `/config` |
+| `DATA_VOLUME` | `data` | `DATA_DIR` | `/data` |
+| `DOWNLOADS_VOLUME` | `downloads` | `DOWNLOAD_DIR` | `/downloads` |
+| `INCOMING_VOLUME` | `incoming` | `INCOMING_DIR` | `/incoming:ro` |
+| `CALIBRE_VOLUME` | `calibre_drop` | `CALIBRE_DROP_DIR` | `/imports/calibre` |
+| `GRIMMORY_VOLUME` | `grimmory_drop` | `GRIMMORY_DROP_DIR` | `/imports/grimmory` |
+| `BOOKORBIT_VOLUME` | `bookorbit_drop` | `BOOKORBIT_DROP_DIR` | `/imports/bookorbit` |
+| `JELLYFIN_VOLUME` | `jellyfin_drop` | `JELLYFIN_DROP_DIR` | `/imports/jellyfin` |
+| `AUDIOBOOKSHELF_VOLUME` | `audiobookshelf_drop` | `AUDIOBOOKSHELF_DROP_DIR` | `/imports/audiobookshelf` |
+| `KAVITA_VOLUME` | `kavita_drop` | `KAVITA_DROP_DIR` | `/imports/kavita` |
+| `KOMGA_VOLUME` | `komga_drop` | `KOMGA_DROP_DIR` | `/imports/komga` |
+
+</details>
+
+<details>
+<summary><strong>Transferencias, correo, caché y red</strong></summary>
+
+| Variable | Por defecto | Uso |
+| --- | --- | --- |
+| `LECTIVANE_SYNC_MINUTES` | `60` | Intervalo inicial en minutos. 0 para actualización manual o 5–10080. |
+| `LECTIVANE_PARALLEL_DOWNLOADS` | `2` | Transferencias simultáneas, 1–8. |
+| `LECTIVANE_COVER_CACHE_MAX_MB` | `256` | Caché de portadas, 1–8192 MiB. |
+| `LECTIVANE_MAIL_MAX_MB` | `20` | Límite inicial de adjuntos SMTP, 1–100 MiB. |
+| `MAX_FILE_MB` | `4096` | Límite por archivo en MiB. |
+| `WEB_HOSTS` | — | Hosts web privados permitidos, separados por comas. |
+| `USER_AGENT` | `Lectivane/1.0` | Identificador del cliente HTTP. |
+| `PROXY_AUTH_SECRET` | — | Solo proxy de confianza. Mínimo 32 bytes. |
+| `LECTIVANE_SOURCE_URL` | `ZIP` | Archivo exacto del código en la página de licencia. Vacío en compilaciones locales. |
+
+</details>
+
+<details>
+<summary><strong>Servicio opcional · <code>--profile assistant</code></strong></summary>
+
+| Variable | Por defecto | Uso |
+| --- | --- | --- |
+| `LECTIVANE_MCP_TOKEN` | — | Token de Lectivane para propuestas. |
+| `LECTIVANE_AI_URL` | — | URL completa del servicio de chat. |
+| `LECTIVANE_AI_MODEL` | — | Nombre del modelo. |
+| `LECTIVANE_AI_KEY` | — | Clave API opcional del modelo, distinta del token MCP. |
+
+</details>
+
+<details>
+<summary><strong>Variables avanzadas que se pasan explícitamente al contenedor</strong></summary>
+
+| Variable | Por defecto | Uso |
+| --- | --- | --- |
+| `HOST` | `0.0.0.0` | Dirección de escucha interna. |
+| `PORT` | `8792` | Puerto HTTP interno. |
+| `LECTIVANE_MANAGER_8_INCOMING_DIR` | — | Ejemplo del responsable 8. Cambia el ID y añade un montaje de solo lectura. |
+| `LECTIVANE_MCP_URL` | `http://127.0.0.1:8792/mcp` | Dirección MCP del enlace. |
+| `FFMPEG` | `ffmpeg` | Ejecutable FFmpeg. |
+| `LECTIVANE_OFFLINE` | — | `1` para pruebas aisladas. La red sigue accesible. |
 
 </details>
 
@@ -215,6 +317,7 @@ Abre un EPUB sin DRM, un archivo TXT, un PDF sin protección o un archivo CBZ. P
 
 | Volumen Docker | Ruta | Contenido |
 | --- | --- | --- |
+| `config` | `/config` | Configuración privada asociada al volumen de datos |
 | `data` | `/data` | Base SQLite por defecto, datos locales y caché de portadas |
 | `downloads` | `/downloads` | Libros locales y descargas |
 | `incoming` | `/incoming` | Descargas externas finalizadas, solo lectura |
@@ -236,7 +339,7 @@ Con `docker run`, usa la nueva etiqueta de la imagen y conserva los mismos volú
 
 ### Actualizar desde Git
 
-Detén Lectivane con `docker compose stop`. Haz una copia de seguridad de `data`, `downloads`, el archivo `.env` si existe y las carpetas personalizadas. Conserva los volúmenes al sustituir el contenedor. Tras verificar la copia, ejecuta estos comandos desde la raíz del repositorio.
+Detén Lectivane con `docker compose stop`. Haz una copia de seguridad de `config`, `data`, `downloads`, el archivo `.env` si existe y las carpetas personalizadas. Conserva los volúmenes al sustituir el contenedor. Tras verificar la copia, ejecuta estos comandos desde la raíz del repositorio.
 
 ```sh
 git pull --ff-only

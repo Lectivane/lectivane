@@ -2,18 +2,40 @@
 
 Depuis la [version 1.6.0-go.1](https://github.com/Lectivane/lectivane/releases/tag/v1.6.0-go.1), une **installation neuve** peut utiliser un serveur PostgreSQL 16 ou plus récent. La même image Docker prend en charge les deux moteurs.
 
-## Choisir son installation
+## Premier démarrage de Lectivane 1.7 dans Docker
+
+Le serveur Docker 1.7 exige un volume de configuration privé. Commencez par la [section de mise à jour](#volumes-et-mise-à-jour) si vous utilisez déjà Lectivane.
+
+Compose crée automatiquement les volumes nommés. Sur une installation neuve, gardez le port sur la boucle locale et lancez `docker compose up -d --build --wait`. Sans configuration de base, ouvrez [Lectivane](http://localhost:8792/) sur l’hôte ou utilisez votre adresse HTTPS. Le navigateur propose **SQLite** et **PostgreSQL** avant de créer la base. Pour obtenir le code à saisir, utilisez la valeur privée de `SETUP_TOKEN` si vous l’avez fournie. Sinon, lisez le code généré depuis le serveur avec `docker compose exec lectivane cat /config/setup-code` ou `docker exec lectivane cat /config/setup-code`. Gardez-le pour la création du premier administrateur. Ne le partagez pas.
+
+| Démarrage souhaité | Configuration |
+| --- | --- |
+| Choix guidé | Ne définir ni moteur, ni URL, ni création automatique de compte. Préparation limitée à l’assistant et à `/health`. Le champ `databaseReady` vaut `false` pendant cette étape. |
+| SQLite direct | `LECTIVANE_DATABASE_ENGINE=sqlite`. Le déploiement automatisé avec fichier de mot de passe propriétaire, sans URL, conserve aussi le démarrage SQLite. |
+| PostgreSQL direct | Une seule variable d’URL suffit. `LECTIVANE_DATABASE_ENGINE=postgresql` est facultatif et bloque un démarrage sans connexion. |
+| Reprise | Réutiliser la configuration et les données de la même instance. Une connexion fournie par Docker doit rester fournie par Docker. Aucun remplacement silencieux d’une connexion saisie dans l’assistant. |
+
+L’assistant exige HTTPS ou localhost pour la saisie et vérifie le certificat du serveur PostgreSQL. Il attend un nom d’hôte, un port, une base déjà créée et un compte dédié. Les noms de compte et de base simples acceptent les lettres latines sans accents, les chiffres, les points, le tiret et le tiret bas. Pour une autorité de certification privée, des noms complexes ou une rotation gérée par votre infrastructure, utilisez la configuration directe par fichier. Le formulaire ne modifie jamais le `.env` de l’hôte. Après installation, il n’est plus disponible.
+
+### Volumes et mise à jour
+
+- Dans le fichier Compose existant, ajouter `- "${CONFIG_VOLUME:-config}:/config"` au service Lectivane et `config:` à la liste des volumes nommés. Avec `docker run` ajouter `-v lectivane_config:/config`. Garder les montages distincts de `/data` et `/downloads`, et le nom de projet existant. Ne pas monter `/config` dans le relais.
+- Pour un dossier sur un NAS, créer un répertoire privé vide appartenant à l’UID 1000, de mode `0700`, hors des partages et de tout répertoire de livres. Le stockage doit accepter les verrous et les liens physiques. Ne pas utiliser `tmpfs`. Le serveur vérifie la présence de montages persistants accessibles en écriture pour `/config` et `/data`. Il refuse un simple répertoire de l’image à la place du volume.
+- Au premier démarrage de la version 1.7, les installations existantes conservent le moteur et les paramètres Docker. L’assistant ne s’ouvre pas pour une base SQLite existante ou un répertoire PostgreSQL marqué. Sauvegarder avant la mise à jour. Le remplacement d’un seul volume déjà associé, un contenu illisible ou une incohérence empêchent le démarrage. Restaurer les deux volumes du même point. Ne supprimer ni marqueur, ni clé pour forcer le démarrage.
+- `/config/instance.bin` contient le choix du moteur et, uniquement en mode guidé, l’adresse PostgreSQL avec ses identifiants. Le fichier est chiffré et authentifié avec AES-256-GCM. La clé privée `/data/.lectivane-key` est distincte. Préserver les fichiers cachés et les droits `0600`, y compris pour `/config/setup-code` quand il est généré. Un administrateur ayant accès aux deux volumes peut lire cette configuration. Sauvegarder l’ensemble sous protection séparée. Le chiffrement ne couvre ni les bases, ni les livres, ni un `.env`.
+
+## Configuration directe par variables Docker
 
 | Variables au premier démarrage | Moteur |
 |---|---|
-| Les deux sont vides ou absentes | SQLite intégré |
+| Les deux sont vides ou absentes | Assistant pour une nouvelle instance Docker 1.7 sans autre réglage. SQLite par défaut en 1.6, en natif ou avec `LECTIVANE_DATABASE_ENGINE=sqlite`. |
 | `LECTIVANE_DATABASE_URL_FILE` seule | PostgreSQL, URL lue depuis un fichier dans le conteneur |
 | `LECTIVANE_DATABASE_URL` seule | PostgreSQL, URL complète fournie par la plateforme |
 | Les deux sont renseignées, ou la configuration est invalide | Démarrage refusé |
 
 Il n’y a pas de variable de type `DB_TYPE`. La valeur `postgres` seule ne suffit pas. Préférer le fichier pour éviter d’inscrire les identifiants dans le Compose.
 
-Sans réglage supplémentaire, Lectivane crée sa base SQLite dans `/data`. Pour PostgreSQL, prévoir une base externe dédiée à une seule instance Lectivane, un volume de données neuf et un volume de téléchargements distinct. Le serveur ne copie ni ne convertit une ancienne bibliothèque. La commande `-migrate-from` est réservée à SQLite.
+Lorsque vous choisissez SQLite, Lectivane crée sa base dans `/data`. Pour PostgreSQL, prévoir une base externe dédiée à une seule instance Lectivane, un volume de données neuf et un volume de téléchargements distinct. Le serveur ne copie ni ne convertit une ancienne bibliothèque. La commande `-migrate-from` est réservée à SQLite.
 
 Un dossier contenant `lectivane-native.sqlite` bloque le passage à PostgreSQL. Avec PostgreSQL, le marqueur `.postgresql` empêche une création SQLite accidentelle au prochain démarrage si le secret manque. Conserver ce fichier. Vérifier également le nom de la base avant chaque modification de l’adresse. Le marqueur ne contrôle pas l’identité du serveur distant.
 
@@ -84,7 +106,7 @@ Hors Compose, monter le fichier en lecture seule et fournir `LECTIVANE_DATABASE_
 
 ## Sauvegarde et retour arrière
 
-Arrêter les écritures de Lectivane. Conserver une sauvegarde cohérente de la base externe complète (par exemple avec `pg_dump -Fc`), de `/data`, de `/downloads` et des éventuels dossiers d’import. Le cache local des jaquettes reste un fichier SQLite régénérable. Sauvegarder la configuration et le secret séparément. Le ZIP du projet ne contient aucune copie de la base externe.
+Arrêter les écritures de Lectivane. Conserver une sauvegarde cohérente de la base externe complète (par exemple avec `pg_dump -Fc`), de `/config`, de `/data`, de `/downloads` et des éventuels dossiers d’import. Le cache local des jaquettes reste un fichier SQLite régénérable. Sauvegarder la configuration et le secret séparément. Le ZIP du projet ne contient aucune copie de la base externe.
 
 Pour vérifier une restauration, utiliser une base distincte et vide, rendre le rôle propriétaire du schéma et de ses objets, restaurer les volumes au même point et ouvrir une instance isolée de version compatible. Contrôler les comptes, les droits et un téléchargement avant remise en service. Pour retrouver une installation SQLite antérieure, relancer sa version avec ses volumes d’origine et sans les variables PostgreSQL. Les changements effectués entre-temps dans PostgreSQL ne seront pas reportés.
 

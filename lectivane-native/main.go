@@ -28,7 +28,10 @@ import (
 //go:embed public/*.html public/*.js public/*.css public/assets/logos public/assets/reader public/assets/*.svg public/assets/*.woff2 public/assets/*.txt public/assets/*.webp
 var web embed.FS
 
-const version = "1.6.0-go.1"
+const version = "1.7.0-go.1"
+
+// Set at link time in the official image. No runtime switch disables the mount check.
+var container string
 
 func env(k, def string) string {
 	if v := os.Getenv(k); v != "" {
@@ -108,16 +111,18 @@ func run(ctx context.Context, args []string) error {
 	if secret := os.Getenv("PROXY_AUTH_SECRET"); secret != "" && len(secret) < 32 {
 		return errors.New("le secret du proxy est trop court")
 	}
+	if container == "docker" {
+		lock, err := core.LockDockerVolumes(data, downloads)
+		if err != nil {
+			return err
+		}
+		defer lock.Close()
+	}
 	listener, err := net.Listen("tcp", net.JoinHostPort(env("HOST", "127.0.0.1"), port))
 	if err != nil {
 		return err
 	}
 	defer listener.Close()
-	store, err := core.OpenWithDefaults(ctx, data, defaults)
-	if err != nil {
-		return err
-	}
-	defer store.Close()
 	if err = os.MkdirAll(downloads, 0700); err != nil {
 		return err
 	}
@@ -125,7 +130,7 @@ func run(ctx context.Context, args []string) error {
 	config.Defaults = defaults
 	config.Owner = os.Getenv("LECTIVANE_OWNER")
 	config.OwnerPasswordFile = os.Getenv("LECTIVANE_OWNER_PASSWORD_FILE")
-	app, err := core.Start(ctx, store, config, ui)
+	app, err := core.StartServer(ctx, data, config, ui, container == "docker")
 	if err != nil {
 		return err
 	}

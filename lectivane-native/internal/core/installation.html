@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="{{.Lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{tr .Lang "Installation"}} · Lectivane</title>
+<link rel="icon" href="/assets/mark.svg">
+<script type="module" src="/installation.js"></script>
+<style>
+@font-face{font-family:DM;src:url(/assets/dm-sans.woff2)}@font-face{font-family:Lora;src:url(/assets/lora.woff2);font-weight:400 700}
+*{box-sizing:border-box}
+body{margin:0;background:#f8f6f2;color:#182538;font:15px/1.5 DM,system-ui,sans-serif}
+main{width:min(610px,calc(100% - 24px));margin:clamp(16px,5vh,56px) auto}
+header{display:flex;justify-content:center;align-items:center;gap:10px;font:700 29px Lora,serif;letter-spacing:-1.3px;margin-bottom:26px}
+form{padding:clamp(20px,5vw,36px);background:white;border:1px solid #e8e4de;border-radius:20px;box-shadow:0 12px 35px #32291208}
+h1{font:700 clamp(23px,5vw,28px)/1.25 Lora,Georgia,serif;letter-spacing:-.7px;margin:0 0 8px}
+p,small{font-size:14px;color:#586376;margin:0}
+fieldset{padding:0;margin:20px 0;border:none;min-width:0}
+legend{position:absolute;clip-path:inset(100%)}
+label{display:block;font-weight:650;font-size:14px}
+input,button{font:inherit;min-width:0}
+input:not([type=radio]),button{background:white;color:inherit;width:100%;margin:6px 0 12px;padding:12px;border:1px solid #cfcfcd;border-radius:9px;font-weight:400}
+input:focus-visible,button:focus-visible{outline:3px solid #375db7;outline-offset:3px}
+.choice{cursor:pointer;display:flex;align-items:baseline;gap:11px;padding:15px;border:1px solid #dedbd6;border-radius:12px}
+.choice+.choice{margin-top:10px}
+.choice:has(:checked){background:#fff3ec;border-color:#ee7248}
+.choice span{flex:1}
+input[type=radio]{flex:none;accent-color:#c44214;align-self:start;width:17px;height:17px;margin:2px 0}
+strong{font-size:16px}
+small{display:block;font-weight:400;margin-top:3px}
+b{display:inline-flex;align-items:center;gap:4px;background:#ffe4d1;color:#87360a;font-size:12px;padding:2px 8px;border-radius:20px;vertical-align:1px;margin-left:4px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 95px;gap:14px}
+code{display:block;padding:10px 12px;border-radius:8px;overflow-wrap:anywhere;background:#f5f4f1;font:13px/1.6 monospace;margin:7px 0}
+button{background:#c74117;color:white;font-weight:700;cursor:pointer;margin:16px 0 0;border:0}
+button:hover{background:#aa3410}button:disabled{opacity:.55;cursor:wait}
+[role=alert]:not(:empty){margin-top:10px;color:#ac310e}
+footer{color:#606979;font-size:13px;text-align:center;margin-top:18px}
+#pg{margin:14px 0 24px}
+@media(max-width:430px){.choice{padding:12px}.row{grid-template-columns:minmax(0,1fr) 72px}input:not([type=radio]){font-size:16px;padding:10px}b{margin:4px 0}}
+</style>
+</head>
+<body>
+<main>
+<header><img alt="" width="39" height="36" src="/assets/mark.svg">Lectivane</header>
+<form method="post" autocomplete="off">
+<h1>{{tr .Lang "Choisissez votre base de données"}}</h1>
+<p>{{tr .Lang "Ce choix s’applique à cette installation. Vos livres restent dans leurs dossiers."}}</p>
+<fieldset>
+<legend>{{tr .Lang "Base de données"}}</legend>
+<label class="choice"><input name="engine" value="sqlite" type="radio" checked><span><strong>SQLite</strong> <b><img src="/assets/mark.svg" height="13" width="14" alt="">{{tr .Lang "Recommandé"}}</b><small>{{tr .Lang "Base intégrée à Lectivane. Aucun serveur supplémentaire."}}</small></span></label>
+<label class="choice"><input name="engine" value="postgresql" type="radio"><span><strong>PostgreSQL</strong><small>{{tr .Lang "Utilisez votre serveur PostgreSQL 16 ou plus récent."}}</small></span></label>
+</fieldset>
+<fieldset id="pg" disabled hidden>
+<legend>PostgreSQL</legend>
+<div class="row"><label>{{tr .Lang "Hôte PostgreSQL"}}<input name="host" placeholder="postgres.example.org" maxlength="253" required></label>
+<label>{{tr .Lang "Port"}}<input name="port" inputmode="numeric" value="5432" pattern="[0-9]{1,5}" required></label></div>
+<label>{{tr .Lang "Nom de la base"}}<input name="database" value="lectivane" maxlength="63" required></label>
+<label>{{tr .Lang "Compte PostgreSQL"}}<input name="user" maxlength="63" required></label>
+<label>{{tr .Lang "Mot de passe"}}<input name="password" type="password" autocomplete="new-password" maxlength="1024" required></label>
+<p>{{tr .Lang "Préparez une base dédiée. Le certificat TLS du serveur sera vérifié avant l’installation."}}</p>
+</fieldset>
+<label>{{tr .Lang "Code d’installation"}}<input type="password" name="token" autocomplete="off" required aria-describedby="hint"></label>
+<p id="hint">{{if .Generated}}{{tr .Lang "Lisez ce code sur votre serveur."}}<code>docker compose exec lectivane cat /config/setup-code</code>{{else}}{{tr .Lang "Utilisez le code défini dans SETUP_TOKEN."}}{{end}}{{tr .Lang "Gardez ce code pour créer le premier compte."}}</p>
+<p role="alert" data-failure="{{tr .Lang "Serveur indisponible. Actualisez la page."}}" data-insecure="{{tr .Lang "Utilisez HTTPS ou ouvrez Lectivane sur localhost."}}"></p>
+<button type="submit" disabled data-busy="{{tr .Lang "Vérification en cours…"}}">{{tr .Lang "Vérifier et continuer"}} →</button>
+</form>
+<footer>{{tr .Lang "Étape suivante"}} · {{tr .Lang "Création du premier compte"}}</footer>
+</main>
+</body>
+</html>
