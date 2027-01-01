@@ -169,7 +169,7 @@ Pour une **installation neuve**, remplacez `livres.example.org` aux deux endroit
 name: lectivane
 services:
   lectivane:
-    image: ghcr.io/lectivane/lectivane:1.8.1-go.1
+    image: ghcr.io/lectivane/lectivane:1.8.2-go.1
     container_name: lectivane
     init: true
     restart: unless-stopped

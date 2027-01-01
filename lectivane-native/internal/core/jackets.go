@@ -95,19 +95,16 @@ func (a *App) jacket(ctx context.Context, w http.ResponseWriter, r *http.Request
 	defer cancel()
 	unlock, err := a.lockJacket(ctx, n+format)
 	if err != nil {
-		return missing
+		return serveJacket(w, r, nil)
 	}
 	defer unlock()
 	select {
 	case a.jacketSlots <- struct{}{}:
 		defer func() { <-a.jacketSlots }()
 	case <-ctx.Done():
-		return missing
+		return serveJacket(w, r, nil)
 	}
 	data := a.jacketData(ctx, b, n, format, u.ID != 0)
-	if len(data) == 0 {
-		return missing
-	}
 	return serveJacket(w, r, data)
 }
 

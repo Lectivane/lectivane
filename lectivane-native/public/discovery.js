@@ -147,8 +147,12 @@ export function discoveryView(state, format, switcher, card, expanded, recentLim
         ? tr(' · dernière sélection conservée le ') + date(Math.min(...stale.map((s) => s.refreshed)))
         : '');
     const open = expanded.has(id);
+    // Keep the default CD preview on one line. The full chart and saved
+    // layout are independent of screen width.
+    const preview = id==='audio' && count===6 && list.length>5;
+    const limit = preview ? 5 : count;
     const toggle =
-      list.length > count && (id!=='recent'||open)
+      list.length > limit && (id!=='recent'||open)
         ? button(
             'expandSection',
             open ? tr('Réduire') : tr('Voir tout'),
@@ -159,8 +163,8 @@ export function discoveryView(state, format, switcher, card, expanded, recentLim
           )
         : '';
     const rows = list.length
-      ? `<div class="grid" id="titles-${id}">${list
-          .slice(0, id==='recent' ? recentCount : open ? list.length : count)
+      ? `<div class="grid${preview && !open?' audioPreview':''}" id="titles-${id}">${list
+          .slice(0, id==='recent' ? recentCount : open ? list.length : limit)
           .map(({ book, chosen }) => {
             const meta =
               id === 'rated'

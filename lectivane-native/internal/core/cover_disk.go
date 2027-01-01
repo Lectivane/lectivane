@@ -263,7 +263,7 @@ func (a *App) metadataCover(ctx context.Context, w http.ResponseWriter, r *http.
 	defer cancel()
 	unlock, err := a.lockJacket(ctx, key)
 	if err != nil {
-		return missing
+		return serveJacket(w, r, nil)
 	}
 	defer unlock()
 	d := &a.thumbs
@@ -274,7 +274,7 @@ func (a *App) metadataCover(ctx context.Context, w http.ResponseWriter, r *http.
 		case a.jacketSlots <- struct{}{}:
 			defer func() { <-a.jacketSlots }()
 		case <-ctx.Done():
-			return missing
+			return serveJacket(w, r, nil)
 		}
 		var until int64
 		pic, until = a.jacketJPEG(ctx, p, src)
@@ -282,13 +282,17 @@ func (a *App) metadataCover(ctx context.Context, w http.ResponseWriter, r *http.
 			_ = d.put(ctx, key, p, pic, until, epoch)
 		}
 	}
-	if len(pic) == 0 {
-		return missing
-	}
 	return serveJacket(w, r, pic)
 }
 
 func serveJacket(w http.ResponseWriter, r *http.Request, pic []byte) error {
+	// A known, authorized edition can legitimately have no picture. An empty
+	// image triggers the browser fallback without reporting a missing route.
+	if len(pic) == 0 {
+		w.Header().Set("Cache-Control", "private, no-store")
+		w.WriteHeader(http.StatusNoContent)
+		return nil
+	}
 	w.Header().Set("Content-Type", "image/jpeg")
 	return writeCover(w, r.Header.Get("If-None-Match"), pic)
 }

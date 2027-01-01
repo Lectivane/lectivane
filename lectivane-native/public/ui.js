@@ -186,10 +186,10 @@ export function cover(b, format = b.preferred, kind = displayKind(b,format)) {
   const audio = format === 'audio';
   const {picture,fallback}=coverSources(b,format);
   const color = [...(b.title||'')].reduce((n, c) => n + c.charCodeAt(0), 0) % 6;
-  const art = Number.isInteger(b.art) && !picture;
-  const face = art
-    ? `<span class="cover art art${b.art}"></span>`
-    : `<span aria-hidden="true" class="cover generated c${color}"><small>${esc(b.author)}</small><b>${esc(b.title)}</b>${icon(audio ? 'Headphones' : 'BookOpen', 26)}${picture ? `<img loading="lazy" src="${esc(picture)}" ${fallback && fallback!==picture?'data-jacket="'+esc(fallback)+'"':''} alt="">` : ''}</span>`;
+  const image = picture
+    ? `<img loading="lazy" src="${esc(picture)}" ${fallback && fallback!==picture?'data-jacket="'+esc(fallback)+'"':''} alt="">`
+    : Number.isInteger(b.art) ? `<span class="cover art art${b.art}"></span>` : '';
+  const face = `<span aria-hidden="true" class="cover generated c${color}"><small>${esc(b.author)}</small><b>${esc(b.title)}</b>${icon(audio ? 'Headphones' : 'BookOpen', 26)}${image}</span>`;
   return coverFrame(audio?'audio':kind, face);
 }
 export function audioLength(raw) {

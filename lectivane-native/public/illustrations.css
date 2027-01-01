@@ -1,13 +1,13 @@
 /* One palette and focal point per panoramic plate, shared by home and login. */
 [data-art='pequod'] { --art: url('/assets/pequod.webp'); --night: 3 22 36; --focus: 0.65; --crop: 78%; }
-[data-art='cimes'] { --art: url('/assets/cimes.webp'); --night: 28 13 24; --focus: 0.69; --crop: 78%; }
+[data-art='dune'] { --art: url('/assets/dune.webp'); --night: 28 13 24; --focus: 0.69; --crop: 78%; }
 [data-art='monte'] { --art: url('/assets/monte.webp'); --night: 9 10 29; --focus: 0.9; --crop: 74%; }
 [data-art='verne'] { --art: url('/assets/verne.webp'); --night: 1 24 34; --focus: 0.76; --crop: 80%; }
 [data-art='hugo'] { --art: url('/assets/hugo.webp'); --night: 10 12 28; --focus: 0.55; --crop: 91%; }
 [data-art='austen'] { --art: url('/assets/austen.webp'); --night: 2 26 32; --focus: 0.54; --crop: 94%; }
 [data-art='dorian'] { --art: url('/assets/dorian.webp?v=3'); --night: 5 19 29; --focus: 0.75; --crop: 96%; }
-[data-art='brume'] { --art: url('/assets/brume.webp'); --night: 5 23 28; --focus: 0.73; --crop: 92%; }
-[data-art='rives'] { --art: url('/assets/rives.webp'); --night: 2 20 40; --focus: 0.64; --crop: 94%; }
+[data-art='orwell'] { --art: url('/assets/orwell.webp'); --night: 5 23 28; --focus: 0.73; --crop: 92%; }
+[data-art='prince'] { --art: url('/assets/prince.webp'); --night: 2 20 40; --focus: 0.64; --crop: 94%; }
 [data-art='dracula'] { --art: url('/assets/dracula.webp'); --night: 3 19 35; --focus: 0.61; --crop: 94%; }
 [data-art='alice'] { --art: url('/assets/alice.webp?v=3'); --night: 1 23 31; --focus: 1; --crop: 80%; }
 [data-art='treasure'] { --art: url('/assets/treasure.webp'); --night: 4 22 29; --focus: 0.62; --crop: 93%; }

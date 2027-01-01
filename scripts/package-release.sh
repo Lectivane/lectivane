@@ -16,7 +16,11 @@ grep -Fxq "    image: &lectivane_image $image" compose.ghcr.yaml
 grep -Fq "$source_url" compose.ghcr.yaml
 grep -Fxq "# Lectivane $version" RELEASE.md
 grep -Fq "$image" README.md
-[[ ! -e lectivane-native/public/assets/jaquettes.webp && ! -e lectivane-native/public/assets/portraits-2.webp ]]
+artwork=(dune orwell prince selection jaquettes)
+[[ ! -e lectivane-native/public/assets/portraits-2.webp ]]
+for art in "${artwork[@]}"; do
+    [[ -s "lectivane-native/public/assets/$art.webp" && ! -e "lectivane-native/public/assets/$art.png" ]]
+done
 compose=(docker compose --env-file /dev/null -f compose.ghcr.yaml)
 "${compose[@]}" config --quiet
 "${compose[@]}" --profile assistant config --format json | python3 -c '
@@ -74,6 +78,9 @@ for file in agpl-3.0.txt notices.txt; do
 done
 for file in lectivane-native/public/assets/logos/* lectivane-native/public/assets/mark.svg; do
     docker exec "$probe" wget -qO- "http://127.0.0.1:8792/${file#lectivane-native/public/}" | cmp "$file" -
+done
+for art in "${artwork[@]}"; do
+    docker exec "$probe" wget -qO- "http://127.0.0.1:8792/assets/$art.webp" | cmp "lectivane-native/public/assets/$art.webp" -
 done
 docker exec "$probe" sh -ec 'for d in /imports/*; do test "$(stat -c "%u:%g" "$d")" = 1000:1000; done'
 cp compose.ghcr.yaml RELEASE.md "$out/"

@@ -1,4 +1,6 @@
 {
+  "Accès refusé. Vérifiez vos droits ou les règles du proxy.": "Access denied. Check your permissions or the proxy rules.",
+  "Réponse vide ou illisible. Vérifiez la connexion au serveur.": "Empty or unreadable response. Check the connection to the server.",
   "Choisissez votre base de données": "Choose your database",
   "Ce choix s’applique à cette installation. Vos livres restent dans leurs dossiers.": "This choice applies to this installation. Your books stay in their folders.",
   "Base intégrée à Lectivane. Aucun serveur supplémentaire.": "Built into Lectivane. No extra server required.",

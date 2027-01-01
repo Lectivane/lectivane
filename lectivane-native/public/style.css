@@ -1196,16 +1196,20 @@ dialog form[data-scope=defaults] .discoverySave { position:sticky; bottom:-30px;
   object-fit: contain;
 }
 .art {
+  /* The title underneath remains visible when the sheet cannot be loaded. */
+  background-color: transparent;
   background-size: 301% 201%;
+  background-image: url(/assets/selection.webp);
 }
-.art6, .art7, .art8, .art9, .art11 { background-image: url(/assets/classiques.webp); }
+.art6 { background-image: url(/assets/classiques.webp); }
 .art17 { background: url(/assets/nuits-cover.webp) center / cover no-repeat; }
+.art2, .art3, .art7, .art8, .art9, .art11 { background-image: url(/assets/jaquettes.webp); }
 .art12, .art13, .art14, .art15, .art16, .art10 { background-image: url(/assets/jaquettes2.webp); }
-.art7, .art13 { background-position: 50% 0; }
-.art8, .art14 { background-position: 100% 0; }
-.art9, .art15 { background-position: 0 100%; }
-.art16 { background-position: 50% 100%; }
-.art10, .art11 { background-position: 100% 100%; }
+.art1, .art3, .art13 { background-position: 50% 0; }
+.art7, .art14 { background-position: 100% 0; }
+.art8, .art15 { background-position: 0 100%; }
+.art4, .art9, .art16 { background-position: 50% 100%; }
+.art5, .art10, .art11 { background-position: 100% 100%; }
 .generated {
   color: #ffeed3;
   display: flex;

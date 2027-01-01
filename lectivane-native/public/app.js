@@ -1,4 +1,5 @@
 import { localeNames, localizeServices, interfaceLanguage, localize, tr, uiLocale } from './locale.js';
+import { readReply } from './http-reply.js';
 import { editableCopies, editionActions, editionCard, editionConfirm } from './collections.js';
 import {
   $,
@@ -132,7 +133,7 @@ async function api(url, data, signal, keepalive = false) {
           body: JSON.stringify(data),
         }
   );
-  const result = await res.json();
+  const result = await readReply(res);
   if (!res.ok) {
     if (res.status === 401 && /^(state|search)(\?|$)/.test(url)) {
       document.body.hidden = true;

@@ -1,4 +1,5 @@
 import { tr } from './locale.js';
+import { readReply } from './http-reply.js';
 import { signInStep } from './security.js';
 import { leaveForPlex, returnFromPlex } from './plex.js';
 const form = document.querySelector('form');
@@ -85,7 +86,7 @@ async function authenticate(singleSignOn) {
       headers: { 'Content-Type': 'application/json', 'X-Lectivane': '1' },
       body: JSON.stringify(data),
     });
-    const result = await response.json();
+    const result = await readReply(response);
     if (!response.ok) {
       error.textContent = tr(result.error) || tr('Connexion impossible. Réessayez.');
       if (response.status === 401) {
@@ -116,8 +117,8 @@ async function authenticate(singleSignOn) {
       location.replace('/'+withdrawal);
       return;
     }
-  } catch {
-    error.textContent = tr('Serveur inaccessible. Vérifiez votre connexion et réessayez.');
+  } catch (e) {
+    error.textContent = e.status ? e.message : tr('Serveur inaccessible. Vérifiez votre connexion et réessayez.');
   }
   form.removeAttribute('aria-busy');
   submit.disabled = false;
@@ -200,7 +201,7 @@ if (plexPanel && !form.hasAttribute('data-preview')) {
         method: 'POST', headers: {'Content-Type': 'application/json', 'X-Lectivane': '1'},
         body: JSON.stringify(finish ? {state: plexReturn.state} : {sessionOnly: !form.elements.remember?.checked, invite})
       });
-      const result = await response.json();
+      const result = await readReply(response);
       if (!response.ok) {
         message.textContent = response.status === 401 ? tr('Ce compte Plex ne donne pas accès à Lectivane. Contactez votre administrateur.') :
           response.status === 403 ? tr('Autorisation Plex incomplète ou expirée. Recommencez la connexion.') : tr(result.error);

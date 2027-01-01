@@ -1,4 +1,5 @@
 import {tr} from './locale.js';
+import {readReply} from './http-reply.js';
 import {bytes,categoryName,cover,esc,icon} from './ui.js';
 
 const extOf=file=>file.name.split('.').pop().toLowerCase();
@@ -63,7 +64,7 @@ function itemHTML(d){
 
 async function sendFile(file){
   const res=await fetch('/api/deposits/upload',{method:'POST',headers:{'X-Lectivane':'1','X-File-Name':encodeURIComponent(file.name),'Content-Type':'application/octet-stream'},body:file});
-  const data=await res.json().catch(()=>({}));
+  const data=await readReply(res);
   if(!res.ok||!data.token)throw new Error(tr(data.error||'Échec du dépôt.'));
   return data;
 }

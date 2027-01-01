@@ -67,7 +67,7 @@ In community mode, the owner handles external requests by default. An administra
 
 ![Lectivane’s Discover page with Pride and Prejudice, books and audiobooks](docs/github/decouvrir-en.jpg)
 
-**[New in 1.8.1-go.1](RELEASE.md)** · Set up PostgreSQL on a private Docker network without a certificate, or require verified TLS for local connections too. [View the illustrated installation guide](https://lectivane.org/en/documentation.html#installer)
+**[New in 1.8.2-go.1](RELEASE.md)** · See larger audiobook covers and the original illustrations for featured classics. If a proxy blocks a request, Lectivane shows the HTTP status. [View the illustrated installation guide](https://lectivane.org/en/documentation.html#installer)
 
 > **Docker** · If you already use Docker, add `-v lectivane_config:/config` or merge the new Compose file before upgrading. Keep `/data` and `/downloads` unchanged.
 
@@ -203,12 +203,12 @@ In a POSIX shell, keep `.env` and all three named volumes. For a separate downlo
 
 ```sh
 touch .env
-docker pull ghcr.io/lectivane/lectivane:1.8.1-go.1
+docker pull ghcr.io/lectivane/lectivane:1.8.2-go.1
 docker run -d --name lectivane --init --restart unless-stopped --stop-timeout 25 \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
   --env-file .env -p 127.0.0.1:8792:8792 \
   -v lectivane_config:/config -v lectivane_data:/data -v lectivane_downloads:/downloads \
-  ghcr.io/lectivane/lectivane:1.8.1-go.1
+  ghcr.io/lectivane/lectivane:1.8.2-go.1
 docker ps --filter name=lectivane
 ```
 
@@ -217,10 +217,10 @@ docker ps --filter name=lectivane
 <details>
 <summary>Offline installation from GitHub</summary>
 
-Download all six files from the same [release](https://github.com/Lectivane/lectivane/releases/tag/v1.8.1-go.1) into a new directory. After verifying the checksums, rename `compose.ghcr.yaml` to `compose.yaml` and follow the browser steps above.
+Download all six files from the same [release](https://github.com/Lectivane/lectivane/releases/tag/v1.8.2-go.1) into a new directory. After verifying the checksums, rename `compose.ghcr.yaml` to `compose.yaml` and follow the browser steps above.
 
 1. `sha256sum --check SHA256SUMS`
-2. `docker load -i lectivane-1.8.1-go.1-linux-amd64.tar.gz`
+2. `docker load -i lectivane-1.8.2-go.1-linux-amd64.tar.gz`
 3. `docker compose up -d --pull never --wait`
 
 </details>

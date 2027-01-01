@@ -67,7 +67,7 @@ En mode communautaire, le propriétaire traite les demandes externes par défaut
 
 ![La page Découvrir de Lectivane avec Orgueil et Préjugés, des livres et des livres audio](docs/github/decouvrir-fr.jpg)
 
-**[Nouveautés de la version 1.8.1-go.1](RELEASE.md)** · Connectez PostgreSQL sur un réseau Docker privé sans certificat, ou exigez la vérification TLS même en local. [Voir le guide d’installation illustré](https://lectivane.org/fr/documentation.html#installer)
+**[Nouveautés de la version 1.8.2-go.1](RELEASE.md)** · Retrouvez les illustrations des classiques et des jaquettes audio plus grandes. En cas de refus du proxy, Lectivane indique le statut HTTP. [Voir le guide d’installation illustré](https://lectivane.org/fr/documentation.html#installer)
 
 > **Docker** · Si vous utilisez déjà Docker, ajoutez `-v lectivane_config:/config` ou intégrez le nouveau fichier Compose avant la mise à jour. Conservez `/data` et `/downloads` à l’identique.
 
@@ -203,12 +203,12 @@ Dans un terminal Linux ou macOS, conservez `.env` et les trois volumes nommés. 
 
 ```sh
 touch .env
-docker pull ghcr.io/lectivane/lectivane:1.8.1-go.1
+docker pull ghcr.io/lectivane/lectivane:1.8.2-go.1
 docker run -d --name lectivane --init --restart unless-stopped --stop-timeout 25 \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
   --env-file .env -p 127.0.0.1:8792:8792 \
   -v lectivane_config:/config -v lectivane_data:/data -v lectivane_downloads:/downloads \
-  ghcr.io/lectivane/lectivane:1.8.1-go.1
+  ghcr.io/lectivane/lectivane:1.8.2-go.1
 docker ps --filter name=lectivane
 ```
 
@@ -217,10 +217,10 @@ docker ps --filter name=lectivane
 <details>
 <summary>Installation hors ligne depuis GitHub</summary>
 
-Téléchargez les six fichiers de la même [release](https://github.com/Lectivane/lectivane/releases/tag/v1.8.1-go.1) dans un nouveau dossier. Après vérification des empreintes, renommez `compose.ghcr.yaml` en `compose.yaml` puis suivez les étapes dans le navigateur indiquées plus haut.
+Téléchargez les six fichiers de la même [release](https://github.com/Lectivane/lectivane/releases/tag/v1.8.2-go.1) dans un nouveau dossier. Après vérification des empreintes, renommez `compose.ghcr.yaml` en `compose.yaml` puis suivez les étapes dans le navigateur indiquées plus haut.
 
 1. `sha256sum --check SHA256SUMS`
-2. `docker load -i lectivane-1.8.1-go.1-linux-amd64.tar.gz`
+2. `docker load -i lectivane-1.8.2-go.1-linux-amd64.tar.gz`
 3. `docker compose up -d --pull never --wait`
 
 </details>

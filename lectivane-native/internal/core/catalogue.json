@@ -2,7 +2,7 @@
   "catalogue": [
     {
       "id": "dune",
-      "illustration": "cimes",
+      "illustration": "dune",
       "title": "Dune",
       "author": "Frank Herbert",
       "year": 1965,
@@ -10,6 +10,7 @@
       "description": "Sur Arrakis, la planète des sables, le jeune Paul Atréides découvre un peuple, un pouvoir et une destinée qu’il n’a pas choisis.",
       "preferred": "book",
       "isbn": "9782266320481",
+      "art": 0,
       "formats": [
         "book",
         "audio"
@@ -31,6 +32,7 @@
       "description": "Millie croit avoir décroché le poste idéal chez les Winchester. Mais dans cette belle maison, sa chambre ferme à clé de l’extérieur.",
       "preferred": "audio",
       "isbn": "9782824621456",
+      "art": 1,
       "formats": [
         "book",
         "audio"
@@ -40,7 +42,7 @@
     },
     {
       "id": "prince",
-      "illustration": "rives",
+      "illustration": "prince",
       "title": "Le Petit Prince",
       "author": "Antoine de Saint-Exupéry",
       "year": 1943,
@@ -48,6 +50,7 @@
       "description": "Échoué au Sahara, un aviateur rencontre un petit voyageur qui lui parle de sa rose, des étoiles et de l’art de se faire des amis.",
       "preferred": "book",
       "isbn": "9782070612758",
+      "art": 2,
       "formats": [
         "book",
         "audio"
@@ -57,7 +60,7 @@
     },
     {
       "id": "1984",
-      "illustration": "brume",
+      "illustration": "orwell",
       "title": "1984",
       "author": "George Orwell",
       "year": 1949,
@@ -65,6 +68,7 @@
       "description": "Sous le regard de Big Brother, Winston Smith réécrit le passé pour le ministère de la Vérité. Un journal intime devient son premier acte de résistance.",
       "preferred": "book",
       "isbn": "9782070368228",
+      "art": 3,
       "formats": [
         "book",
         "audio"
@@ -80,6 +84,7 @@
       "genre": "Fantastique",
       "description": "À minuit, Nora ouvre les portes d’une bibliothèque où chaque volume lui permet d’essayer une vie qu’elle aurait pu mener.",
       "preferred": "audio",
+      "art": 4,
       "formats": [
         "book",
         "audio"
@@ -95,6 +100,7 @@
       "genre": "Roman",
       "description": "Guidé par un rêve récurrent, Santiago, un berger andalou, traverse le désert à la recherche d’un trésor près des pyramides.",
       "preferred": "book",
+      "art": 5,
       "formats": [
         "book",
         "audio"
@@ -496,31 +502,11 @@
       "group": "Bibliothèques",
       "help": "Utilisez un compte Jellyfin dédié, limité aux bibliothèques de livres à partager.",
       "fields": [
-        [
-          "url",
-          "Adresse du serveur",
-          "url"
-        ],
-        [
-          "username",
-          "Identifiant Jellyfin",
-          "text"
-        ],
-        [
-          "password",
-          "Mot de passe Jellyfin",
-          "password"
-        ],
-        [
-          "libraryId",
-          "Bibliothèque de livres",
-          "text"
-        ],
-        [
-          "public",
-          "Lien pour les lecteurs (facultatif)",
-          "url"
-        ]
+        ["url", "Adresse du serveur", "url"],
+        ["username", "Identifiant Jellyfin", "text"],
+        ["password", "Mot de passe Jellyfin", "password"],
+        ["libraryId", "Bibliothèque de livres", "text"],
+        ["public", "Lien pour les lecteurs (facultatif)", "url"]
       ]
     },
     {
@@ -529,16 +515,8 @@
       "group": "Bibliothèques",
       "help": "Utilisez la clé de partage créée sur l’autre instance Lectivane.",
       "fields": [
-        [
-          "url",
-          "Adresse du serveur",
-          "url"
-        ],
-        [
-          "key",
-          "Clé de partage",
-          "password"
-        ]
+        ["url", "Adresse du serveur", "url"],
+        ["key", "Clé de partage", "password"]
       ]
     },
     {
@@ -547,21 +525,9 @@
       "group": "Bibliothèques",
       "help": "Indiquez l’adresse du serveur de contenu de Calibre. Lectivane trouve le catalogue OPDS automatiquement.",
       "fields": [
-        [
-          "url",
-          "Adresse du serveur",
-          "url"
-        ],
-        [
-          "username",
-          "Identifiant",
-          "text"
-        ],
-        [
-          "password",
-          "Mot de passe",
-          "password"
-        ]
+        ["url", "Adresse du serveur", "url"],
+        ["username", "Identifiant", "text"],
+        ["password", "Mot de passe", "password"]
       ]
     },
     {
@@ -570,21 +536,9 @@
       "group": "Bibliothèques",
       "help": "Indiquez le flux d’acquisition OPDS 1.2 de Calibre Content Server, Stump, Codex ou d’un autre catalogue. Les comptes restent indépendants.",
       "fields": [
-        [
-          "url",
-          "Adresse du flux OPDS",
-          "url"
-        ],
-        [
-          "username",
-          "Identifiant OPDS",
-          "text"
-        ],
-        [
-          "password",
-          "Mot de passe OPDS",
-          "password"
-        ]
+        ["url", "Adresse du flux OPDS", "url"],
+        ["username", "Identifiant OPDS", "text"],
+        ["password", "Mot de passe OPDS", "password"]
       ]
     },
     {
@@ -593,26 +547,10 @@
       "group": "Bibliothèques",
       "help": "Synchronisez les livres audio. Les ouvrages en plusieurs pistes restent disponibles dans Audiobookshelf.",
       "fields": [
-        [
-          "url",
-          "Adresse du serveur",
-          "url"
-        ],
-        [
-          "key",
-          "Clé API Audiobookshelf",
-          "password"
-        ],
-        [
-          "libraryId",
-          "Bibliothèque audio",
-          "text"
-        ],
-        [
-          "public",
-          "Lien pour les lecteurs (facultatif)",
-          "url"
-        ]
+        ["url", "Adresse du serveur", "url"],
+        ["key", "Clé API Audiobookshelf", "password"],
+        ["libraryId", "Bibliothèque audio", "text"],
+        ["public", "Lien pour les lecteurs (facultatif)", "url"]
       ]
     },
     {
@@ -892,11 +830,7 @@
     }
   ],
   "libraries": [
-    "jellyfin",
-    "lectivane",
-    "opds",
-    "calibreserver",
-    "audiobookshelf",
+    "jellyfin", "lectivane", "opds", "calibreserver", "audiobookshelf",
     "calibre",
     "grimmory",
     "bookorbit",
@@ -904,9 +838,7 @@
     "komga"
   ],
   "targets": [
-    "jellyfin",
-    "audiobookshelf",
-    "calibre",
+    "jellyfin", "audiobookshelf", "calibre",
     "grimmory",
     "bookorbit",
     "kavita",
@@ -963,28 +895,8 @@
     }
   ],
   "destinations": [
-    {
-      "id": "jellyfin",
-      "enabled": false,
-      "mode": "folder",
-      "formats": [
-        "book"
-      ],
-      "template": "{auteur} - {titre}",
-      "password": false,
-      "folder": ""
-    },
-    {
-      "id": "audiobookshelf",
-      "enabled": false,
-      "mode": "folder",
-      "formats": [
-        "audio"
-      ],
-      "template": "{auteur} - {titre}",
-      "password": false,
-      "folder": ""
-    },
+    {"id":"jellyfin","enabled":false,"mode":"folder","formats":["book"],"template":"{auteur} - {titre}","password":false,"folder":""},
+    {"id":"audiobookshelf","enabled":false,"mode":"folder","formats":["audio"],"template":"{auteur} - {titre}","password":false,"folder":""},
     {
       "id": "calibre",
       "enabled": false,

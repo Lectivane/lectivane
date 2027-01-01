@@ -1,4 +1,5 @@
 import {tr} from './locale.js';
+import {readReply} from './http-reply.js';
 import {icon} from './ui.js';
 
 const title=()=>tr('Double authentification');
@@ -122,7 +123,7 @@ export async function signInStep(mode,onSuccess){
   proof.focus();
   async function request(url,body){
     const response=await fetch('/api/'+url,{method:'POST',headers:{'Content-Type':'application/json','X-Lectivane':'1'},body:JSON.stringify(body)});
-    const result=await response.json();
+    const result=await readReply(response);
     if(!response.ok)throw new Error(tr(result.error)||tr('Connexion impossible.'));
     return result;
   }

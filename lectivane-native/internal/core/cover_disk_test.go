@@ -108,6 +108,44 @@ func TestCoverRetentionAndLRU(t *testing.T) {
 		}
 	}
 }
+func TestOptionalCoverHTTP(t *testing.T) {
+	a := directoryTestApp(t)
+	a.cfg.Offline = true
+	ctx := t.Context()
+	if err := a.put(ctx, "applebooks", M{"enabled": true}); err != nil {
+		t.Fatal(err)
+	}
+	const isbn = "9782266320481"
+	book := shape(M{"id": "apple:42", "title": "Exemple", "cover": "https://is1-ssl.mzstatic.com/example.jpg", "isbn": isbn, "formats": []string{"book"}})
+	if err := a.saveBooks(ctx, []M{book}); err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		url  string
+		want int
+	}{
+		{"cover?id=apple:42&format=book", 204},
+		{"jacket?id=apple:42&format=book&isbn=" + isbn, 204},
+		{"cover?id=apple:42&format=unknown", 404},
+		{"cover?id=apple:99&format=book", 404},
+		{"jacket?id=apple:42&format=book&isbn=9782266320480", 404},
+		{"jacket?id=apple:42&format=audio&isbn=" + isbn, 404},
+	} {
+		r := httptest.NewRequest(http.MethodGet, "/api/books/"+tt.url, nil)
+		w := httptest.NewRecorder()
+		if strings.HasPrefix(tt.url, "cover") {
+			if err := a.metadataCover(ctx, w, r, user{ID: 1}); err != nil {
+				problem(w, err)
+			}
+		} else if err := a.jacket(ctx, w, r, user{ID: 1}); err != nil {
+			problem(w, err)
+		}
+		if w.Code != tt.want || tt.want == 204 && (w.Body.Len() != 0 || w.Header().Get("Cache-Control") != "private, no-store") {
+			t.Errorf("%s: got %d, want %d", tt.url, w.Code, tt.want)
+		}
+	}
+}
+
 func TestSharedMetadataCover(t *testing.T) {
 	a := directoryTestApp(t)
 	ctx := t.Context()
