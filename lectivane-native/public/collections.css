@@ -141,7 +141,6 @@ form[data-form="policy"] details small {display: block}
   border: 1px solid var(--line); border-radius: 7px; z-index: -1;
 }
 .seriesJacket::after {inset: 8% -11px 8% 18px; z-index: -2}
-.seriesJacket .cover {box-shadow: 0 4px 11px #142a4226; border-radius: 6px}
 .seriesCardText {min-width: 0; overflow-wrap: anywhere}
 .seriesCardText > strong {font: 700 19px/1.26 var(--serif)}
 .seriesCardText > small,.seriesCardText > strong {display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden}
@@ -166,7 +165,6 @@ form[data-form="policy"] details small {display: block}
 .volumeTitle strong {display: block; margin-top: 3px; font-weight: 600}
 button.volumeTitle:hover strong {color: var(--accent)}
 .volumeArt {display: grid; align-items: center; justify-items: center; aspect-ratio: 2/3; background: var(--soft); color: var(--muted); border-radius: 6px}
-.volumeArt .cover {border-radius: 5px}
 .volumeArt .generated > :not(img) {display: none}
 .volumeArt .generated b {display: block; font-size: 9px}
 .volumeLine .actions {gap: 6px}

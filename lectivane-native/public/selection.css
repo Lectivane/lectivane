@@ -22,7 +22,6 @@ dialog:has(.sourceLayout:not(.withReference)) { width: min(770px, 95vw); }
   cursor: zoom-in;
 }
 .referenceArt:has(.album) { width: 100%; }
-.referenceArt > .cover { box-shadow: 0 4px 14px #1514202b; }
 .magnify {
   position: absolute;
   bottom: 8px;
@@ -51,18 +50,15 @@ dialog:has(.sourceLayout:not(.withReference)) { width: min(770px, 95vw); }
 .reference dl:empty { display: none; }
 .reference p { padding: 10px; background: var(--soft); border-radius: 9px; }
 #coverZoom {
-  border-radius: 10px;
+  border-radius: 0;
   padding: 0;
   width: min(58dvh, 85vw);
   background: transparent;
-  box-shadow: 0 8px 26px #0004;
+  box-shadow: none;
 }
 #coverZoom:has(.album) { width: min(82dvh, 90vw); }
 #coverZoom button { width: 100%; cursor: zoom-out; position: relative; display: block; }
-#coverZoom .album { padding: 0; }
-#coverZoom .album::before { display: none; }
 #coverZoom .magnify { top: 12px; right: 12px; width: 38px; height: 38px; }
-#coverZoom .generated img { object-fit: contain; background: inherit; }
 .sourceWork { min-width: 0; }
 .sourceWork .line:has(input[name='q']) { flex-wrap: nowrap; gap: 10px; }
 .sourceWork input[name='q'] {

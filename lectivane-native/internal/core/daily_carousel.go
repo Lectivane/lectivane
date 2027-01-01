@@ -28,11 +28,7 @@ func dailyCandidate(book M, lang string) dailyBook {
 	formats := stringsOf(b["formats"])
 	title.audio = slices.Contains(formats, "audio")
 	if slices.Contains(formats, "book") {
-		kind := str(b, "copyCategory")
-		if !among(kind, "manga", "bd") {
-			kind = first(genreKind(str(b, "genre")), genreKind(str(b, "title")), "book")
-		}
-		title.printKind = kind
+		title.printKind = mediaProfile(b, "book")
 	}
 	return title
 }

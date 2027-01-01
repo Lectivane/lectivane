@@ -30,7 +30,7 @@ export function editionSummary(book,format,kind){
   const volume=ed.seriesNumber && !/\b(?:tome|vol(?:ume)?|t)\.?\s*\d+/i.test(ed.title) ? tr('Tome')+' '+ed.seriesNumber : '';
   const meta=[categoryName[kind],volume,ed.publisher,ed.year,languageNames[languageCode(ed.language)]||ed.language].filter(Boolean);
   const source=[book.provider,ed.isbn && 'ISBN '+ed.isbn].filter(Boolean);
-  return `<span class="rqCover">${cover(book,format)}</span><span class="rqMeta">
+  return `<span class="rqCover">${cover(book,format,kind)}</span><span class="rqMeta">
     <strong>${esc(ed.title)}</strong><span>${esc(ed.author)}</span>
     <small>${esc(meta.join(' · '))}</small><small>${esc(source.join(' · '))}</small></span>`;
 }

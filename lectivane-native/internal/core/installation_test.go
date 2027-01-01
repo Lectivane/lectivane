@@ -42,14 +42,71 @@ func TestInstallationLocalOrigins(t *testing.T) {
 		{"pg.localhost:8803", "http://pg.localhost:8802", false},
 		{"pg.localhost.example", "http://pg.localhost.example", false},
 		{"notlocalhost", "http://notlocalhost", false},
-		{"192.168.1.3:8792", "http://192.168.1.3:8792", false},
+		{"192.168.1.2:8795", "http://192.168.1.2:8795", true},
+		{"192.168.1.2:8795", "http://192.168.1.2:8792", false},
+		{"192.168.1.2:8795", "http://192.168.1.2:8795/", false},
+		{"192.168.1.2:8795", "http://other@192.168.1.2:8795", false},
+		{"10.1.2.3", "http://10.1.2.3", true},
+		{"[fd00::2]:8792", "http://[fd00::2]:8792", true},
+		{"172.31.0.4", "http://172.31.0.4", true},
+		{"172.32.0.4", "http://172.32.0.4", false},
+		{"nas.local", "http://nas.local", true},
+		{"nas.lan.invalid", "http://nas.lan.invalid", false},
 		{"reader.example", "https://reader.example", true},
 	} {
 		r := httptest.NewRequest("POST", "http://"+tt.host+"/api/installation", nil)
+		r.RemoteAddr = "192.168.1.30:49155"
 		r.Header.Set("Origin", tt.origin)
-		if secureInstallOrigin(r) != tt.ok {
+		if (&Server{}).validInstallOrigin(r) != tt.ok {
 			t.Errorf("unexpected origin decision for %s on %s", tt.origin, tt.host)
 		}
+	}
+}
+
+func TestInstallLAN(t *testing.T) {
+	s := testInstaller(t, t.TempDir(), t.TempDir())
+	s.cfg.Setup = random()
+	if err := s.prepare(""); err != nil {
+		t.Fatal(err)
+	}
+	const origin = "http://192.168.1.2:8795"
+	const peer = "192.168.1.50:58121"
+	request := func(addr string, body databaseChoice, want int) {
+		t.Helper()
+		b, _ := json.Marshal(body)
+		r := httptest.NewRequest("POST", origin+"/api/installation", bytes.NewReader(b))
+		r.RemoteAddr = addr
+		r.Header.Set("X-Forwarded-For", peer)
+		r.Header.Set("Origin", origin)
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("X-Lectivane", "1")
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, r)
+		if w.Code != want || strings.Contains(w.Body.String(), s.cfg.Setup) {
+			t.Fatalf("LAN setup returned %d, want %d", w.Code, want)
+		}
+	}
+	for _, tt := range []struct {
+		addr          string
+		secure, allow bool
+	}{{"203.0.113.7:51111", false, false}, {peer, true, false}, {peer, false, true}} {
+		s.cfg.Secure = tt.secure
+		r := httptest.NewRequest("GET", origin+"/", nil)
+		r.RemoteAddr = tt.addr
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, r)
+		page := w.Body.String()
+		if (strings.Contains(page, `data-local-http="true"`) != tt.allow) || strings.Contains(page, "setup-code") || !strings.Contains(page, "SETUP_TOKEN") || strings.Contains(page, s.cfg.Setup) {
+			t.Fatal("incorrect LAN or explicit setup code guidance")
+		}
+		if !tt.allow {
+			request(tt.addr, databaseChoice{Engine: "sqlite", Token: s.cfg.Setup}, 403)
+		}
+	}
+	request(peer, databaseChoice{Engine: "postgresql", Host: "/tmp", Token: s.cfg.Setup}, 400)
+	request(peer, databaseChoice{Engine: "sqlite", Token: s.cfg.Setup}, 200)
+	if app := s.active.Load(); app == nil || app.cfg.Setup != s.cfg.Setup {
+		t.Fatal("owner creation must still require the same code")
 	}
 }
 
@@ -68,7 +125,7 @@ func TestInstallGuidedSQLite(t *testing.T) {
 		w := httptest.NewRecorder()
 		s.ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
 		page := w.Body.String()
-		if w.Code != 200 || !strings.Contains(page, `lang="`+lang+`"`) || !strings.Contains(page, "/config/setup-code") || !strings.Contains(page, "</html>") || strings.Contains(page, s.cfg.Setup) || lang != "fr" && strings.Contains(page, "Choisissez votre base") {
+		if w.Code != 200 || !strings.Contains(page, `lang="`+lang+`"`) || !strings.Contains(page, "<code>docker exec lectivane cat /config/setup-code</code>") || !strings.Contains(page, "</html>") || strings.Contains(page, s.cfg.Setup) || lang != "fr" && strings.Contains(page, "Choisissez votre base") {
 			t.Fatalf("unexpected setup page for %s", lang)
 		}
 	}

@@ -116,7 +116,7 @@ func (a *App) detectArchiveShelves(parent context.Context, origin string, c M, b
 	}
 	candidates := map[string]M{}
 	for _, b := range books {
-		if (explicit || hasArchive(b)) && genreKind(str(b, "genre")) == "" && genreKind(str(b, "title")) == "" && numeric.MatchString(str(b, "readerId")) {
+		if kind, _ := printEvidence(b); (explicit || hasArchive(b)) && kind == "" && numeric.MatchString(str(b, "readerId")) {
 			candidates[str(b, "id")] = b
 		}
 	}
@@ -214,7 +214,8 @@ func matchArchiveCopies(books []M) {
 		if !hasArchive(b) {
 			continue
 		}
-		kind := first(str(b, "archiveShelf"), genreKind(str(b, "genre")), genreKind(str(b, "title")))
+		evidence, _ := printEvidence(b)
+		kind := first(str(b, "archiveShelf"), evidence)
 		if kind == "" {
 			continue
 		}
@@ -235,7 +236,7 @@ func matchArchiveCopies(books []M) {
 		volumes[id][pos] = append(volumes[id][pos], b)
 	}
 	for _, b := range books {
-		if !hasArchive(b) || str(b, "archiveShelf") != "" || genreKind(str(b, "genre")) != "" || genreKind(str(b, "title")) != "" {
+		if evidence, _ := printEvidence(b); !hasArchive(b) || str(b, "archiveShelf") != "" || evidence != "" {
 			continue
 		}
 		id, pos := str(b, "seriesId"), str(b, "seriesNumber")
@@ -269,7 +270,8 @@ func matchArchiveCopies(books []M) {
 					break
 				}
 			}
-			kind := first(str(other, "archiveShelf"), genreKind(str(other, "genre")), genreKind(str(other, "title")))
+			evidence, _ := printEvidence(other)
+			kind := first(str(other, "archiveShelf"), evidence)
 			if str(other, "seriesNumber") != pos || str(other, "seriesId") != id ||
 				(writer != "Auteur inconnu" && ref != "Auteur inconnu" && !sameWriter(writer, ref)) ||
 				(found != "" && kind != found) || !among(kind, "bd", "manga") {

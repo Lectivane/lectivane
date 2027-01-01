@@ -1,5 +1,5 @@
 import { localize, tr } from './locale.js';
-import { esc, button, dataId, icon, key, norm, sameWork, date, coverSources, audioAlbum } from './ui.js';
+import { esc, button, dataId, icon, key, norm, sameWork, date, coverSources, coverFrame, displayKind } from './ui.js';
 import { inLanguage } from './languages.js';
 import { matchesFormat } from './media.js';
 
@@ -18,18 +18,18 @@ export function themeFor(book) {
 }
 const themeURL = name => themes.includes(name) ? '/assets/'+name+'.webp' : '';
 export const slideBackground = book => backgroundURL(book.hash) || themeURL(book.themeArt);
-function chartJacket(book,source,filter='all') {
+function chartJacket(book,source,filter='all',classification) {
   if (!['auto','trending','new','rated','sales','audio'].includes(source)) return;
   const audio=filter==='audio' || filter==='all' && (source==='audio' || book.preferred==='audio' || book.formats?.length===1 && book.formats[0]==='audio');
   const sources=coverSources(book,audio?'audio':'book');
   // Only URLs constructed by Lectivane's metadata proxy can become backgrounds.
-  if (sources.catalogue) return {...sources,audio};
+  if (sources.catalogue) return {...sources,audio,kind:displayKind(book,audio?'audio':'book',classification)};
 }
 export function jacketArt(book,priority=false) {
   const {picture,fallback,audio}=book.jacket;
   const image=`<img alt="" src="${esc(picture)}" ${priority?'fetchpriority="high"':'loading="lazy"'} data-fallback="${esc(fallback)}">`;
   return `<span aria-hidden="true" class="jacketArt" data-theme="${themeFor(book)}" style="--jacket:url('${esc(picture)}')">
-    ${audio?audioAlbum(image):image}</span>`;
+    ${coverFrame(audio?'audio':book.jacket.kind||displayKind(book,'book'),`<span class="cover">${image}</span>`)}</span>`;
 }
 export function jacketError(img) {
   const frame=img.closest('.jacketArt'), next=img.dataset.fallback;
@@ -81,7 +81,7 @@ export function highlights(state, books, language, format) {
       const art=original ? undefined : matchedArt(book,[gallery,feed]) || online;
       seen.add(label);
       list.push({...book, caption:original ? undefined : captions?.find(c=>c.id===book.id),
-        jacket:original || art ? undefined : chartJacket(book,source,format),
+        jacket:original || art ? undefined : chartJacket(book,source,format,state.classification),
         illustration:original ? candidate.illustration : undefined, hash:art?.hash,
         focusX:art?.focusX,focusY:art?.focusY,brightness:art?.brightness,
         autoCredit:online && art===online ? online.credit : undefined, themeArt:original || art ? undefined : themeFor(book)});

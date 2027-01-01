@@ -76,7 +76,7 @@ func (s *shelfSeries) comicGenre() string {
 	var kind string
 	for _, v := range s.numbered {
 		for _, b := range []M{v.book, obj(v.editions["book"])} {
-			k := genreKind(str(b, "genre"))
+			k, _ := printEvidence(b)
 			// A mapped catalogue is useful even for a missing volume.
 			// Presentation-only archive labels never change permissions.
 			if k == "" && among(str(b, "archiveShelf"), "bd", "manga") {

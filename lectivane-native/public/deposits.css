@@ -19,7 +19,6 @@ dialog.wide:has(.deposits){width:min(820px,95vw);scrollbar-gutter:stable}
 .depList article{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
 .depInfo{font-size:14px;min-width:0;flex:1}
 .depPic{width:50px;flex-shrink:0}
-.depPic .cover{width:100%;border-radius:6px}
 .depPic .cover>b,.depPic .cover>small{display:none}
 .depActions,.depFoot{justify-content:flex-end;gap:6px}
 .depActions .btn,.depActions .iconBtn{min-height:36px;font-size:13px;padding:4px 10px}

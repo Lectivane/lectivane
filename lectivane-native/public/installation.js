@@ -3,21 +3,24 @@ const pg = document.querySelector('#pg');
 const submit = form.querySelector('button');
 const alert = form.querySelector('[role=alert]');
 const label = submit.textContent;
+const allowed = location.protocol === 'https:' || form.dataset.localHttp === 'true';
 function refresh() {
-  pg.hidden = pg.disabled = form.elements.engine.value !== 'postgresql';
+  pg.hidden = form.elements.engine.value !== 'postgresql';
+  pg.disabled = !allowed || pg.hidden;
   if (pg.hidden) form.elements.password.value = '';
 }
 form.addEventListener('change', refresh);
 refresh();
-if (!window.isSecureContext) {
+if (!allowed) {
   alert.textContent = alert.dataset.insecure;
-  for (const field of form.querySelectorAll('input')) field.disabled = true;
 } else {
+  document.querySelector('#notice').hidden = window.isSecureContext;
+  form.elements.token.disabled = false;
   submit.disabled = false;
 }
 form.addEventListener('submit',async event=>{
   event.preventDefault();
-  if (submit.disabled) return;
+  if (!allowed || submit.disabled) return;
   submit.disabled = true;
   submit.textContent = submit.dataset.busy;
   alert.textContent = '';

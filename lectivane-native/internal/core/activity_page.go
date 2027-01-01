@@ -183,6 +183,9 @@ func (p *panel) activityRow(event activityEvent, u user, seen int64, covers *[]M
 		p.glyph(first(glyph, "Bell"), 20)
 	} else if len(b) > 0 {
 		p.WriteString(`<span data-activity-cover="` + text(len(*covers)) + `"></span>`)
+		if category := str(r, "category"); among(category, "book", "bd", "manga") {
+			b = combine(b, M{"copyCategory": category})
+		}
 		*covers = append(*covers, activityCover(b, str(r, "format")))
 	} else {
 		p.glyph("ArrowDownToLine", 18)
@@ -245,7 +248,7 @@ func (p *panel) issueBadge(status string) {
 }
 
 func activityCover(b M, format string) M {
-	card := M{"preferred": format}
+	card := M{"preferred": format, "mediaKind": mediaProfile(b, format)}
 	for _, k := range []string{"id", "art", "cover", "title", "author", "isbn", "formats"} {
 		if b[k] != nil {
 			card[k] = b[k]

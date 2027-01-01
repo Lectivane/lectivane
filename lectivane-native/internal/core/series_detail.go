@@ -47,7 +47,7 @@ func (s *shelfSeries) volumeDisplay(lang string, opts volumeDisplay) M {
 		p.WriteString(`<p class="seriesNote">` + p.label("Aucun tome à afficher.") + "</p>")
 	}
 	for _, v := range volumeWindow(info["volumes"].([]M), s.through, opts.format, opts.missing, index*seriesVolumePageSize) {
-		p.volumeLine(s.id, v)
+		p.volumeLine(s.id, str(info, "genre"), v)
 	}
 	p.WriteString("</div>")
 	if pages > 1 {

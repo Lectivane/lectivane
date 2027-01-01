@@ -69,7 +69,15 @@ func (p *volumePanel) volumeStatus(css, glyph, label string) {
 	p.WriteString(" " + p.label(label) + "</span>")
 }
 
-func (p *volumePanel) volumeLine(series string, source M) {
+func volumeCover(v M, format, genre string) M {
+	// Use a known series genre only as the last hint on this thumbnail.
+	if k := genreKind(genre); k != "" && format == "book" && str(v, "archiveMatch") == "" {
+		v = combine(v, M{"archiveMatch": k})
+	}
+	return activityCover(v, format)
+}
+
+func (p *volumePanel) volumeLine(series, genre string, source M) {
 	f := p.format
 	v := volumeEdition(source, f)
 	pos, id := str(v, "number"), str(v, "id")
@@ -92,7 +100,7 @@ func (p *volumePanel) volumeLine(series string, source M) {
 		title = p.label("Titre à confirmer")
 	} else {
 		p.WriteString(`<span data-volume-cover="` + text(len(p.covers)) + `"></span>`)
-		p.covers = append(p.covers, activityCover(v, f))
+		p.covers = append(p.covers, volumeCover(v, f, genre))
 	}
 	p.WriteString("</span><span><small>" + p.label("Tome ") + html.EscapeString(strings.ReplaceAll(pos, ".", ",")))
 	if v["audio"] == "owned" && f == "book" {

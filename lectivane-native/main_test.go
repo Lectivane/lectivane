@@ -9,6 +9,32 @@ import (
 	"testing"
 )
 
+func TestStartupColors(t *testing.T) {
+	t.Setenv("NO_COLOR", "")
+	t.Setenv("TERM", "xterm-256color")
+	t.Setenv("LECTIVANE_COLOR", "auto")
+	if !startupColor(true) || startupColor(false) {
+		t.Fatal("automatic terminal detection")
+	}
+	t.Setenv("TERM", "dumb")
+	if startupColor(true) {
+		t.Fatal("dumb terminal")
+	}
+	t.Setenv("LECTIVANE_COLOR", "always")
+	if !startupColor(false) {
+		t.Fatal("explicit Docker color")
+	}
+	t.Setenv("NO_COLOR", "1")
+	if startupColor(true) {
+		t.Fatal("NO_COLOR ignored")
+	}
+	t.Setenv("NO_COLOR", "")
+	t.Setenv("LECTIVANE_COLOR", "never")
+	if startupColor(true) {
+		t.Fatal("color override")
+	}
+}
+
 func TestHealthChecksExpectedServer(t *testing.T) {
 	good := `{"version":"` + version + `","ok":true,"engine":"go"}`
 	for _, tt := range []struct {

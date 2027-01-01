@@ -407,7 +407,7 @@ func (a *App) snapshot(ctx context.Context, u user, lang string, lazyDirectory b
 		meta[id] = c
 	}
 	oidc := combine(defs.OIDC, configs["oidc"])
-	m := M{"user": nil, "version": a.cfg.Version, "setup": setup, "tokenRequired": a.cfg.Setup != "", "oidc": M{"enabled": oidc["enabled"], "label": oidc["label"]}, "catalogue": defs.Catalogue, "providers": providers(u, configs)}
+	m := M{"user": nil, "version": a.cfg.Version, "setup": setup, "tokenRequired": a.cfg.Setup != "", "oidc": M{"enabled": oidc["enabled"], "label": oidc["label"]}, "catalogue": publicCatalogue(), "providers": providers(u, configs)}
 	favorites := []M{}
 	if !setup {
 		m["loginProviders"] = a.loginChoices(configs)

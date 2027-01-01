@@ -157,11 +157,8 @@ func illustratedRelease(r M) bool {
 }
 
 func illustratedBook(book M) bool {
-	genre := canonical(str(book, "genre"))
-	return mangaGenre.MatchString(genre) || bdGenre.MatchString(genre) || genreKind(str(book, "title")) != "" ||
-		yes(book["mangaSeries"]) || among(str(book, "archiveFormat"), "cbz", "cbr") ||
-		among(fileKind(obj(book["release"]), ""), "cbz", "cbr") ||
-		among(first(str(book, "archiveLabel"), str(book, "archiveShelf"), str(book, "archiveMatch")), "manga", "bd", "review")
+	return mediaProfile(book, "book") != "book" || among(str(book, "archiveFormat"), "cbz", "cbr") ||
+		among(fileKind(obj(book["release"]), ""), "cbz", "cbr")
 }
 
 // Only an existing request can supply an explicit category for a linked
@@ -174,7 +171,18 @@ func searchReference(book, request M) M {
 }
 
 func excludesComic(book, row M, format string) bool {
-	return str(book, "title") != "" && (format == "audio" || (!yes(book["illustratedRequest"]) && !illustratedBook(book))) && illustratedRelease(row)
+	if str(book, "title") == "" || format != "audio" && (yes(book["illustratedRequest"]) || illustratedBook(book)) {
+		return false
+	}
+	if !illustratedRelease(row) {
+		return false
+	}
+	// A repeated title such as "Le guide du manga" is not a comics tag.
+	if genreKind(str(book, "title")) != "" && titleKind(str(book, "title")) == "" {
+		label := first(str(row, "title"), str(row, "filename"), str(row, "name"))
+		return illustratedRelease(combine(row, M{"title": withoutPhrase(canonical(label), canonical(str(book, "title"))), "filename": "", "name": ""}))
+	}
+	return true
 }
 
 // Keep this opt-in path out of assess and autoSelect. We only relax the

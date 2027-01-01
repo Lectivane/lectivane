@@ -91,7 +91,7 @@ func (s *shelfSeries) requestKind(format string) string {
 	if format == "audio" {
 		return format
 	}
-	return first(s.comicGenre(), genreKind(s.name), "book")
+	return mediaProfile(M{"genre": s.comicGenre(), "title": s.name}, format)
 }
 
 // Keep filtering instant, including alias and edition searches, without
@@ -134,12 +134,13 @@ func (s *shelfSeries) browserSummary(admin bool) M {
 		if c.Jacket >= 0 {
 			v := volumes[c.Jacket]
 			if str(v, "title") != "" {
-				jackets[f] = activityCover(v, f)
+				jackets[f] = volumeCover(volumeEdition(v, f), f, str(m, "genre"))
 			}
 		}
 	}
 	out := M{"id": s.id, "name": s.name, "author": s.author, "genre": m["genre"], "total": s.total, "through": s.through,
 		"counts": m["counts"], "jackets": jackets, "search": tokens.String(), "aliases": aliases}
+	out["mediaKind"] = mediaProfile(M{"genre": m["genre"], "title": s.name}, "book")
 	if admin {
 		out["localTotal"] = s.metadata["localTotal"]
 		out["preview"] = previews

@@ -167,11 +167,12 @@ func (a *App) availableOrigin(ctx context.Context, uid int64, id, format string)
 func availabilityMail(book M, f, origin string) (mailContent, error) {
 	title, author := mailLine(str(book, "title")), mailLine(str(book, "author"))
 	kind := "livre numérique"
-	if f == "audio" {
+	switch mediaProfile(book, f) {
+	case "audio":
 		kind = "livre audio"
-	} else if k := genreKind(str(book, "genre")); k == "manga" {
+	case "manga":
 		kind = "manga"
-	} else if k == "bd" {
+	case "bd":
 		kind = "bande dessinée"
 	}
 	heading := "Disponible en bibliothèque"

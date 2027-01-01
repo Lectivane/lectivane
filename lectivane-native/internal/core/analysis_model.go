@@ -29,7 +29,7 @@ func analysisFeatures(b M, format string) analysisBook {
 	if among(canonical(genre), "non classe", "inconnu", "unknown", "divers", "autre", "autres", "sans genre") {
 		genre = ""
 	}
-	kind := genreKind(genre)
+	kind, _ := printEvidence(b)
 	if shelf := str(b, "archiveShelf"); kind == "" && among(shelf, "bd", "manga") {
 		kind = shelf
 	}
@@ -181,7 +181,7 @@ func editionSuggestion(b analysisBook, candidates []analysisBook) localSuggestio
 		if exact {
 			score, signal = 98, "isbn"
 			if b.format == "book" && b.genre == "" && b.kind == "" && c.kind != "" && genreKind(c.genre) == c.kind &&
-				!among(str(b.data, "archiveShelf"), "book", "bd", "manga") && genreKind(str(b.data, "title")) == "" {
+				!among(str(b.data, "archiveShelf"), "book", "bd", "manga") {
 				edits["category"] = c.kind
 			}
 			if b.author == "" {

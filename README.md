@@ -5,8 +5,8 @@
 <h1 align="center">Lectivane</h1>
 
 <p align="center">
-  <strong>Your books, together on your own server.</strong><br>
-  Build a library from your files or bring several collections together. Each librarian chooses what to share.
+  <strong>Find and download EPUB books on your own server.</strong><br>
+  Bring your libraries together and grow your collection with torrents, Usenet or direct links.
 </p>
 
 <p align="center">
@@ -24,7 +24,7 @@
 </p>
 
 <p align="center">
-  <a href="#download-a-book">Downloads</a> ·
+  <a href="#from-search-to-download">Downloads</a> ·
   <a href="#install-with-docker">Install</a> ·
   <a href="#docker-variables">Docker variables</a> ·
   <a href="#compatible-applications">Compatibility</a> ·
@@ -33,9 +33,41 @@
   <a href="https://lectivane.org/en/documentation.html">Illustrated guide</a>
 </p>
 
+<a name="download-a-book"></a>
+
+## From search to download
+
+Looking for **The Count of Monte Cristo in EPUB**? Open the book page and choose an available copy. If the edition you want is missing, request it and track the download.
+
+Lectivane also supports **comics and manga** (CBZ, CBR, PDF, EPUB 3) and **audiobooks** (M4B, MP3).
+
+| Source | Where to search | How to get the file |
+| --- | --- | --- |
+| **Torrent** | Prowlarr or Jackett | Send the torrent to **qBittorrent** or **Transmission**. |
+| **Usenet** | Prowlarr or Newznab | Send the NZB file to **SABnzbd**. |
+| **Direct link** | Project Gutenberg or LibriVox | Get an EPUB or a ZIP of the audiobook’s MP3 files. |
+| **Library** | Local or connected catalogue | Choose a copy and select **Download**. |
+
+Each library controls which files it shares. **Torrent requests require approval by default.**
+
+<details>
+<summary>Edition matching, permissions and the download folder</summary>
+
+**How does Lectivane choose an edition?** Lectivane ranks results by category and groups duplicate torrents. For manga and comics, a file labelled EPUB 3 ranks ahead of an equivalent CBZ or CBR. If the volume or format is unclear, check the file before selecting it.
+
+The owner can also enable **Soulseek** through slskd and **Webshare.cz**. **IRC/XDCC** packs require manual selection.
+
+In community mode, the owner handles external requests by default. An administrator with advanced access can use their own approved services. Readers can track their requests without seeing private indexers or credentials.
+
+**Who can start a torrent?** With the owner’s approval, managers can let individual readers start automatic downloads through the manager’s own services. This requires a single reliable match. Owners and administrators can preview access by category, save an import profile and edit readers in groups.
+
+**Using a separate download client?** To let Lectivane read finished files, set `INCOMING_VOLUME` to the completed directory on the Docker host. Compose mounts it read-only at `/incoming`. Use only content you are authorised to download and share.
+
+</details>
+
 ![Lectivane’s Discover page with Pride and Prejudice, books and audiobooks](docs/github/decouvrir-en.jpg)
 
-**[New in 1.7.1-go.1](RELEASE.md)** · Lectivane now checks other catalogues for missing volume numbers and flags uncertain matches for review. [View the illustrated installation guide](https://lectivane.org/en/documentation.html#installer)
+**[New in 1.8.0-go.1](RELEASE.md)** · Set up SQLite or PostgreSQL over HTTP on a trusted local network. Explore new cover designs and choose how to keep server logs. [View the illustrated installation guide](https://lectivane.org/en/documentation.html#installer)
 
 > **Docker** · If you already use Docker, add `-v lectivane_config:/config` or merge the new Compose file before upgrading. Keep `/data` and `/downloads` unchanged.
 
@@ -53,32 +85,59 @@ Suppose you keep novels in Calibre, a friend runs Kavita and you have a folder o
 
 Lectivane works on its own. Connect a library to search its catalogue without copying every file. For example, when you import an EPUB from Calibre-Web into Kavita, Lectivane checks permissions, the format and possible duplicates. The original stays in Calibre-Web.
 
-[![Ten optional sources feed the Lectivane catalogue. Seven destinations can receive copies. Dashed arrows show catalogue updates and solid orange arrows show file transfers. New installations can use the built-in SQLite default or an external PostgreSQL 16+ server. Both use /config, /data and /downloads.](docs/github/architecture-en.svg)](docs/github/architecture-en.svg)
-
-## Download a book
-
-For a book you already have access to, open its details, choose a copy and select **Download**. If the edition is missing, send a request. The person handling it can search for the file directly from the book’s metadata.
-
-| Source | How the book reaches you |
-| --- | --- |
-| Connected library | Retrieve the shared file directly when the library and your account allow it. |
-| Direct web download | Lectivane retrieves authorised links, including available EPUBs from Project Gutenberg. |
-| BitTorrent | Search your indexers with **Prowlarr** or **Jackett**. Review the edition and send the torrent to **qBittorrent** or **Transmission**. |
-| Usenet | Search with Prowlarr or Newznab and send the NZB to **SABnzbd**. |
-
-In community mode, the owner handles external requests by default. An administrator with advanced access can use their own approved services. Readers can track their requests without seeing private indexers or credentials.
-
-**Finding the right edition.** Lectivane ranks books, audiobooks, manga and comics separately. A search for an audiobook favours audio files. For comics and manga, a declared EPUB 3 takes priority over an otherwise equivalent CBZ or CBR. Duplicate torrents are grouped. An uncertain volume or format requires a manual check.
-
-**Using a separate download client?** To let Lectivane read finished files, set `INCOMING_VOLUME` to the completed directory on the Docker host. Compose mounts it read-only at `/incoming`. Use only content you are authorised to download and share.
-
-Readers can download shared files where the library allows it. Owners and administrators can preview access by category, save an import profile and edit readers in groups. New torrent requests need approval by default. An owner may allow a manager to opt in individual readers for a single reliable match using the manager’s own services.
+[![Ten optional sources feed the Lectivane catalogue. Seven destinations can receive copies. Dashed arrows show catalogue updates and solid orange arrows show file transfers. New installations can use the built-in SQLite default or an external PostgreSQL 16+ server. Both use /config, /data and /downloads. You can copy an EPUB from Calibre-Web to Kavita and keep the original. For torrents, Prowlarr or Jackett finds the file, qBittorrent or Transmission downloads it and Lectivane checks it before copying it to any libraries you select.](docs/github/architecture-en.svg)](docs/github/architecture-en.svg)
 
 ## Install with Docker
 
 ### Install the latest stable version on Linux AMD64
 
 Run these commands in a new, empty directory. **No GitHub sign-in, `.env` file or external database is required.** Compose downloads the public image and creates the private `/config` volume alongside `/data` and `/downloads`.
+
+<details>
+<summary>Folders and ports on a NAS or Unraid</summary>
+
+The official Compose file sets up named volumes for you. If you mount NAS folders, use three separate, persistent, writable paths. The container runs as `1000:1000`. Only `/config` requires UID 1000 as its owner and mode `0700`. Keep `/data` private and preserve other applications’ access to `/downloads`.
+
+For a new installation only, open a Bash terminal on the NAS as an administrator. Adjust the path before creating three private folders.
+
+```bash
+install -d -o 1000 -g 1000 -m 0700 /mnt/user/appdata/lectivane/{config,data,downloads}
+```
+
+If Lectivane reports a missing private /config volume, check the paths and permissions. Substitute your actual container name and paths.
+
+```bash
+docker inspect lectivane --format '{{range .Mounts}}{{println .Source "->" .Destination}}{{end}}'
+stat -c '%u:%g %a %n' /mnt/user/appdata/lectivane/{config,data,downloads}
+```
+
+Back up your files first. Only repair the private folder below if its path matches the mount exactly and contains no symbolic links. Avoid recursive changes and mode 777.
+
+```bash
+docker stop lectivane &&
+chown 1000:1000 /mnt/user/appdata/lectivane/config &&
+chmod 0700 /mnt/user/appdata/lectivane/config &&
+docker start lectivane
+```
+
+**Port already in use**
+
+Check the host ports to the left of the arrows. Never run two instances against the same folders.
+
+```bash
+docker ps --format 'table {{.Names}}\t{{.Ports}}'
+ss -ltnp | grep -E ':(8792|8793)[[:space:]]'
+```
+
+If port 8793 is free, use `LECTIVANE_NATIVE_PORT=8793` with the official Compose file or `LECTIVANE_PORT=8793` if your Unraid template reads that variable. For a fixed mapping, use `8793:8792`. Keep internal port 8792. Redeploy the stack and update your HTTPS proxy.
+
+```bash
+docker compose config --quiet &&
+docker compose up -d --wait &&
+docker compose port lectivane 8792
+```
+
+</details>
 
 The link below always downloads the Compose file for the [latest stable release](https://github.com/Lectivane/lectivane/releases/latest). The file pins the matching image version. Use Docker Compose with `--wait` support.
 
@@ -93,7 +152,7 @@ docker compose ps
 ### Finish setup in your browser
 
 1. On the server, run `docker compose exec lectivane cat /config/setup-code`. Keep this code private. If you set `SETUP_TOKEN` yourself, use that value.
-2. Open [Lectivane](http://localhost:8792/) on the Docker host. From another device, use your configured HTTPS address.
+2. Open [Lectivane](http://localhost:8792/) on the Docker host. From another device, use your configured HTTPS address. In version 1.8 and later, the wizard also accepts the private IP and published HTTP port on a trusted LAN with `COOKIE_SECURE=false`. HTTP sends the code and passwords in plain text. Use HTTPS on shared networks.
 3. Leave **SQLite** selected for a built-in database. For **PostgreSQL 16+**, enter the host, port, empty database name, user and password. Lectivane verifies the server’s TLS certificate.
 4. Enter the code, click **Check and continue**, then use the same code to create the first administrator.
 
@@ -144,12 +203,12 @@ In a POSIX shell, keep `.env` and all three named volumes. For a separate downlo
 
 ```sh
 touch .env
-docker pull ghcr.io/lectivane/lectivane:1.7.1-go.1
+docker pull ghcr.io/lectivane/lectivane:1.8.0-go.1
 docker run -d --name lectivane --init --restart unless-stopped --stop-timeout 25 \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
   --env-file .env -p 127.0.0.1:8792:8792 \
   -v lectivane_config:/config -v lectivane_data:/data -v lectivane_downloads:/downloads \
-  ghcr.io/lectivane/lectivane:1.7.1-go.1
+  ghcr.io/lectivane/lectivane:1.8.0-go.1
 docker ps --filter name=lectivane
 ```
 
@@ -158,10 +217,10 @@ docker ps --filter name=lectivane
 <details>
 <summary>Offline installation from GitHub</summary>
 
-Download all six files from the same [release](https://github.com/Lectivane/lectivane/releases/tag/v1.7.1-go.1) into a new directory. After verifying the checksums, rename `compose.ghcr.yaml` to `compose.yaml` and follow the browser steps above.
+Download all six files from the same [release](https://github.com/Lectivane/lectivane/releases/tag/v1.8.0-go.1) into a new directory. After verifying the checksums, rename `compose.ghcr.yaml` to `compose.yaml` and follow the browser steps above.
 
 1. `sha256sum --check SHA256SUMS`
-2. `docker load -i lectivane-1.7.1-go.1-linux-amd64.tar.gz`
+2. `docker load -i lectivane-1.8.0-go.1-linux-amd64.tar.gz`
 3. `docker compose up -d --pull never --wait`
 
 </details>
@@ -204,7 +263,7 @@ TZ=Etc/UTC
 LECTIVANE_COVER_CACHE_MAX_MB=256
 ```
 
-- **Network access.** Create the administrator locally first. If you need network access during setup, set a unique, private `SETUP_TOKEN` before starting. Set `BIND_ADDRESS` to the host’s LAN address for LAN access.
+- **Network access.** Create the first administrator locally or over HTTPS. The wizard generates a code. For direct setup without the wizard or a preconfigured account, set a private `SETUP_TOKEN` before allowing network access. Set `BIND_ADDRESS` to the host’s LAN address.
 - **HTTPS.** Behind an HTTPS reverse proxy, set `LECTIVANE_PUBLIC_URL` to the external HTTPS address without a path and `COOKIE_SECURE=true`.
 - **Community mode.** The owner stays linked to that account. The owner manages external downloads by default and can grant other accounts upload rights by file type.
 
@@ -223,13 +282,16 @@ Compose reads `.env` next to `compose.yaml` on the host. A dash means unset. Kee
 | `LECTIVANE_DATABASE_ENGINE` | — | Empty opens setup on a new installation. `sqlite` starts directly. `postgresql` requires a connection. |
 | `LECTIVANE_DATABASE_URL` | — | Full PostgreSQL 16+ URL. This alone selects PostgreSQL. Visible to Docker administrators. |
 | `LECTIVANE_DATABASE_URL_FILE` | — | Read the URL from a file mounted read-only. Leave the direct URL empty. |
-| `SETUP_TOKEN` | — | Private code for initial setup. Set before exposing the service. |
+| `SETUP_TOKEN` | — | Optional with the wizard. If unset, read `/config/setup-code`. |
 | `LECTIVANE_OWNER` | — | Local administrator who owns the community. The choice persists. |
 | `LECTIVANE_OWNER_PASSWORD_FILE` | — | Mounted file for the initial owner password. Requires an empty database and `LECTIVANE_OWNER`. |
 | `TZ` | `Europe/Paris` | IANA time zone for schedules. |
 | `LECTIVANE_DEFAULT_LANGUAGE` | `fr` | Initial interface language. `fr` `en` `es` `it` `pt` |
 | `LECTIVANE_PUBLIC_URL` | — | Base HTTPS URL for links and Kobo, without a path. |
 | `COOKIE_SECURE` | `false` | Set `true` behind an HTTPS proxy. |
+| `LECTIVANE_LOG_LEVEL` | `info` | Server logs. Choose `debug`, `info`, `warn`, `error` or `off`. |
+| `LECTIVANE_LOG_FILE` | `false` | Set `true` and mount a private `/logs` directory for JSON logs. Up to three 10 MiB files. |
+| `LECTIVANE_COLOR` | `auto` | Terminal banner colors. Choose `auto`, `always` or `never`. |
 
 <details>
 <summary><strong>Storage and import folders</strong></summary>

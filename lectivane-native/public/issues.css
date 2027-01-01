@@ -44,7 +44,6 @@ form[data-form=issueArchive] .notice {background:var(--soft);border-radius:10px;
 }
 .issueBook .openLibrary { justify-self: start; color: var(--green); font-size: 13px; font-weight: 600; }
 .issueCover { display: block; min-width: 0; }
-.issueCover .cover { border-radius: 5px; }
 .issueCover .generated { justify-content: center; padding: 5px; }
 .issueCover .generated small, .issueCover .generated b { display: none; }
 .issueTag { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }

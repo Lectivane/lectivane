@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -179,6 +180,11 @@ func (s *Server) open(defaults DeploymentDefaults, p *privateSettings) error {
 	}
 	s.cfg.Defaults.databaseURL = ""
 	s.active.Store(app)
+	engine := "sqlite"
+	if defaults.databaseURL != "" {
+		engine = "postgresql"
+	}
+	slog.Info("Database ready", "engine", engine)
 	return nil
 }
 

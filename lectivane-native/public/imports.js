@@ -15,7 +15,7 @@ function card(d, history, selected, annotations) {
       button('inbox-ignore',tr('Ignorer'),'X','compact',dataId(key(d)));
   return `<article class="importCard">
     ${history?'':`<input type="checkbox" data-offer="${esc(key(d))}" aria-label="${esc(title+' · '+d.label)}" ${selected.has(key(d))?'checked':''}>`}
-    <span class="importJacket">${cover({...b,title},d.format)}</span>
+    <span class="importJacket">${cover({...b,title},d.format,b.category||d.category||undefined)}</span>
     <div class="importBook">
       <small>${esc(categoryName[kind]||categoryName.book)} · ${esc(date(d.updated))}</small>
       <h2>${esc(title)}</h2>

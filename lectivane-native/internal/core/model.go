@@ -286,6 +286,11 @@ func shape(b M) M {
 }
 func visible(b M) M {
 	b = combine(b)
+	format := "book"
+	if str(b, "preferred") == "audio" && !slices.Contains(stringsOf(b["formats"]), "book") {
+		format = "audio"
+	}
+	b["mediaKind"] = mediaProfile(b, format)
 	if ext := fileKind(obj(b["release"]), ""); among(ext, "cbz", "cbr") {
 		b["archiveFormat"] = ext
 	}

@@ -151,11 +151,15 @@ func depositFile(f *os.File, name, ext string, size int64) (M, []byte, error) {
 	if str(b, "title") == "" {
 		b["title"] = first(str(b, "isbn"), "Sans titre")
 	}
-	return depositFields(b), cover, nil
+	out := depositFields(b)
+	if ext == "epub" && b["layoutHint"] == "manga" {
+		// This is an import suggestion. depositFields drops it on confirmation.
+		out["layoutHint"] = "manga"
+	}
+	return out, cover, nil
 }
 
-// Limit the central directory before allocating ZIP entries. Never unpack
-// the archive on disk or follow linked paths. Read only the metadata and cover.
+// Check the first comic page without decoding the entire image.
 func comicPage(data []byte) bool {
 	cfg, typ, e := image.DecodeConfig(bytes.NewReader(data))
 	return e == nil && among(typ, "jpeg", "png", "webp") && cfg.Width > 0 && cfg.Height > 0
@@ -277,7 +281,7 @@ func inspectArchive(f *os.File, ext string, size int64, requireClear bool) (M, [
 			Year        string   `xml:"date"`
 			Language    string   `xml:"language"`
 			Publisher   string   `xml:"publisher"`
-			Subject     string   `xml:"subject"`
+			Subjects    []string `xml:"subject"`
 			Description string   `xml:"description"`
 			IDs         []string `xml:"identifier"`
 			Meta        []struct {
@@ -293,12 +297,19 @@ func inspectArchive(f *os.File, ext string, size int64, requireClear bool) (M, [
 			Props string `xml:"properties,attr"`
 			Media string `xml:"media-type,attr"`
 		} `xml:"manifest>item"`
+		Spine struct {
+			Direction string `xml:"page-progression-direction,attr"`
+			Refs      []struct {
+				ID     string `xml:"idref,attr"`
+				Linear string `xml:"linear,attr"`
+			} `xml:"itemref"`
+		} `xml:"spine"`
 	}
 	if xml.Unmarshal(document, &pkg) != nil || len(pkg.Manifest) == 0 {
 		return nil, nil, errDepositType
 	}
 	p := pkg.Info
-	b := M{"title": p.Title, "author": strings.Join(p.Authors, ", "), "language": p.Language, "publisher": p.Publisher, "year": printingYear.FindString(p.Year), "genre": p.Subject, "description": p.Description}
+	b := M{"title": p.Title, "author": strings.Join(p.Authors, ", "), "language": p.Language, "publisher": p.Publisher, "year": printingYear.FindString(p.Year), "genre": primaryGenre(p.Subjects), "description": p.Description}
 	for _, v := range p.IDs {
 		if n := releaseISBN(v); n != "" {
 			b["isbn"] = n
@@ -306,8 +317,11 @@ func inspectArchive(f *os.File, ext string, size int64, requireClear bool) (M, [
 		}
 	}
 	var coverID string
+	fixed := false
 	for _, m := range p.Meta {
 		switch first(m.Name, m.Prop) {
+		case "rendition:layout":
+			fixed = strings.TrimSpace(m.Text) == "pre-paginated"
 		case "cover":
 			coverID = m.Value
 		case "calibre:series", "belongs-to-collection":
@@ -318,6 +332,12 @@ func inspectArchive(f *os.File, ext string, size int64, requireClear bool) (M, [
 	}
 	var pic []byte
 	hasContent := false
+	// Inspect a few spine pages only for a mixed comics shelf. Layout
+	// alone cannot distinguish a manga from an illustrated novel.
+	var pages map[string]string
+	if fixed && pkg.Spine.Direction == "rtl" && mixedComics(p.Subjects) {
+		pages = make(map[string]string)
+	}
 	for _, it := range pkg.Manifest {
 		href, e := url.PathUnescape(it.Href)
 		if e != nil {
@@ -329,6 +349,9 @@ func inspectArchive(f *os.File, ext string, size int64, requireClear bool) (M, [
 		}
 		if among(it.Media, "application/xhtml+xml", "text/html", "application/x-dtbook+xml") {
 			hasContent = true
+			if pages != nil && it.ID != "" {
+				pages[it.ID] = name
+			}
 		}
 		if pic == nil && strings.HasPrefix(it.Media, "image/") && (strings.Contains(" "+it.Props+" ", " cover-image ") || it.ID != "" && it.ID == coverID) {
 			pic = read(name, 10<<20)
@@ -337,5 +360,62 @@ func inspectArchive(f *os.File, ext string, size int64, requireClear bool) (M, [
 	if !hasContent {
 		return nil, nil, errDepositType
 	}
+	if pages != nil {
+		seen := map[string]bool{}
+		illustrated := 0
+		for _, ref := range pkg.Spine.Refs {
+			name := pages[ref.ID]
+			if name == "" || seen[name] || ref.Linear == "no" {
+				continue
+			}
+			seen[name] = true
+			if picturePage(read(name, 48<<10)) {
+				illustrated++
+			}
+			if len(seen) == 5 {
+				break
+			}
+		}
+		if illustrated >= 3 && illustrated*4 >= len(seen)*3 {
+			b["layoutHint"] = "manga"
+		}
+	}
 	return b, jacketThumbnail(pic), nil
+}
+
+// Only inspect bounded XHTML from this archive. Never follow references
+// or load the images, styles or scripts mentioned in the document.
+func picturePage(data []byte) bool {
+	d := xml.NewDecoder(bytes.NewReader(data))
+	body, picture, letters := false, false, 0
+	for {
+		tok, err := d.Token()
+		if err != nil {
+			return false
+		}
+		switch v := tok.(type) {
+		case xml.StartElement:
+			if v.Name.Local == "body" {
+				body = true
+			}
+			if body && among(v.Name.Local, "image", "img") {
+				for _, a := range v.Attr {
+					if among(a.Name.Local, "src", "href") && strings.TrimSpace(a.Value) != "" {
+						picture = true
+					}
+				}
+			}
+		case xml.CharData:
+			if body {
+				letters += utf8.RuneCount(bytes.TrimSpace(v))
+				if letters > 100 {
+					return false
+				}
+			}
+		case xml.EndElement:
+			if body && v.Name.Local == "body" {
+				return picture
+			}
+		}
+	}
 }

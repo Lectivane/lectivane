@@ -43,7 +43,7 @@ function seriesCard(s, c, f) {
   const art = main?.title ? main : {title:s.name, author:s.author};
   const label = c.missing ? count(c.missing, 'manquant') : s.total && c.owned === c.all ? tr('Complète') : c.pending ? tr('Demandes en cours') : c.all ? tr('Aucun manque repéré') : tr('À numéroter');
   return `<button type="button" class="seriesCard" data-action="seriesOpen" ${dataId(s.id)}>
-    <span class="seriesJacket">${cover(art, f)}</span>
+    <span class="seriesJacket">${cover(art, f, main?.mediaKind||s.mediaKind||bookKind(f,art))}</span>
     <span class="seriesCardText">
       <strong>${esc(s.name)}</strong><small>${esc(s.author)}</small>
       ${progress(s,c)}

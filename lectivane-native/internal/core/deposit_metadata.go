@@ -54,18 +54,12 @@ func depositFormat(ext string) string {
 	return "book"
 }
 func depositKind(b M, ext string, kinds []string) string {
-	if len(kinds) == 1 {
-		return kinds[0]
-	}
-	hint := genreKind(str(b, "genre"))
-	if hint == "" {
-		hint = genreKind(str(b, "title"))
+	hint := mediaProfile(b, depositFormat(ext))
+	if ext == "epub" && hint == "book" && b["layoutHint"] == "manga" {
+		hint = "manga"
 	}
 	if slices.Contains(kinds, hint) {
 		return hint
-	}
-	if hint == "" && slices.Contains(kinds, "book") {
-		return "book"
 	}
 	return ""
 }
@@ -137,7 +131,7 @@ func (a *App) depositSuggestions(ctx context.Context, b M, ext string) ([]M, err
 		if score == 0 {
 			return
 		}
-		key := workKey(item) + "|" + str(item, "isbn") + "|" + str(item, "year") + "|" + str(item, "publisher") + "|" + str(item, "seriesNumber")
+		key := workKey(item) + "|" + str(item, "isbn") + "|" + str(item, "year") + "|" + str(item, "publisher") + "|" + str(item, "seriesNumber") + "|" + genreKind(str(item, "genre"))
 		if n, ok := byKey[key]; ok {
 			if rankings[n] < score {
 				items[n], rankings[n] = item, score
@@ -200,6 +194,14 @@ func draftView(row M, kinds []string) M {
 	var choices []M
 	_ = json.Unmarshal([]byte(str(row, "choices")), &choices)
 	base := decode(row["metadata"])
+	ext := str(row, "extension")
+	for _, choice := range choices {
+		edition := combine(base, depositFields(choice))
+		if str(choice, "genre") != "" && !mixedComics([]string{str(choice, "genre")}) {
+			delete(edition, "layoutHint")
+		}
+		choice["mediaKind"] = depositKind(edition, ext, kinds)
+	}
 	selected := -1
 	b := combine(base)
 	if len(choices) > 0 && number(choices[0]["rank"]) >= 2 && (len(choices) == 1 || number(choices[0]["rank"]) > number(choices[1]["rank"])) {
@@ -209,7 +211,17 @@ func draftView(row M, kinds []string) M {
 			b["title"] = choices[0]["title"]
 		}
 	}
-	return M{"token": row["token"], "name": row["label"], "bytes": row["bytes"], "ext": row["extension"], "embedded": yes(row["has_cover"]), "base": base, "choices": choices, "selected": selected, "book": b, "kind": depositKind(b, str(row, "extension"), kinds)}
+	// A title and author can identify a work, not its specific edition.
+	kind := depositKind(base, ext, kinds)
+	if depositFormat(ext) == "book" {
+		if known := editionProfile(base, choices); known != "" {
+			kind = ""
+			if slices.Contains(kinds, known) {
+				kind = known
+			}
+		}
+	}
+	return M{"token": row["token"], "name": row["label"], "bytes": row["bytes"], "ext": ext, "embedded": yes(row["has_cover"]), "base": base, "baseKind": depositKind(base, ext, kinds), "choices": choices, "selected": selected, "book": b, "kind": kind}
 }
 
 const draftSQL = `SELECT token,label,extension,bytes,digest,metadata,choices,jacket_isbn,cover IS NOT NULL AS has_cover FROM deposit_drafts WHERE user_id=? AND expires>? AND bytes>0 `

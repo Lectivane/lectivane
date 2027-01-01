@@ -254,13 +254,7 @@ form[data-form="deleteAccount"] button[type="submit"]:hover { background: #94211
 .activityMeta .status {
   font-size: 12px;
 }
-.activityCover .cover {
-  display: block;
-  width: 42px;
-  height: 60px;
-  border-radius: 5px;
-  margin: 0;
-}
+.activityCover { width: 42px; }
 .activityCover .generated {
   font-size: 5px;
   padding: 5px;
@@ -293,10 +287,7 @@ form[data-form="deleteAccount"] button[type="submit"]:hover { background: #94211
   .activityRow > .icon {
     display: none;
   }
-  .activityCover .cover {
-    width: 36px;
-    height: 53px;
-  }
+  .activityCover { width: 36px; }
   .activityMeta .status {
     max-width: 105px;
     white-space: normal;

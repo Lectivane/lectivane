@@ -1,82 +1,77 @@
-/* The disc and the case share one footprint, including in compact lists. */
+/* Dimensions relative to a 100-unit case height. Only the exposed
+   portion of the disc adds to the width of the frame. */
+:root {
+  --cd-case-width: 110.5;
+  --cd-diameter: 94;
+  --cd-exposed: .22;
+  --cd-total-width: calc(var(--cd-case-width) + var(--cd-diameter) * var(--cd-exposed));
+}
 .album {
   display: block;
   width: 100%;
-  padding-right: 14%;
+  aspect-ratio: var(--cd-total-width) / 100;
   position: relative;
   isolation: isolate;
+  container-type: inline-size;
 }
-.album::before {
-  content: '';
-  position: absolute;
-  height: 94%;
-  aspect-ratio: 1;
-  top: 3%;
-  right: 1%;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1px #17263b80, inset 0 0 0 3px #ffffff90, 2px 3px 6px #10172133;
-  background:
-    repeating-radial-gradient(circle, transparent 0 2%, #fff3 2.2% 2.5%, transparent 2.7% 3.4%),
-    radial-gradient(circle, transparent 64%, #30404d44 65%, #fff8 67%, #21354d55 68%, #ecf5ff 69%),
-    conic-gradient(from 25deg, #64717e, #fbffff 8%, #d1e8f7 9%, #9da2bb 12%, #f8d9da 15%, #ffefce 16%, #a9e3dd 18%, #8999af 21%, #edf3fa 25%, #8393a8 28%, #464f63, #eff9ff, #738095);
-  z-index: -1;
-}
+.disc{position:absolute;height:calc(var(--cd-diameter) * 1%);aspect-ratio:1;right:0;inset-block:0;margin-block:auto;border-radius:50%;
+ background:
+ radial-gradient(closest-side,transparent 90.5%,#4a586e52 91%,#f8fffe88 91.4%,transparent 91.9% 95.1%,#3f4b5459 95.7%,#edf6ff 96.4%,#b4c6cf88 97%,#5f778c8a 97.7%,#faffffdd 98.4%,#2e4255 99%,#11182788 99.8%,transparent),
+ conic-gradient(from 25deg,#475769,#758394 16deg,#e1e9ed 27deg,#fbffff 34deg,#bdcfdb 42deg,#91a3ba 49deg,#bcc9ff 54deg,#efcbf1 57deg,#ffe4d8 60deg,#ffefc0 63deg,#b9edda 66deg,#97e0f6 69deg,#b4c4ef 73deg,#8394b2 78deg,#65768a 84deg,#aebccc 92deg,#e7eff0 102deg,#fcffff 110deg,#abb6c9 122deg,#575d70 137deg,#d8dfe8 165deg,#596679 225deg,#f9fdff 285deg,#738293 320deg,#475769);
+ box-shadow:inset 0 0 0 .11cqw #f6f7fa77,0 1px 2px #0f172a5e,.5cqw 1.5cqw 2.8cqw #13121c3b}
+.disc::before,.disc::after{content:'';position:absolute;border-radius:inherit}
+.disc::before{inset:2.5%;background:repeating-radial-gradient(closest-side,#535b700a 0 .24%,#f5fbff29 .4%,#ffffff02 .82%,#14162e06 .98%,transparent 1.28%);mix-blend-mode:soft-light}
+.disc::after{inset:5.5%;box-shadow:0 0 0 .12cqw #836e961c,0 0 0 .37cqw #dce5f230}
+.cdCase{position:absolute;inset:0 auto 0 0;width:calc(100% * var(--cd-case-width) / var(--cd-total-width));border-radius:1.25% / 1.4%;
+ background:linear-gradient(170deg,#dee1e2,#7f8487 8%,#adbec4 18%,#697580 44%,#e0e5e9 74%,#839098 99%);
+ box-shadow:0 .28cqw .6cqw #0006,.9cqw .75cqw 1.15cqw #03091952,1.7cqw .35cqw 1.9cqw #02081329,0 1.65cqw 3.2cqw #13121c3b;overflow:hidden}
+.cdCase::before,.cdCase::after,.cdHinge::before,.cdHinge::after{position:absolute;content:'';pointer-events:none}
+.cdCase::before{inset:.5% .6% .5% 7.85%;border-radius:.7%;background:linear-gradient(90deg,#d5dbdf,#3f434b 1.1%,#aeb7bd 2%,#393d43 61%,#0007 90%,#d1e4f0 98%,#495358);box-shadow:inset 0 0 .4cqw #121c2cab}
+.cdCase::after{inset:0;border-radius:inherit;
+ box-shadow:inset 0 0 0 .18cqw #18212dbd,inset .24cqw .25cqw 0 .1cqw #f8feffde,inset -.23cqw -.23cqw .16cqw .15cqw #faffff70,inset 0 0 0 .61cqw #28344273;
+ background:linear-gradient(126deg,transparent 5%,#f7feff0c 10%,#ffffff12 26%,transparent 26.4% 73%,#e4f4ff0a 73.4%,transparent 90%)}
+.cdHinge{position:absolute;inset:.6% auto .6% .6%;width:7.54%;border-radius:1px;
+ background:
+ linear-gradient(90deg,#ffffffb3,#121f2b77 6%,#b4c4ce00 15% 74%,#29354ab5 84%,#f7ffffc2 89%,#13212ad9 97%),
+ linear-gradient(163deg,#fffc 0%,transparent 14%,#fff5 24%,transparent 34% 55%,#fff6 66%,transparent 73%,#fff7 98%),
+ repeating-linear-gradient(90deg,#192634cf 0%,#dce4e78a 3.4%,#2534497a 6%,#afc4ce4a 8.5%),
+ linear-gradient(180deg,#708395,#26384b 20%,#495765 54%,#142331 95%,#a4a8ae);
+ box-shadow:.17cqw 0 .15cqw #09131bb3,-.05cqw 0 .23cqw #fff9}
+.cdHinge::before,.cdHinge::after{left:1%;width:92%;height:4.7%;border-radius:.3cqw;
+ background:linear-gradient(90deg,#0000,#ffffff4a 79%,#15223277 90%),linear-gradient(180deg,#26313c,#b3c2cbaa 15%,#122232ae 20%,#25364799 48%,#8d9da888 78%,#e4f1fbaa 85%,#202831);
+ box-shadow:0 .12cqw .25cqw #0d1b2375}
+.cdHinge::before{top:5.4%}.cdHinge::after{bottom:5.4%}
 .sleeve {
-  display: block;
-  position: relative;
-  width: 100%;
-  aspect-ratio: 1;
-  overflow: hidden;
-  border-radius: 5.2%;
-  box-shadow: 1px 3px 9px #11172924, 4px 1px 5px #0e162845;
-  background: #182332;
+  display:block;
+  position:absolute;
+  height:96.8%;
+  aspect-ratio:1;
+  top:1.6%;
+  right:1.45%;
+  overflow:hidden;
+  container-type:inline-size;
+  background:#102233;
+  box-shadow:0 0 0 .2cqw #13202ab3,0 0 0 .36cqw #f4fbff7a,-.25cqw 0 .25cqw .3cqw #19202944;
 }
 .sleeve::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  border-radius: inherit;
-  background: linear-gradient(90deg, #0d111969, #fffc .8%, #13233255 1.4%, #fff4 3.2%, #17233155 3.8%, #fff3 4.4%, transparent 5.2%),
-    linear-gradient(128deg, #ffffff19 8%, transparent 35% 58%, #ffffff0f 59%, transparent 74%);
-  box-shadow: inset 0 0 0 1px #07182335, inset 0 0 0 2px #fff3;
+  content:'';
+  position:absolute;
+  inset:0;
+  box-shadow:inset .5cqw .35cqw .9cqw #08111d47,inset -.25cqw -.2cqw .5cqw #0a162944,inset 0 0 0 .19cqw #f6feff4f;
 }
-.sleeve .cover {
-  width: 100%;
-  height: 100%;
-  aspect-ratio: 1;
-  border-radius: 0;
-  margin: auto;
+.sleeve .cover img { object-fit:cover; }
+.sleeve .generated b { -webkit-line-clamp:3; }
+@media (min-width:1051px) {
+  .hero[data-art='jacket'] .jacketArt:has(> .album) { grid-template-columns:58% 1fr max(8%,103px); }
 }
-.sleeve .cover::after { display: none; }
-.sleeve .cover.art { width: 66.667%; }
-.sleeve .backdrop { position: absolute; inset: -25% 0; filter: blur(8px) brightness(.66); }
-.sleeve .generated img { object-fit: contain; background: inherit; }
-.sleeve .generated b { -webkit-line-clamp: 3; }
-/* The carousel, settings and preview have different aspect ratios. Keep the
-   square sleeve and the visible rim together inside the artwork column. */
-.jacketArt:has(> .album) { container-type: size; }
-@media (min-width: 1051px) {
-  /* Reserve the two carousel buttons, their gap and the right inset. */
-  .hero[data-art='jacket'] .jacketArt:has(> .album) { grid-template-columns: 58% 1fr max(8%, 103px); }
-}
-.jacketArt > .album {
-  grid-column: 2;
-  justify-self: center;
-  width: min(100%, 90cqh);
-  padding: 0;
-  aspect-ratio: 100 / 86;
-}
-.jacketArt .sleeve {
-  width: 86%;
-  border-radius: 2.5%;
-  box-shadow: 0 6px 12px #0004, 4px 18px 34px #0005;
-}
-.jacketArt .sleeve img { display: block; width: 100%; height: 100%; object-fit: contain; }
-.jacketArt[hidden] { display: none; }
-.audioCard .jacket, .audioCard:hover .jacket { box-shadow: none; }
+.jacketArt > .album { width: min(95%, calc(78cqh * var(--cd-total-width) / 100)); }
+.jacketArt[hidden] { display:none; }
 .audioCard .medium {
   display: flex;
+  left: 3%;
+  bottom: 0;
+  transform: translateY(68%);
+  height: clamp(18px, 1.65vw, 26px);
   gap: 6px;
   width: fit-content;
   max-width: 77%;
@@ -92,20 +87,18 @@
 .soundWave i:nth-child(2n) { height: 65%; }
 .soundWave i:nth-child(3) { height: 100%; }
 .soundWave i:nth-child(5) { height: 86%; }
-.audioCard .have, .audioCard:not(.marked) .saveCard, .detailCover:has(.album) .have { right: calc(14% + 6px); }
+
+.audioCard .have, .audioCard:not(.marked) .saveCard, .detailCover:has(.album) .have { right: calc(100% - 100% * var(--cd-case-width) / var(--cd-total-width) + 6px); }
 .audioCard .availabilityTip { z-index: 1; }
-/* Align title baselines when the same grid also has portrait books. */
-.grid:has(.card:not(.audioCard)) .audioCard .cardFace { padding-block-start: 32%; }
-.grid:has(.card:not(.audioCard)) .audioCard .jacket { margin-bottom: 32%; }
-.grid:has(.card:not(.audioCard)) .audioCard .saveCard { margin-top: 32%; }
-.activityCover .album { width: 42px; }
-.activityCover .album .cover { height: 100%; }
-.activityCover .album .cover:not(.art) { width: 100%; }
-@media (max-width: 580px) {
-  .activityCover .album { width: 36px; }
-  .audioCard .medium { left: 6px; bottom: 6px; padding: 0 7px; gap: 5px; }
+/* Keep the CD centred in a 2:3 slot only when print and audio share a grid. */
+.grid:has(.binding) .audioCard {
+  --gap-cover: calc((150% - 100% * 100 / var(--cd-total-width)) / 2);
 }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .cardFace .album::before { transition: transform .28s ease-out; }
-  .cardFace:is(:hover, :focus-visible) .album::before { transform: translateX(6%) rotate(18deg); }
+.grid .cardFace { display: flex; flex-direction: column; padding-block-start: var(--gap-cover,0); }
+.grid .cardFace > * { width: 100%; }
+.grid:not(:has(.binding)) .audioCard .cardFace strong { margin-top: 24px; }
+.grid .jacket { margin-bottom: var(--gap-cover,0); }
+.grid .saveCard { margin-top: var(--gap-cover,0); }
+@media (max-width: 580px) {
+  .audioCard .medium { padding: 0 7px; gap: 5px; }
 }

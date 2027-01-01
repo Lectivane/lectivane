@@ -32,7 +32,7 @@ func illustratedSections(raw map[string][]M, status M, register func(M)) M {
 					continue
 				}
 				for _, b := range raw[k] {
-					if str(b, "preferred") == "audio" || genreKind(str(b, "genre")) != kind {
+					if str(b, "preferred") == "audio" || mediaProfile(b, "book") != kind {
 						continue
 					}
 					filtered[k] = append(filtered[k], b)

@@ -235,15 +235,19 @@ func inventoryBytes(ctx context.Context, tx *sql.Tx, personal string, archives *
 		if !correction.Valid || rec.Origin == "local" {
 			copies.project(&rec)
 		}
+		// Old public snapshots predate mediaKind. Derive it once when
+		// rebuilding the inventory, after applying copy and edition data.
+		var b M
+		cachedProfile := direct.Valid && bytes.Contains(rec.Book, []byte(`"mediaKind":`)) && !bytes.Contains(rec.Book, []byte(`"copyCategory":`))
+		if correction.Valid || archive.Valid || rec.Format == "book" && !cachedProfile {
+			b = decode(string(rec.Book))
+		}
 		if correction.Valid {
-			b := decode(string(rec.Book))
 			applyEdition(b, decode(correction.String), rec.Format, revision.String)
-			rec.Book = []byte(encoded(b))
 		}
 		if archive.Valid {
 			// Only expose the extension and a stable group. File links and OPDS
 			// credentials must stay on the server, including for cached records.
-			b := decode(string(rec.Book))
 			b["archiveFormat"] = archive.String
 			key := first(str(b, "seriesId"), canonical(str(b, "seriesName")))
 			if key == "" {
@@ -252,6 +256,9 @@ func inventoryBytes(ctx context.Context, tx *sql.Tx, personal string, archives *
 			}
 			b["archiveGroup"] = digest(rec.Origin + ":" + key)
 			*archives = append(*archives, archiveKeys(rec.Origin, b))
+		}
+		if b != nil {
+			b["mediaKind"] = mediaProfile(b, rec.Format)
 			rec.Book = []byte(encoded(b))
 		}
 		if buf.Len() > 1 {

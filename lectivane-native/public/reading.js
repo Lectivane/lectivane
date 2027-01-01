@@ -171,6 +171,15 @@ export async function openReading(item, { api, getState, report, afterClose }) {
   }
 }
 
+// The mobile reader resolves permissions and position again when the button is used.
+function resumeReference(account, row) {
+  const params = row.params;
+  if (!Number.isSafeInteger(account) || account < 1 || !params || !readableCopy(row)) return '';
+  const { origin, id, ref, format } = params;
+  if (![origin, id, ref].every(value => typeof value === 'string' && value.trim())) return '';
+  return ' data-lectivane-reading="' + esc(JSON.stringify({ account, origin, id, ref, format })) + '"';
+}
+
 export async function renderReadings(section, ctx) {
   const response = await ctx.api('reading/recent');
   if (!section.isConnected || response.account !== ctx.getState().user?.id) return;
@@ -185,7 +194,7 @@ export async function renderReadings(section, ctx) {
  <div><strong>${esc(row.title)}</strong><small>${esc(row.author)}${row.ext === 'original' ? '' : ' · ' + esc(row.ext.toUpperCase())}</small>
  <div><progress max="100" value="${row.progress}" aria-label="${tr('Progression')}"></progress> ${row.progress} %</div></div>
  <div class="actions">
- <button class="btn primary" type="button" data-continue="${i}">${icon('BookOpen', 16)} ${tr('Reprendre')}</button>
+ <button class="btn primary" type="button" data-continue="${i}"${resumeReference(response.account, row)}>${icon('BookOpen', 16)} ${tr('Reprendre')}</button>
  <button class="btn" type="button" data-forget="${i}">${icon('Trash2', 16)} ${tr('Oublier cette lecture')}</button>
  </div></article>`,
         )

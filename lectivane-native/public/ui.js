@@ -57,16 +57,33 @@ export function formatEdition(book,format) {
   const isbn=specific?.isbn || (format==='book' || book.formats?.length===1 ? book.isbn : '');
   return {...book,...specific,isbn,title:specific?.title||book.title,author:specific?.author||book.author};
 }
+// New records carry the server's print profile. Older saved cards can
+// still display an exact genre label, without guessing from their title.
+const legacyManga = new Set(['manga','mangas','manhwa','manhua','shonen','shounen','shojo','shoujo','seinen','josei']);
+const legacyBD = new Set(['bd','bds','bande dessinee','bandes dessinees','comic','comics','roman graphique','romans graphiques','graphic novel','graphic novels']);
 export function bookKind(f,b={},classification={}) {
   if(f==='audio') return f;
-  if(['manga','bd'].includes(b.copyCategory)) return b.copyCategory;
-  for(const field of [b.genre,b.title || b.name]) {
-    const text=norm(field);
-    const manga=/\b(mangas?|manhwas?|manhuas?|shonen|shounen|shojo|shoujo|seinen|josei)\b/.test(text);
-    const bd=/\b(bds?|bandes? dessinees?|comics?|romans? graphiques?|graphic novels?)\b/.test(text);
-    if(manga!==bd) return manga?'manga':'bd';
+  if(['book','manga','bd'].includes(b.copyCategory)) return b.copyCategory;
+  if(['manga','bd','review'].includes(b.mediaKind)) return b.mediaKind;
+  if(!b.mediaKind){
+    const genre=norm(b.genre);
+    if(legacyManga.has(genre))return 'manga';
+    if(legacyBD.has(genre))return 'bd';
   }
+  if(b.archiveShelf==='book')return 'book';
   return classification.enabled && ['cbz','cbr'].includes(b.archiveFormat) ? classification[b.archiveFormat] || 'review' : 'book';
+}
+export function displayKind(book, format, settings) {
+  if (format==='audio') return 'audio';
+  if (book.archiveLabel) return book.archiveLabel;
+  if (book.annotation?.category) return book.annotation.category;
+  if (['book','manga','bd'].includes(book.copyCategory)) return book.copyCategory;
+  const explicit=bookKind('book',book,{});
+  if (explicit!=='book') return explicit;
+  if (book.relatedCategory) return book.relatedCategory;
+  if (['book','manga','bd','review'].includes(book.archiveShelf)) return book.archiveShelf;
+  if (['manga','bd'].includes(book.archiveMatch)) return book.archiveMatch;
+  return bookKind('book',book,settings);
 }
 export function categoryField(state,b={},file={}) {
   const kind=file.category || bookKind('book',b,state.classification);
@@ -158,19 +175,22 @@ export function coverSources(b, format = b.preferred) {
     original || (!Number.isInteger(b.art) && fallback);
   return {picture, fallback:fallback===picture?'':fallback, catalogue:shared || (catalogue && !original && !!picture)};
 }
-export function cover(b, format = b.preferred) {
+// Cards, zoom and carousel share the same frame. Only the artwork changes.
+export function coverFrame(kind, content) {
+  if (kind==='audio') return `<span class="album" data-binding="audio" aria-hidden="true"><span class="disc"></span>
+    <span class="cdCase"><span class="cdHinge"></span><span class="sleeve">${content}</span></span></span>`;
+  const binding=kind==='manga'||kind==='bd'?kind:'book';
+  return `<span class="binding" data-binding="${binding}" aria-hidden="true">${content}</span>`;
+}
+export function cover(b, format = b.preferred, kind = displayKind(b,format)) {
   const audio = format === 'audio';
   const {picture,fallback}=coverSources(b,format);
-  const color = [...b.title].reduce((n, c) => n + c.charCodeAt(0), 0) % 6;
+  const color = [...(b.title||'')].reduce((n, c) => n + c.charCodeAt(0), 0) % 6;
   const art = Number.isInteger(b.art) && !picture;
-  const sleeve = art
+  const face = art
     ? `<span class="cover art art${b.art}"></span>`
     : `<span aria-hidden="true" class="cover generated c${color}"><small>${esc(b.author)}</small><b>${esc(b.title)}</b>${icon(audio ? 'Headphones' : 'BookOpen', 26)}${picture ? `<img loading="lazy" src="${esc(picture)}" ${fallback && fallback!==picture?'data-jacket="'+esc(fallback)+'"':''} alt="">` : ''}</span>`;
-  if (!audio) return sleeve;
-  return audioAlbum((art ? `<span class="art backdrop art${b.art}"></span>` : '')+sleeve);
-}
-export function audioAlbum(content) {
-  return `<span class="album" aria-hidden="true"><span class="sleeve">${content}</span></span>`;
+  return coverFrame(audio?'audio':kind, face);
 }
 export function audioLength(raw) {
   const text = String(raw ?? '').trim();

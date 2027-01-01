@@ -41,7 +41,7 @@ func (in databaseChoice) connection() (string, error) {
 func (s *Server) install(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	if r.Method == "POST" && r.URL.Path == "/api/installation" {
-		security(http.HandlerFunc(s.chooseDatabase)).ServeHTTP(w, r)
+		logHTTP(security(http.HandlerFunc(s.chooseDatabase))).ServeHTTP(w, r)
 		return
 	}
 	if r.Method != "GET" && r.Method != "HEAD" {
@@ -58,7 +58,7 @@ func (s *Server) install(w http.ResponseWriter, r *http.Request) {
 	case "/", "/connexion":
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		lang := first(s.cfg.Defaults.language, "fr")
-		_ = installView.Execute(w, M{"Lang": lang, "Generated": s.generated})
+		_ = installView.Execute(w, M{"Lang": lang, "Generated": s.generated, "LocalHTTP": s.localInstallHTTP(r)})
 	case "/assets/mark.svg", "/assets/lora.woff2", "/assets/dm-sans.woff2", "/installation.js":
 		http.FileServerFS(s.ui).ServeHTTP(w, r)
 	default:
@@ -66,21 +66,35 @@ func (s *Server) install(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func secureInstallOrigin(r *http.Request) bool {
-	u, err := url.Parse(r.Header.Get("Origin"))
-	if err != nil || !strings.EqualFold(u.Host, r.Host) || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
+// A direct LAN installation needs both a local host and a local peer.
+// Never infer either from proxy headers. The browser uses the same decision.
+func (s *Server) localInstallHTTP(r *http.Request) bool {
+	host := strings.TrimSuffix(strings.ToLower((&url.URL{Host: r.Host}).Hostname()), ".")
+	ip := net.ParseIP(host)
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") || ip.IsLoopback() {
+		return true
+	}
+	local := ip.IsPrivate() || strings.HasSuffix(host, ".local") || strings.HasSuffix(host, ".lan") || strings.HasSuffix(host, ".home.arpa")
+	if s.cfg.Secure || !local {
 		return false
 	}
-	// Local subdomains let two test installations keep separate session cookies.
-	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
-	local := host == "localhost" || strings.HasSuffix(host, ".localhost") || net.ParseIP(host).IsLoopback()
-	return u.Scheme == "https" || (u.Scheme == "http" && local)
+	peer, _, err := net.SplitHostPort(r.RemoteAddr)
+	addr := net.ParseIP(peer)
+	return err == nil && (addr.IsPrivate() || addr.IsLoopback())
+}
+
+func (s *Server) validInstallOrigin(r *http.Request) bool {
+	u, err := url.Parse(r.Header.Get("Origin"))
+	if err != nil || u.Hostname() == "" || !strings.EqualFold(u.Host, r.Host) || u.User != nil || u.Path != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" {
+		return false
+	}
+	return u.Scheme == "https" || (u.Scheme == "http" && s.localInstallHTTP(r))
 }
 
 func (s *Server) chooseDatabase(w http.ResponseWriter, r *http.Request) {
 	lang := first(s.cfg.Defaults.language, "fr")
 	reject := func(code int, msg string) { send(w, code, M{"error": interfaceText(lang, msg)}) }
-	if !secureInstallOrigin(r) {
+	if !s.validInstallOrigin(r) {
 		reject(403, "Utilisez HTTPS ou ouvrez Lectivane sur localhost.")
 		return
 	}

@@ -11,6 +11,7 @@ export function selectEdition(d,n){
     if(c[k])book[k]=c[k];
   }
   d.book=book;
+  if(!d.kindChosen)d.kind=c?.mediaKind??d.baseKind??d.kind;
   d.selected=n;
   d.picture=c?.cover||(d.embedded?'embedded':'');
   d.duplicate=null;
@@ -45,7 +46,7 @@ function itemHTML(d){
     d.choices?.length?tr('Fiche à vérifier'):tr('Informations du fichier');
   return `<div class="depHead">
     <input type="checkbox" data-dep-select aria-label="${esc(tr('Sélectionner')+' '+d.name)}" ${d.checked?'checked':''} ${ready(d)?'':'disabled'}>
-    <div class="depPic">${cover({...b,title:b.title||d.name,cover:picture})}</div>
+    <div class="depPic">${cover({...b,title:b.title||d.name,cover:picture},d.kind==='audio'?'audio':'book',d.kind||undefined)}</div>
     <div class="depInfo"><b>${esc(b.title||d.name)}</b><span>${esc([b.author,categoryName[d.kind],b.year].filter(Boolean).join(' · '))}</span>
       <small>${esc(d.name)} · ${bytes(d.bytes)}</small>
       <small class="depSource">${esc(status)}</small>
@@ -175,13 +176,16 @@ export function showDeposits({rights,maxBytes,drafts},{api,modal,refresh}){
       else if(f.name){
         d.duplicate=null;d.error='';d.checked=false;
         if(f.name==='edition'){selectEdition(d,Number(f.value));draw(d)}
-        else if(f.name==='picture'||f.name==='kind'){d[f.name]=f.value;draw(d)}
+        else if(f.name==='picture'||f.name==='kind'){
+          if(f.name==='kind')d.kindChosen=!!f.value;
+          d[f.name]=f.value;draw(d);
+        }
         else{
           d.book[f.name]=f.value;
           if(f.name==='isbn'&&d.picture&&f.value!==d.base.isbn){
             d.picture='';
             d.el.querySelector('[name=picture]').value='';
-            d.el.querySelector('.depPic').innerHTML=cover({...d.book,cover:''});
+            d.el.querySelector('.depPic').innerHTML=cover({...d.book,cover:''},d.kind==='audio'?'audio':'book',d.kind||undefined);
           }
           const cb=d.el.querySelector('[data-dep-select]');
           cb.checked=false;cb.disabled=!ready(d);

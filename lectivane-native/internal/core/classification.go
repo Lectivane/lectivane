@@ -47,7 +47,8 @@ func libraryAssetKind(rules, settings M, format string, row M, ext string) strin
 	} else if format == "book" {
 		book := decode(row["data"])
 		kind, _ = classify(book, M{"ext": ext}, settings, rules, "", "")
-		if fromShelf := str(book, "archiveShelf"); genreKind(str(book, "genre")) == "" && genreKind(str(book, "title")) == "" && among(fromShelf, "book", "manga", "bd", "review") {
+		evidence, _ := printEvidence(book)
+		if fromShelf := str(book, "archiveShelf"); evidence == "" && among(fromShelf, "book", "manga", "bd", "review") {
 			kind = fromShelf
 		}
 	}
@@ -131,18 +132,22 @@ func classify(book, opts, settings, rules M, declared, filename string) (string,
 	if !yes(settings["enabled"]) {
 		settings = nil
 	}
-	genre := genreKind(str(book, "genre"))
+	kind, reason := printEvidence(book)
 	label := first(str(opts, "releaseTitle"), str(opts, "title"), str(opts, "chosenLabel"), str(opts, "name"))
-	hint := genreKind(strings.Join([]string{str(book, "title"), label, filepath.Base(filename)}, " "))
+	hint := releaseKind(book, label)
+	fileHint := releaseKind(book, filepath.Base(filename))
+	if hint != "" && fileHint != "" && hint != fileHint {
+		return "review", "conflict"
+	}
+	hint = first(hint, fileHint)
 	source := genreKind(str(opts, "categoryHint"))
 	if hint == "" {
 		hint = source
 	}
-	kind, reason := genre, "genre"
 	if kind == "" {
 		kind, reason = hint, "label"
 	}
-	if genre != "" && hint != "" && genre != hint && hint != source {
+	if hint != "" && kind != hint && (hint != source || reason == "label") {
 		kind, reason = "review", "conflict"
 	}
 	ext := fileKind(opts, filename)

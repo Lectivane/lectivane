@@ -51,7 +51,7 @@ import { updateServicesForm } from './spaces.js';
 import { returnFromPlex } from './plex.js';
 import { communityView, hydrateCommunity, communityClick, finishPlexSetup, communitySubmit, changeServerProvider, accountPayload, directoryServer, setServerLabels } from './community.js';
 import { detailByline, localSummary, showSummary } from './summary.js';
-import { displayKind, transportFormat, matchesFormat, applyArchiveLabels, archiveEvidence } from './media.js';
+import { displayKind, transportFormat, matchesFormat, applyArchiveLabels, archiveEvidence, needsClassification } from './media.js';
 import { followChanges } from './live.js';
 import { libraryActions, mailPreference } from './book-delivery.js';
 import { sourceLayout, reviewFile } from './selection.js';
@@ -350,7 +350,7 @@ const favButton = (b, classes = '') =>
     dataId(b.id)
   );
 const unclassified = () => format==='review' || (route==='library' && state.library.some(({book})=>
-  book.archiveGroup && displayKind(book,'book',state.classification)==='review'));
+  book.archiveGroup && needsClassification(book,state.classification)));
 const formatSwitch = () => segments('format', { all: tr('Tous'), book: tr('Livres'), audio: tr('Livres audio'),
   manga:tr('Mangas'), bd:tr('BD'), ...(unclassified()?{review:tr('À classer')}:{}) }, format, formatIcon);
 function shell() {
@@ -399,7 +399,7 @@ function card(b, chosen = fmt(b), meta = '') {
     : '<span aria-hidden="true" class="soundWave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>';
   return `<article class="card${badge ? ' marked' : ''}${audio ? ' audioCard' : ''}">
     <button class="cardFace" data-action="detail" ${dataId(b.id)} data-format="${chosen}" title="${esc(view.title)} · ${medium}">
-      <span class="jacket">${cover(view, chosen)}<span class="medium" role="img" aria-label="${esc(duration ? tr('Livre audio · ') + duration : medium)}">${icon(formatIcon[kind], 16)}${audio ? audioInfo : ''}</span>
+      <span class="jacket">${cover(view, chosen, kind)}<span class="medium" role="img" aria-label="${esc(duration ? tr('Livre audio · ') + duration : medium)}">${icon(formatIcon[kind], 16)}${audio ? audioInfo : ''}</span>
       ${badge}</span>
       <strong>${esc(view.title)}</strong><small>${esc(view.author)}</small>${meta}
     </button>${favButton(b, 'saveCard')}
@@ -1138,7 +1138,7 @@ function details(b, f) {
   ];
   openDialog(
     detailHeading(f, edition, state.classification, medium(f)),
-    `<div class="bookInfo"><div class="detailCover">${cover(view, f)}${presence(b, f, true)}</div><div>${detailByline(b,have)}<h2>${esc(view.title)}</h2><p>${esc(view.author)}</p>
+    `<div class="bookInfo"><div class="detailCover">${cover(view, f, medium(f))}${presence(b, f, true)}</div><div>${detailByline(b,have)}<h2>${esc(view.title)}</h2><p>${esc(view.author)}</p>
     ${button('author', tr('Autres titres de l’auteur'), 'Search', 'link', dataId(b.id))}
     <dl>${meta
       .filter((x) => x[1])
@@ -2558,7 +2558,7 @@ async function click(el) {
           const summary=modal.querySelector('.removeSummary');
           if (!summary) return;
           const request=task(id);
-          if(request) summary.querySelector('.thumb').innerHTML=cover(request.book,request.format);
+          if(request) summary.querySelector('.thumb').innerHTML=cover(request.book,request.format,request.category||undefined);
           const time=summary.querySelector('time');
           time.textContent=date(Number(time.dataset.created));
         },
@@ -3190,6 +3190,19 @@ modal.addEventListener('change', (e) => {
   if(input.form?.dataset.form==='classification') updateRouting(input.form);
   if(input.name==='source' && $('#manualSource')) manualSource(input.value);
 });
+// Keep portrait artwork edge to edge, including the publisher's printed spine.
+// Preserve the original ratio for outliers such as square covers and spreads.
+document.addEventListener('load', ({target:img})=>{
+  if(!img.matches?.('[data-binding] .cover img') || !img.naturalHeight)return;
+  if(img.closest('[data-binding]').dataset.binding==='audio')return;
+  const ratio=img.naturalWidth/img.naturalHeight;
+  const unusual=ratio<.57 || ratio>.78;
+  img.classList.toggle('unusualAspect',unusual);
+  if(img.closest('.jacketArt'))return;
+  if(unusual && img.currentSrc.startsWith(location.origin+'/')){
+    img.parentElement.style.setProperty('--jacket','url('+JSON.stringify(img.currentSrc)+')');
+  }else img.parentElement.style.removeProperty('--jacket');
+},true);
 document.addEventListener(
   'error',
   (e) => {

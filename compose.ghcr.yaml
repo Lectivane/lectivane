@@ -1,9 +1,14 @@
 name: lectivane-native
 services:
   lectivane:
-    image: &lectivane_image ghcr.io/lectivane/lectivane:1.7.1-go.1
+    image: &lectivane_image ghcr.io/lectivane/lectivane:1.8.0-go.1
     init: true
     stop_grace_period: 25s
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
     restart: unless-stopped
     # Accès local par défaut. Pour le réseau, utilisez l’IP du NAS après la création du premier compte.
     ports:
@@ -12,6 +17,9 @@ services:
       # Langue de l’interface et heure du serveur
       TZ: "${TZ:-Europe/Paris}"
       LECTIVANE_DEFAULT_LANGUAGE: "${LECTIVANE_DEFAULT_LANGUAGE:-fr}"
+      LECTIVANE_LOG_LEVEL: "${LECTIVANE_LOG_LEVEL:-info}"
+      LECTIVANE_LOG_FILE: "${LECTIVANE_LOG_FILE:-false}"
+      LECTIVANE_COLOR: "${LECTIVANE_COLOR:-auto}"
       # Instance neuve sans réglage de base, choix guidé. Une URL suffit pour PostgreSQL.
       LECTIVANE_DATABASE_ENGINE: "${LECTIVANE_DATABASE_ENGINE:-}"
       LECTIVANE_DATABASE_URL: "${LECTIVANE_DATABASE_URL:-}"
@@ -22,7 +30,7 @@ services:
       LECTIVANE_COVER_CACHE_MAX_MB: "${LECTIVANE_COVER_CACHE_MAX_MB:-256}"
       LECTIVANE_MAIL_MAX_MB: "${LECTIVANE_MAIL_MAX_MB:-20}"
       LECTIVANE_PUBLIC_URL: "${LECTIVANE_PUBLIC_URL:-}"
-      LECTIVANE_SOURCE_URL: "${LECTIVANE_SOURCE_URL:-https://github.com/Lectivane/lectivane/archive/refs/tags/v1.7.1-go.1.zip}"
+      LECTIVANE_SOURCE_URL: "${LECTIVANE_SOURCE_URL:-https://github.com/Lectivane/lectivane/archive/refs/tags/v1.8.0-go.1.zip}"
       # Comptes et accès
       LECTIVANE_OWNER: "${LECTIVANE_OWNER:-}"
       LECTIVANE_OWNER_PASSWORD_FILE: "${LECTIVANE_OWNER_PASSWORD_FILE:-}"
@@ -43,6 +51,8 @@ services:
       KAVITA_DROP_DIR: /imports/kavita
       KOMGA_DROP_DIR: /imports/komga
     volumes:
+      # Facultatif avec LECTIVANE_LOG_FILE=true et un dossier privé accessible à 1000:1000.
+      # - "/srv/lectivane/logs:/logs"
       # Pour un NAS, des chemins absolus peuvent remplacer les volumes nommés.
       - "${CONFIG_VOLUME:-config}:/config"
       - "${DATA_VOLUME:-data}:/data"

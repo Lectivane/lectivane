@@ -97,7 +97,7 @@ func problem(w http.ResponseWriter, err error) {
 	}
 	var f fail
 	if !errors.As(err, &f) {
-		slog.Error("Erreur interne", "nature", errorKind(err))
+		slog.Error("Internal error", "type", errorKind(err))
 		f = fail{500, "Erreur du serveur Lectivane."}
 	}
 	send(w, f.code, map[string]string{"error": f.msg})
@@ -142,7 +142,7 @@ func security(next http.Handler) http.Handler {
 func (a *App) routes(assets fs.FS) http.Handler {
 	cfg := a.cfg
 	router := chi.NewRouter()
-	router.Use(middleware.RequestID, middleware.Recoverer, security)
+	router.Use(middleware.RequestID, logHTTP, security)
 	router.HandleFunc("/kobo/{token}/*", a.koboDevice)
 	router.Post("/mcp", a.mcp)
 	router.Get("/mcp", func(w http.ResponseWriter, _ *http.Request) {

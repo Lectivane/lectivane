@@ -18,22 +18,15 @@ const (
 )
 
 func torrentProfile(book, row M, format string) string {
-	if format == "audio" {
-		return "audio"
-	}
-	if kind := str(book, "illustratedKind"); among(kind, "manga", "bd") {
+	kind := mediaProfile(book, format)
+	if kind != "book" && kind != "review" {
 		return kind
 	}
-	if yes(book["mangaSeries"]) || genreKind(str(book, "genre")) == "manga" || genreKind(str(book, "title")) == "manga" ||
-		first(str(book, "archiveLabel"), str(book, "archiveShelf"), str(book, "archiveMatch")) == "manga" {
-		return "manga"
-	}
-	if yes(book["illustratedRequest"]) || illustratedBook(book) {
-		return "bd"
-	}
+	// A search with no catalogue card must still list CBZ/CBR results.
+	// This is only a format preference for the hit, never a book label.
 	if str(book, "title") == "" && illustratedRelease(row) {
-		if genreKind(str(row, "categoryHint")) == "manga" || genreKind(str(row, "title")) == "manga" {
-			return "manga"
+		if k := first(genreKind(str(row, "categoryHint")), titleKind(str(row, "title"))); k != "" {
+			return k
 		}
 		return "bd"
 	}

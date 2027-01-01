@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1120" viewBox="0 0 1440 1120" xml:lang="es" role="img" aria-labelledby="name desc" font-family="Arial, Helvetica, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1480" viewBox="0 0 1440 1480" xml:lang="es" role="img" aria-labelledby="name desc" font-family="Arial, Helvetica, sans-serif">
 <title id="name">Lectivane · Arquitectura y conexiones</title>
-<desc id="desc">La biblioteca integrada funciona de forma autónoma. Diez fuentes opcionales pueden ampliar su catálogo. Lectivane comprueba los permisos, el formato y los duplicados antes de enviar una copia a uno de los siete destinos compatibles. En una instalación nueva puedes elegir SQLite por defecto o un servidor externo PostgreSQL 16+. Ambas opciones usan /config, /data y /downloads.</desc>
+<desc id="desc">La biblioteca integrada funciona de forma autónoma. Diez fuentes opcionales pueden ampliar su catálogo. Lectivane comprueba los permisos, el formato y los duplicados antes de enviar una copia a uno de los siete destinos compatibles. En una instalación nueva puedes elegir SQLite por defecto o un servidor externo PostgreSQL 16+. Ambas opciones usan /config, /data y /downloads. Puedes copiar un EPUB de Calibre-Web a Kavita sin perder el original. Para un torrent, Prowlarr o Jackett encuentra el archivo, qBittorrent o Transmission lo descarga y Lectivane lo verifica antes de copiarlo a las bibliotecas elegidas.</desc>
 <defs>
 <marker id="sync" viewBox="0 0 10 10" markerWidth="4" markerHeight="4" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#007e76"/></marker>
 <marker id="file" viewBox="0 0 10 10" markerWidth="4" markerHeight="4" refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#c24b29"/></marker>
@@ -19,7 +19,7 @@
   <path fill="#f49659" d="M10 1c6.3 1 11.6 4.5 14.1 9.2L21 13a34 34 0 0 0-11-7Z"/>
   <path fill="#f17b43" d="M26.6 8.4 23.5 5A20 20 0 0 1 32 1v5Z"/></g>
 </defs>
-<rect x="0" y="0" width="1440" height="1120" rx="0" fill="#f8f8f5" stroke="none" stroke-width="1.5"/>
+<rect x="0" y="0" width="1440" height="1480" rx="0" fill="#f8f8f5" stroke="none" stroke-width="1.5"/>
 <use href="#lectivane" transform="translate(39 57) scale(1.35)"/>
 <text x="108" y="80" font-size="32" font-weight="700" fill="#192e38" text-anchor="start">Lectivane</text>
 <text x="108" y="114" font-size="22" font-weight="500" fill="#465f69" text-anchor="start">Arquitectura y conexiones</text>
@@ -62,6 +62,7 @@
 <text x="966" y="318" font-size="19" font-weight="600" fill="#007e76" text-anchor="middle">Catálogo</text>
 <path d="M930 551l92 0" stroke="#c24b29" stroke-width="3.5" fill="none" marker-end="url(#file)"/>
 <text x="976" y="533" font-size="19" font-weight="600" fill="#c24b29" text-anchor="middle">Copia</text>
+<g id="library-copy">
 <rect x="30" y="931" width="1380" height="151" rx="24" fill="#fff0e8" stroke="none" stroke-width="1.5"/>
 <text x="64" y="995" font-size="23" font-weight="700" fill="#c24b29" text-anchor="start">Ejemplo</text>
 <text x="64" y="1032" font-size="24" font-weight="700" fill="#192e38" text-anchor="start">EPUB</text>
@@ -76,4 +77,57 @@
 <use href="#kavita" transform="translate(1097 982) scale(1.15)"/>
 <text x="1161" y="1000" font-size="25" font-weight="700" fill="#192e38" text-anchor="start">Kavita</text>
 <text x="1161" y="1033" font-size="21" font-weight="500" fill="#465f69" text-anchor="start">Copia enviada</text>
+</g>
+<g id="downloads" transform="translate(30 1112)">
+<rect width="1380" height="336" rx="24" fill="#ffffff" stroke="#dbe2df" stroke-width="1.5"/>
+<text x="31" y="46" font-size="29" font-weight="700" text-anchor="start" fill="#192e38">Descargar un EPUB</text>
+<g fill="none" stroke="#007e76" stroke-linecap="round" stroke-linejoin="round" stroke-width="3">
+<path d="M187 145h40M452 145h40M815 145h40"/>
+<path d="M217 135l10 10-10 10M482 135l10 10-10 10M845 135l10 10-10 10"/>
+</g>
+<g id="torrent">
+<text x="109" y="92" font-size="20" font-weight="700" text-anchor="middle" fill="#00756e">Fuente</text>
+<rect x="30" y="109" width="157" height="72" rx="15" fill="#e1f6f1" stroke="#00877c" stroke-width="2"/>
+<path d="M62 129v22m-9-9 9 9 9-9m-22 8v9h26v-9" fill="none" stroke="#00756e" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+<text x="87" y="153" font-size="24" font-weight="700" text-anchor="start" fill="#0a514f">Torrent</text>
+<text x="343" y="92" font-size="20" font-weight="700" text-anchor="middle" fill="#00756e">Búsqueda</text>
+<rect x="235" y="109" width="217" height="72" rx="15" fill="#e1f6f1" stroke="#00877c" stroke-width="2"/>
+<text x="343" y="153" font-size="21" font-weight="700" text-anchor="middle" fill="#192e38">Prowlarr o Jackett</text>
+<text x="657" y="92" font-size="20" font-weight="700" text-anchor="middle" fill="#00756e">Descarga</text>
+<rect x="500" y="109" width="315" height="72" rx="15" fill="#e1f6f1" stroke="#00877c" stroke-width="2"/>
+<text x="657" y="153" font-size="21" font-weight="700" text-anchor="middle" fill="#192e38">qBittorrent o Transmission</text>
+</g>
+<rect x="863" y="77" width="222" height="136" rx="23" fill="#112d3b"/>
+<use href="#lectivane" transform="translate(956 90) scale(.9)"/>
+<text x="974" y="156" font-family="Georgia,serif" font-size="29" font-weight="700" fill="white" text-anchor="middle">Lectivane</text>
+<text x="974" y="189" font-size="20" font-weight="500" text-anchor="middle" fill="#c7e5ea">Archivo verificado</text>
+<g fill="none" stroke="#c24b29" stroke-width="3.5" stroke-linecap="round" marker-end="url(#file)">
+<path d="M1087 145C1106 145 1114 86 1148 86"/>
+<path d="M1087 145H1148"/>
+<path d="M1087 145C1106 145 1114 204 1148 204"/>
+</g>
+<text x="1252" y="40" font-size="21" font-weight="700" text-anchor="middle" fill="#ad3d1c">Copias opcionales</text>
+<g transform="translate(1154 62)">
+<rect width="196" height="48" rx="12" fill="#fff0e8" stroke="#e98766" stroke-width="1.5"/>
+<use href="#calibre" transform="translate(12 9) scale(.75)"/>
+<text x="51" y="32" font-size="21" font-weight="700" text-anchor="start" fill="#192e38">Calibre-Web</text>
+</g>
+<g transform="translate(1154 121)">
+<rect width="196" height="48" rx="12" fill="#fff0e8" stroke="#e98766" stroke-width="1.5"/>
+<use href="#grimmory" transform="translate(12 9) scale(.75)"/>
+<text x="51" y="32" font-size="21" font-weight="700" text-anchor="start" fill="#192e38">Grimmory</text>
+</g>
+<g transform="translate(1154 180)">
+<rect width="196" height="48" rx="12" fill="#fff0e8" stroke="#e98766" stroke-width="1.5"/>
+<use href="#kavita" transform="translate(12 9) scale(.75)"/>
+<text x="51" y="32" font-size="21" font-weight="700" text-anchor="start" fill="#192e38">Kavita</text>
+</g>
+<path d="M30 251H1350" fill="none" stroke="#dbe2df" stroke-width="1.5"/>
+<text x="32" y="302" font-size="22" font-weight="700" text-anchor="start" fill="#34515d">Otras fuentes</text>
+<circle cx="330" cy="295" r="5" fill="#00877c"/><text x="346" y="302" font-size="22" font-weight="500" text-anchor="start" fill="#315568">Usenet</text>
+<circle cx="549" cy="295" r="5" fill="#00877c"/><text x="565" y="302" font-size="22" font-weight="500" text-anchor="start" fill="#315568">Gutenberg</text>
+<circle cx="768" cy="295" r="5" fill="#00877c"/><text x="784" y="302" font-size="22" font-weight="500" text-anchor="start" fill="#315568">LibriVox</text>
+<circle cx="987" cy="295" r="5" fill="#00877c"/><text x="1003" y="302" font-size="22" font-weight="500" text-anchor="start" fill="#315568">Soulseek</text>
+<circle cx="1206" cy="295" r="5" fill="#00877c"/><text x="1222" y="302" font-size="22" font-weight="500" text-anchor="start" fill="#315568">Webshare.cz</text>
+</g>
 </svg>

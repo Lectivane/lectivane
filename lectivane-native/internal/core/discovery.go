@@ -274,7 +274,7 @@ func (a *App) discover(ctx context.Context, u user, lang string, favorites []M, 
 				item["format"] = b["preferred"]
 				category := first(str(b, "requestedCategory"), str(b, "preferred"))
 				if category == "book" {
-					category = first(genreKind(str(b, "genre")), category)
+					category = mediaProfile(b, "book")
 				}
 				item["category"] = category
 				formats = []string{category}

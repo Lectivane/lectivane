@@ -10,12 +10,14 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log"
 	"log/slog"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"syscall"
 	"time"
 
@@ -28,7 +30,7 @@ import (
 //go:embed public/*.html public/*.js public/*.css public/assets/logos public/assets/reader public/assets/*.svg public/assets/*.woff2 public/assets/*.txt public/assets/*.webp
 var web embed.FS
 
-const version = "1.7.1-go.1"
+const version = "1.8.0-go.1"
 
 // Set at link time in the official image. No runtime switch disables the mount check.
 var container string
@@ -64,7 +66,21 @@ func checkHealth(ctx context.Context, port string) error {
 	return nil
 }
 
-func run(ctx context.Context, args []string) error {
+func startupColor(terminal bool) bool {
+	if os.Getenv("NO_COLOR") != "" {
+		return false
+	}
+	switch os.Getenv("LECTIVANE_COLOR") {
+	case "always":
+		return true
+	case "", "auto":
+		return terminal && os.Getenv("TERM") != "dumb" && (runtime.GOOS != "windows" || os.Getenv("WT_SESSION") != "" || os.Getenv("TERM") != "")
+	default:
+		return false
+	}
+}
+
+func run(ctx context.Context, args []string) (result error) {
 	flags := flag.NewFlagSet("lectivane", flag.ContinueOnError)
 	relay := flags.Bool("assistant", false, "Exécuter le relais MCP optionnel, sans ouvrir la base")
 	migrate := flags.String("migrate-from", "", "Copier une base Lectivane existante et quitter")
@@ -78,6 +94,35 @@ func run(ctx context.Context, args []string) error {
 	port := env("PORT", "8792")
 	if *health {
 		return checkHealth(ctx, port)
+	}
+	if *migrate == "" {
+		dir := ""
+		switch os.Getenv("LECTIVANE_LOG_FILE") {
+		case "", "false":
+		case "true":
+			dir = "logs"
+			if container == "docker" {
+				dir = "/logs"
+			}
+		default:
+			return errors.New("LECTIVANE_LOG_FILE must be true or false")
+		}
+		logger, closeLog, err := core.OpenServerLog(os.Stderr, os.Getenv("LECTIVANE_LOG_LEVEL"), dir)
+		if err != nil {
+			return err
+		}
+		previous := slog.Default()
+		slog.SetDefault(logger)
+		defer func() {
+			if result != nil {
+				logger.Error("Server stopped with an error", "type", fmt.Sprintf("%T", result))
+			} else {
+				logger.Info("Server stopped")
+			}
+			slog.SetDefault(previous)
+			closeLog()
+		}()
+		logger.Info("Starting Lectivane", "version", version)
 	}
 	ui, err := fs.Sub(web, "public")
 	if err != nil {
@@ -135,10 +180,17 @@ func run(ctx context.Context, args []string) error {
 		return err
 	}
 	defer app.Close()
-	server := &http.Server{Handler: app, ReadHeaderTimeout: 6 * time.Second, ReadTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32768}
+	server := &http.Server{Handler: app, ErrorLog: log.New(core.HTTPErrorLog{}, "", 0), ReadHeaderTimeout: 6 * time.Second, ReadTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32768}
+	info, err := os.Stdout.Stat()
+	terminal := err == nil && info.Mode()&os.ModeCharDevice != 0
+	addr := listener.Addr().(*net.TCPAddr)
+	message := app.StartupMessage(addr, terminal, startupColor(terminal))
 	done := make(chan error, 1)
 	go func() { done <- server.Serve(listener) }()
-	fmt.Printf("Lectivane %s · http://%s\n", version, listener.Addr())
+	if slog.Default().Enabled(ctx, slog.LevelInfo) || !terminal && container != "docker" {
+		fmt.Print(message)
+	}
+	slog.Info("Server listening", "port", addr.Port)
 	select {
 	case <-ctx.Done():
 	case err := <-done:

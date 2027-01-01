@@ -8,7 +8,7 @@ Le serveur Docker 1.7 exige un volume de configuration privé. Commencez par la 
 
 Enregistrez le [Compose de la dernière version stable](https://github.com/Lectivane/lectivane/releases/latest/download/compose.ghcr.yaml) sous le nom `compose.yaml` dans un dossier vide. Gardez le port sur la boucle locale. Exécutez `docker compose pull` puis `docker compose up -d --wait`. Compose crée les volumes automatiquement. Pour suivre le [guide illustré](https://lectivane.org/fr/documentation.html#installer), vous pouvez laisser les variables de base de données vides et démarrer sans fichier `.env`.
 
-1. Ouvrez [Lectivane](http://localhost:8792/) sur l’hôte ou utilisez votre adresse HTTPS.
+1. Ouvrez [Lectivane](http://localhost:8792/) sur l’hôte ou utilisez votre adresse HTTPS. Depuis la version 1.8, l’IP privée et le port HTTP publié conviennent aussi sur un réseau de confiance.
 2. Sur le serveur, exécutez `docker compose exec lectivane cat /config/setup-code`. Si vous avez défini `SETUP_TOKEN`, utilisez sa valeur. Gardez le code confidentiel pour la création du premier administrateur.
 3. Conservez **SQLite** pour un stockage intégré ou choisissez **PostgreSQL** pour connecter votre serveur externe. Dans ce cas, renseignez la connexion et vérifiez-la avant de confirmer l’installation.
 
@@ -19,7 +19,122 @@ Enregistrez le [Compose de la dernière version stable](https://github.com/Lecti
 | PostgreSQL direct | Une seule variable d’URL suffit. `LECTIVANE_DATABASE_ENGINE=postgresql` est facultatif et bloque un démarrage sans connexion. |
 | Reprise | Réutiliser la configuration et les données de la même instance. Une connexion fournie par Docker doit rester fournie par Docker. Aucun remplacement silencieux d’une connexion saisie dans l’assistant. |
 
-L’assistant exige HTTPS ou localhost pour la saisie et vérifie le certificat du serveur PostgreSQL. Il attend un nom d’hôte, un port, une base déjà créée et un compte dédié. Les noms de compte et de base simples acceptent les lettres latines sans accents, les chiffres, les points, le tiret et le tiret bas. Pour une autorité de certification privée, des noms complexes ou une rotation gérée par votre infrastructure, utilisez la configuration directe par fichier. Le formulaire ne modifie jamais le `.env` de l’hôte. Après installation, il n’est plus disponible.
+La connexion du navigateur à Lectivane et celle de Lectivane à PostgreSQL sont distinctes. Même si vous ouvrez le formulaire en HTTP local, Lectivane vérifie le certificat TLS du serveur PostgreSQL. Il attend un nom d’hôte, un port, une base déjà créée et un compte dédié. Les noms de compte et de base simples acceptent les lettres latines sans accents, les chiffres, les points, le tiret et le tiret bas. Pour une autorité de certification privée, des noms complexes ou une rotation gérée par votre infrastructure, utilisez la configuration directe par fichier. Le formulaire ne modifie jamais le `.env` de l’hôte. Après installation, il n’est plus disponible.
+
+### Dossiers Docker sur un NAS
+
+Avec les volumes nommés du Compose officiel, Docker prépare les trois volumes. Passez directement à l’assistant. Ce qui suit concerne les **dossiers de l’hôte** montés dans le conteneur, par exemple sur Unraid. Le même réglage s’applique à SQLite et à PostgreSQL.
+
+| Montage | Contenu | Droits sur le dossier de l’hôte |
+| --- | --- | --- |
+| `/config` | Choix de la base, code privé et configuration | Propriétaire UID **1000**, mode **0700** obligatoire. Seul le propriétaire peut lister, modifier et traverser ce dossier. |
+| `/data` | Clé privée, données de l’instance et base SQLite éventuelle | Lecture, écriture et traversée pour l’UID 1000. Gardez-le privé, y compris avec PostgreSQL. |
+| `/downloads` | Livres et fichiers téléchargés | Mêmes accès pour Lectivane. Si un autre logiciel les utilise, préservez également ses droits. |
+
+L’image tourne sous `1000:1000` (utilisateur et groupe du processus). Il est inutile de créer un compte Lectivane sur le NAS. Un montage masque le dossier de l’image. Si Docker a créé le répertoire hôte en tant que root, Lectivane ne peut pas s’en attribuer la propriété. Gardez trois dossiers persistants et distincts, accessibles en écriture même avec `read_only: true`. Réservez `:ro` aux entrées en lecture seule. [Fonctionnement des montages Docker](https://docs.docker.com/engine/storage/bind-mounts/#bind-mounting-over-existing-data).
+
+#### Installation neuve sur Unraid
+
+Dans le terminal Bash du NAS, en administrateur, adaptez le chemin avant toute commande. Exécutez ceci **avant le premier démarrage**, uniquement pour trois dossiers neufs et privés. Le mode privé est ici un choix pour `data` et `downloads`.
+
+```bash
+install -d -o 1000 -g 1000 -m 0700 /mnt/user/appdata/lectivane/{config,data,downloads}
+```
+
+Avec un Compose personnalisé, définissez `LECTIVANE_DIR=/mnt/user/appdata/lectivane` dans le `.env` et ajoutez au service les trois sous-dossiers.
+
+```yaml
+    volumes:
+      - "${LECTIVANE_DIR:?Dossier manquant}/config:/config"
+      - "${LECTIVANE_DIR:?Dossier manquant}/data:/data"
+      - "${LECTIVANE_DIR:?Dossier manquant}/downloads:/downloads"
+```
+
+Avec le Compose officiel, indiquez plutôt les chemins complets dans `CONFIG_VOLUME`, `DATA_VOLUME` et `DOWNLOADS_VOLUME`. Ce modèle ne lit pas `LECTIVANE_DIR`. Changer de chemin ne déplace aucune donnée.
+
+#### Corriger « volume privé /config requis »
+
+Ces exemples utilisent un conteneur nommé `lectivane`. Si le nom diffère, identifiez-le avec `docker compose ps -a` et remplacez-le dans les commandes Docker. Comparez les chemins réellement montés aux dossiers attendus. Un affichage `1000:1000 700` correspond au mode `0700`.
+
+```bash
+docker inspect lectivane --format '{{range .Mounts}}{{println .Source "->" .Destination}}{{end}}'
+stat -c '%u:%g %a %n' /mnt/user/appdata/lectivane/{config,data,downloads}
+```
+
+Si le montage est incorrect, rectifiez le Compose. Si le chemin de `/config` correspond exactement au dossier dédié ci-dessous, sans lien symbolique, sauvegardez d’abord l’installation existante puis corrigez uniquement ce dossier.
+
+```bash
+docker stop lectivane &&
+chown 1000:1000 /mnt/user/appdata/lectivane/config &&
+chmod 0700 /mnt/user/appdata/lectivane/config &&
+docker start lectivane
+```
+
+Vérifiez avec `docker logs --since 30s lectivane`. Gardez les journaux privés. Ne changez pas les droits de toute l’arborescence. Évitez `-R` et `777`. Si le propriétaire et les permissions sont déjà corrects, vérifiez le montage persistant et les droits d’écriture. Ne supprimez aucun fichier pour relancer l’assistant.
+
+#### Port 8792 déjà utilisé
+
+En cas de `port is already allocated`, vérifiez les ports publiés à gauche de la flèche et les services du NAS. Si une autre instance utilise vos dossiers, identifiez-la avant toute nouvelle installation. Deux instances ne doivent jamais partager les mêmes données.
+
+```bash
+docker ps --format 'table {{.Names}}\t{{.Ports}}'
+ss -ltnp | grep -E ':(8792|8793)[[:space:]]'
+```
+
+Si le port **8793** est libre, adaptez le port de l’hôte dans le `.env` du modèle Unraid (`LECTIVANE_PORT=8793`) ou du Compose officiel (`LECTIVANE_NATIVE_PORT=8793`). Pour un port écrit en dur, remplacez `8792:8792` par `8793:8792` en conservant l’adresse d’écoute. Le port interne reste 8792. Exécutez les commandes suivantes à côté de `compose.yaml` et adaptez la cible du proxy HTTPS.
+
+```bash
+docker compose config --quiet &&
+docker compose up -d --wait &&
+docker compose port lectivane 8792
+```
+
+#### Code de première installation
+
+Avec l’assistant, omettez `SETUP_TOKEN` et les variables de base de données. Le code est généré dans le volume privé. Une fois le conteneur démarré, lisez-le dans le terminal du NAS.
+
+```bash
+docker exec lectivane cat /config/setup-code
+```
+
+Utilisez le même code pour valider la base et créer le premier administrateur. Gardez-le secret. En déploiement direct sans assistant, prévoyez un code privé avant toute ouverture réseau ou préconfigurez le premier compte.
+
+### Accès à l’assistant sur le réseau local
+
+Jusqu’à l’image `1.7.1-go.1` incluse, ouvrez le domaine HTTPS ou utilisez localhost. À partir de la version 1.8, laissez `COOKIE_SECURE=false` et ouvrez `http://IP_PRIVÉE:PORT_PUBLIÉ` depuis le réseau local de confiance. Indiquez l’IP privée du NAS ou un nom en `.local`, `.lan` ou `.home.arpa`. La connexion doit venir d’une adresse privée ou de la boucle locale. L’origine du navigateur doit correspondre au nom et au port. Aucune option à cocher.
+
+Le code et les mots de passe passent en clair sur ce trajet HTTP. Utilisez HTTPS sur un réseau partagé ou à distance. Le port du conteneur parle HTTP. Pour utiliser HTTPS, ouvrez l’adresse du proxy avec son certificat. Si `COOKIE_SECURE=true`, utilisez le domaine HTTPS dès le départ.
+
+### HTTPS derrière un proxy inverse
+
+Le navigateur ouvre par exemple `https://livres.example.org`. Le DNS pointe vers le proxy. Ce dernier porte le certificat et peut joindre Lectivane sur `http://192.168.1.2:8793` si ce trajet reste privé et contrôlé. Si les deux conteneurs partagent un réseau Docker, le proxy peut utiliser `http://lectivane:8792` sur ce réseau. Limitez l’accès direct au port HTTP. Le proxy doit préserver le nom de domaine et le port public éventuel dans `Host` ainsi que l’en-tête `Origin` du navigateur. Laissez passer le flux `/api/events` sans mise en tampon.
+
+Avec le Compose officiel ou le modèle Unraid guidé, ajoutez ces deux lignes au `.env` après avoir configuré le proxy. Remplacez le domaine par celui du navigateur.
+
+```dotenv
+LECTIVANE_PUBLIC_URL=https://livres.example.org
+COOKIE_SECURE=true
+```
+
+L’adresse doit correspondre à l’origine HTTPS, sans sous-dossier ni paramètres. Indiquez le port uniquement si le navigateur utilise un port HTTPS différent de 443. Elle sert aux clés d’accès, à Kobo et aux liens par courriel. Lectivane ne la déduit pas des en-têtes du proxy. Le réglage `COOKIE_SECURE=true` réserve les cookies à HTTPS. Utilisez ensuite le domaine plutôt que l’IP en HTTP. Aucune entrée dans `WEB_HOSTS` n’est nécessaire pour le domaine de Lectivane.
+
+Si vous utilisez votre propre Compose, ajoutez également ces deux variables sous `environment` du service. Le fichier `.env` sert à la substitution.
+
+```yaml
+    environment:
+      LECTIVANE_PUBLIC_URL: "${LECTIVANE_PUBLIC_URL:-}"
+      COOKIE_SECURE: "${COOKIE_SECURE:-false}"
+```
+
+Depuis le dossier du fichier `compose.yaml`, appliquez les changements et vérifiez le point de santé du domaine.
+
+```bash
+docker compose config --quiet &&
+docker compose up -d --wait &&
+curl -fsS https://livres.example.org/health
+```
+
+Une réponse avec `"ok":true` et `"databaseReady":false` est normale tant que l’assistant attend le choix de la base. Vérifiez ensuite que la connexion se maintient sur le domaine HTTPS.
 
 ### Volumes et mise à jour
 

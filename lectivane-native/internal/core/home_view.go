@@ -7,7 +7,15 @@ import (
 // The built-in catalogue is immutable for the life of the binary. The
 // discovery selection is personalized and must be versioned separately
 // from the inventory. No reader data is retained on the server here.
-var catalogueRevision = sync.OnceValue(func() string { return digest(encoded(defs.Catalogue)) })
+var publicCatalogue = sync.OnceValue(func() []M {
+	books := make([]M, len(defs.Catalogue))
+	for i, b := range defs.Catalogue {
+		books[i] = visible(b)
+	}
+	return books
+})
+
+var catalogueRevision = sync.OnceValue(func() string { return digest(encoded(publicCatalogue())) })
 var feedTitles = map[string]string{"hcTrending": "Tendances", "hcRated": "Notes", "hcNew": "Nouveautés", "hcAudio": "Audio", "trending": "Tendances", "rated": "Notes", "sales": "Ventes", "audio": "Audio", "illustrated": "BD et mangas", "mdTop": "Mangas suivis", "jkTop": "Mangas populaires", "alTop": "Mangas en tendance"}
 
 func addHomeView(root M, u user, lang, known string) {

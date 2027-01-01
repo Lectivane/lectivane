@@ -27,7 +27,7 @@ export function paintTasks(box, requests) {
   for(const node of box.querySelectorAll('[data-task]')) covers.set(Number(node.dataset.task),node.querySelector('.thumb'));
   for(const r of requests) {
     const slot=covers.get(r.id);
-    if(slot) slot.innerHTML=cover(r.book,r.format);
+    if(slot) slot.innerHTML=cover(r.book,r.format,r.category||undefined);
   }
   paintMeasurements(box);
 }
