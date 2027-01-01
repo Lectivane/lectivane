@@ -19,13 +19,14 @@ fieldset{padding:0;margin:20px 0;border:none;min-width:0}
 legend{position:absolute;clip-path:inset(100%)}
 label{display:block;font-weight:650;font-size:14px}
 input,button{font:inherit;min-width:0}
-input:not([type=radio]),button{background:white;color:inherit;width:100%;margin:6px 0 12px;padding:12px;border:1px solid #cfcfcd;border-radius:9px;font-weight:400}
+input:not([type=radio],[type=checkbox]),button{background:white;color:inherit;width:100%;margin:6px 0 12px;padding:12px;border:1px solid #cfcfcd;border-radius:9px;font-weight:400}
 input:focus-visible,button:focus-visible{outline:3px solid #375db7;outline-offset:3px}
 .choice{cursor:pointer;display:flex;align-items:baseline;gap:11px;padding:15px;border:1px solid #dedbd6;border-radius:12px}
 .choice+.choice{margin-top:10px}
 .choice:has(:checked){background:#fff3ec;border-color:#ee7248}
 .choice span{flex:1}
-input[type=radio]{flex:none;accent-color:#c44214;align-self:start;width:17px;height:17px;margin:2px 0}
+input[type=radio],input[type=checkbox]{flex:none;accent-color:#c44214;align-self:start;width:17px;height:17px;margin:2px 0}
+.tls{display:flex;gap:9px;cursor:pointer;padding:4px 0}
 strong{font-size:16px}
 small{display:block;font-weight:400;margin-top:3px}
 b{display:inline-flex;align-items:center;gap:4px;background:#ffe4d1;color:#87360a;font-size:12px;padding:2px 8px;border-radius:20px;vertical-align:1px;margin-left:4px}
@@ -37,7 +38,7 @@ button:hover{background:#aa3410}button:disabled{opacity:.55;cursor:wait}
 #notice{margin-top:12px;padding:10px 12px;border-radius:9px;color:#803714;background:#fff3ec}
 footer{color:#606979;font-size:13px;text-align:center;margin-top:18px}
 #pg{margin:14px 0 24px}
-@media(max-width:430px){.choice{padding:12px}.row{grid-template-columns:minmax(0,1fr) 72px}input:not([type=radio]){font-size:16px;padding:10px}b{margin:4px 0}}
+@media(max-width:430px){.choice{padding:12px}.row{grid-template-columns:minmax(0,1fr) 72px}input:not([type=radio],[type=checkbox]){font-size:16px;padding:10px}b{margin:4px 0}}
 </style>
 </head>
 <body>
@@ -54,12 +55,13 @@ footer{color:#606979;font-size:13px;text-align:center;margin-top:18px}
 </fieldset>
 <fieldset id="pg" disabled hidden>
 <legend>PostgreSQL</legend>
-<div class="row"><label>{{tr .Lang "Hôte PostgreSQL"}}<input name="host" placeholder="postgres.example.org" maxlength="253" required></label>
+<div class="row"><label>{{tr .Lang "Hôte PostgreSQL"}}<input name="host" placeholder="192.168.1.2" maxlength="253" required></label>
 <label>{{tr .Lang "Port"}}<input name="port" inputmode="numeric" value="5432" pattern="[0-9]{1,5}" required></label></div>
 <label>{{tr .Lang "Nom de la base"}}<input name="database" value="lectivane" maxlength="63" required></label>
 <label>{{tr .Lang "Compte PostgreSQL"}}<input name="user" maxlength="63" required></label>
 <label>{{tr .Lang "Mot de passe"}}<input name="password" type="password" autocomplete="new-password" maxlength="1024" required></label>
-<p>{{tr .Lang "Préparez une base dédiée. Le certificat TLS du serveur sera vérifié avant l’installation."}}</p>
+<label class="tls"><input type="checkbox" name="tls" value="verify-full" aria-describedby="tlsHelp">{{tr .Lang "Exiger TLS aussi en local"}}</label>
+<p id="tlsHelp" aria-live="polite" data-local="{{tr .Lang "Laissez cette case décochée uniquement sur un réseau privé de confiance. Les échanges locaux ne seront pas chiffrés. TLS reste obligatoire à distance."}}" data-required="{{tr .Lang "Le certificat du serveur doit être valide pour l’hôte PostgreSQL indiqué."}}"></p>
 </fieldset>
 <label>{{tr .Lang "Code d’installation"}}<input type="password" name="token" autocomplete="off" required disabled aria-describedby="hint"></label>
 <p id="hint">{{if .Generated}}{{tr .Lang "Lisez le code sur le serveur. Adaptez le nom du conteneur si nécessaire."}}<code>docker exec lectivane cat /config/setup-code</code>{{else}}{{tr .Lang "Utilisez le code défini dans SETUP_TOKEN."}} {{end}}{{tr .Lang "Gardez ce code pour créer le premier compte."}}</p>

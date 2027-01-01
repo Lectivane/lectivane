@@ -70,8 +70,8 @@ func databaseURL(get func(string) string) (string, error) {
 	return u.String(), nil
 }
 
-func pgPool(dsn, schema string, readOnly bool) (*sql.DB, error) {
-	u, err := url.Parse(dsn)
+func pgPool(d DeploymentDefaults, schema string, readOnly bool) (*sql.DB, error) {
+	u, err := url.Parse(d.databaseURL)
 	if err != nil {
 		return nil, errors.New("URL PostgreSQL invalide")
 	}
@@ -85,6 +85,9 @@ func pgPool(dsn, schema string, readOnly bool) (*sql.DB, error) {
 	connector, err := pq.NewConnector(u.String())
 	if err != nil {
 		return nil, errors.New("configuration PostgreSQL invalide")
+	}
+	if d.guidedPostgres && q.Get("sslmode") == "disable" {
+		connector.Dialer(newLocalPostgresDialer())
 	}
 	db := sql.OpenDB(pgConnector{connector, readOnly})
 	limit := 1
@@ -101,11 +104,11 @@ func openPostgres(ctx context.Context, root string, d DeploymentDefaults, schema
 	if _, err := os.Stat(filepath.Join(root, "lectivane-native.sqlite")); !os.IsNotExist(err) {
 		return nil, errors.New("ce dossier contient une base SQLite, choisissez un dossier de données distinct pour PostgreSQL")
 	}
-	rw, err := pgPool(d.databaseURL, schema, false)
+	rw, err := pgPool(d, schema, false)
 	if err != nil {
 		return nil, err
 	}
-	ro, err := pgPool(d.databaseURL, schema, true)
+	ro, err := pgPool(d, schema, true)
 	if err != nil {
 		_ = rw.Close()
 		return nil, err

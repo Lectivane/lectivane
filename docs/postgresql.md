@@ -19,7 +19,21 @@ Enregistrez le [Compose de la dernière version stable](https://github.com/Lecti
 | PostgreSQL direct | Une seule variable d’URL suffit. `LECTIVANE_DATABASE_ENGINE=postgresql` est facultatif et bloque un démarrage sans connexion. |
 | Reprise | Réutiliser la configuration et les données de la même instance. Une connexion fournie par Docker doit rester fournie par Docker. Aucun remplacement silencieux d’une connexion saisie dans l’assistant. |
 
-La connexion du navigateur à Lectivane et celle de Lectivane à PostgreSQL sont distinctes. Même si vous ouvrez le formulaire en HTTP local, Lectivane vérifie le certificat TLS du serveur PostgreSQL. Il attend un nom d’hôte, un port, une base déjà créée et un compte dédié. Les noms de compte et de base simples acceptent les lettres latines sans accents, les chiffres, les points, le tiret et le tiret bas. Pour une autorité de certification privée, des noms complexes ou une rotation gérée par votre infrastructure, utilisez la configuration directe par fichier. Le formulaire ne modifie jamais le `.env` de l’hôte. Après installation, il n’est plus disponible.
+### Connexion de l’assistant à PostgreSQL
+
+Préparez une base vide et un compte dédié. Saisissez l’hôte sans protocole, le port, la base, le compte et son mot de passe. Les noms de compte et de base simples acceptent les lettres latines sans accents, les chiffres, les points, le tiret et le tiret bas. Le formulaire ne modifie jamais le `.env` de l’hôte. Après installation, il n’est plus disponible.
+
+Le HTTPS du navigateur vers Traefik et le TLS de Lectivane vers PostgreSQL se règlent séparément. **Depuis la version 1.8.1-go.1**, la case **Exiger TLS aussi en local** est décochée par défaut. Les assistants antérieurs exigent TLS pour toute base PostgreSQL.
+
+| Serveur PostgreSQL | Réglage dans le nouvel assistant |
+| --- | --- |
+| Réseau privé de confiance, sans certificat | Laissez la case décochée. Les échanges ne sont pas chiffrés. Utilisez une IP privée ou le nom du conteneur sur un réseau Docker commun. |
+| Réseau local avec certificat | Cochez la case. Lectivane vérifie le certificat et l’identité du serveur (`verify-full`). |
+| Adresse publique ou nom de domaine ordinaire | Lectivane impose `verify-full` même si la case est décochée. Un certificat invalide bloque la connexion. |
+
+Les connexions sans TLS sont limitées aux adresses privées ou de bouclage, aux noms simples comme `postgresql17` et aux noms se terminant par `.local`, `.lan`, `.home.arpa`, `.internal` ou `.localhost`. Chaque nouvelle connexion sans TLS doit atteindre une IP privée ou de bouclage, y compris après un redémarrage. Un échec TLS ne déclenche jamais une seconde tentative en clair. Les réglages des installations existantes restent inchangés.
+
+Dans pgAdmin, exécutez `SHOW ssl;` pour savoir si le serveur accepte TLS. Si vous l’exigez, [configurez le certificat et la clé côté PostgreSQL](https://www.postgresql.org/docs/17/ssl-tcp.html). L’hôte saisi doit être couvert par le certificat. Pour une autorité privée, des noms complexes ou une rotation gérée par votre infrastructure, utilisez la configuration directe par fichier. Vérifiez aussi que [les règles de PostgreSQL](https://www.postgresql.org/docs/17/auth-pg-hba-conf.html) autorisent le compte et le réseau de Lectivane dans le mode choisi. Une règle `hostssl` seule ne permet pas de connexion sans TLS.
 
 ### Dossiers Docker sur un NAS
 
@@ -136,6 +150,64 @@ curl -fsS https://livres.example.org/health
 
 Une réponse avec `"ok":true` et `"databaseReady":false` est normale tant que l’assistant attend le choix de la base. Vérifiez ensuite que la connexion se maintient sur le domaine HTTPS.
 
+### Exemple avec Traefik et PostgreSQL sur le même NAS
+
+Si PostgreSQL utilise le réseau Docker `bridge` par défaut, vérifiez le port déjà publié avec `docker port postgresql17 5432/tcp`. Adaptez le nom du conteneur. Pour un résultat `0.0.0.0:5433`, utilisez l’IP privée du NAS et le port **5433** dans l’assistant. Ce trajet doit être autorisé par le pare-feu et PostgreSQL. Limitez l’accès au réseau de confiance.
+
+Si le port est privé, préférez un [réseau Docker commun](https://docs.docker.com/engine/network/drivers/bridge/). Voici un exemple pour un conteneur PostgreSQL existant, un réseau `traefik` déjà en service et un domaine couvert par son certificat. Créez le réseau privé une seule fois.
+
+```sh
+docker network create --driver bridge --internal lectivane-db
+docker network connect --alias postgresql17 lectivane-db postgresql17
+```
+
+Conservez le réseau d’origine de PostgreSQL. Si vous recréez son conteneur, rétablissez la seconde connexion ou déclarez-la dans sa configuration permanente. Un réseau interne ne ferme pas les ports déjà publiés ailleurs.
+
+Pour une **installation neuve**, remplacez `livres.example.org` aux deux endroits. Traefik doit déjà gérer le certificat de ce domaine sur `websecure`. Conservez les règles de protection de votre proxy. Pour un serveur existant, gardez impérativement ses montages au lieu de créer de nouveaux volumes.
+
+```yaml
+name: lectivane
+services:
+  lectivane:
+    image: ghcr.io/lectivane/lectivane:1.8.1-go.1
+    container_name: lectivane
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 25s
+    networks: [traefik, lectivane-db]
+    environment:
+      LECTIVANE_PUBLIC_URL: "https://livres.example.org"
+      COOKIE_SECURE: "true"
+    volumes:
+      - config:/config
+      - data:/data
+      - downloads:/downloads
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: "traefik"
+      traefik.http.routers.lectivane.rule: "Host(`livres.example.org`)"
+      traefik.http.routers.lectivane.entrypoints: "websecure"
+      traefik.http.routers.lectivane.tls: "true"
+      traefik.http.services.lectivane.loadbalancer.server.port: "8792"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  config:
+  data:
+  downloads:
+networks:
+  traefik:
+    external: true
+  lectivane-db:
+    external: true
+```
+
+Démarrez avec `docker compose up -d --wait`. Vérifiez `docker exec lectivane wget -qO- http://127.0.0.1:8792/health` puis `curl -fsS https://livres.example.org/health`. Si le premier répond et que le second renvoie 404, vérifiez le nom du domaine, la destination DNS et le [routeur Traefik](https://doc.traefik.io/traefik/getting-started/faq/). Pour une erreur 502, vérifiez aussi le réseau commun avec Traefik et le port interne **8792** en HTTP. Le port HTTPS **443** est celui du proxy.
+
+Ouvrez le domaine HTTPS, choisissez **PostgreSQL**, puis indiquez `postgresql17` et **5432**. Le nom est résolu sur le réseau privé. Le conteneur de la base n’a pas besoin de rejoindre le réseau du proxy.
+
 ### Volumes et mise à jour
 
 - Dans le fichier Compose existant, ajouter `- "${CONFIG_VOLUME:-config}:/config"` au service Lectivane et `config:` à la liste des volumes nommés. Avec `docker run` ajouter `-v lectivane_config:/config`. Garder les montages distincts de `/data` et `/downloads`, et le nom de projet existant. Ne pas monter `/config` dans le relais.
@@ -163,7 +235,7 @@ Un dossier contenant `lectivane-native.sqlite` bloque le passage à PostgreSQL. 
 1. Prévoir PostgreSQL 16 ou supérieur, une base UTF-8 et un rôle de connexion réservé à Lectivane, sans droits de superutilisateur. Sur une base vide, son administrateur peut créer le schéma avec `CREATE SCHEMA lectivane AUTHORIZATION lectivane_app;` pour le rôle choisi. Sinon, le rôle doit pouvoir créer ce schéma. L’application crée les objets et applique les migrations au démarrage.
 2. Limiter l’accès à l’hôte de Lectivane. Utiliser le nom du serveur joignable **depuis le conteneur**. `localhost` désigne le conteneur lui-même. Ne pas exposer PostgreSQL sur Internet.
 3. Enregistrer l’URL complète sur une ligne dans un fichier privé, hors du projet et de ses sauvegardes. Encoder séparément les caractères réservés du nom et du mot de passe. Le format attendu est `postgresql://<compte>:<mot-de-passe-encodé>@<hôte>:5432/<base>?sslmode=verify-full`.
-4. Le client demande `verify-full` par défaut. Pour une autorité privée, monter le certificat racine en lecture seule et ajouter `&sslrootcert=/run/secrets/ca.crt` à l’URL. Le nom du serveur doit correspondre au certificat. Voir le [guide TLS de PostgreSQL](https://www.postgresql.org/docs/17/libpq-ssl.html). Le mode explicite `sslmode=disable` est réservé aux essais locaux isolés. Le client ne tente aucun repli sur une connexion en clair.
+4. Pour une URL fournie par Docker, Lectivane demande `verify-full` par défaut. Pour une autorité privée, monter le certificat racine en lecture seule et ajouter `&sslrootcert=/run/secrets/ca.crt` à l’URL. Le nom du serveur doit correspondre au certificat. Voir le [guide TLS de PostgreSQL](https://www.postgresql.org/docs/17/libpq-ssl.html). Le mode explicite `sslmode=disable` supprime le chiffrement sans appliquer le contrôle d’adresse de l’assistant. Le réserver à un réseau privé de confiance. Le client ne tente aucun repli sur une connexion en clair.
 
 ## Installer avec Compose
 

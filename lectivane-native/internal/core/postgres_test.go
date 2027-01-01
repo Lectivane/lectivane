@@ -169,7 +169,7 @@ func testStore(t *testing.T) *Store {
 		s.Close()
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
-		db, e := pgPool(d.databaseURL, schema, false)
+		db, e := pgPool(d, schema, false)
 		if e != nil {
 			t.Error(e)
 			return

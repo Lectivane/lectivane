@@ -119,8 +119,7 @@ func (s *Server) prepare(engine string) error {
 			if external {
 				return errors.New("une connexion PostgreSQL est déjà enregistrée dans /config. Retirez les variables d’URL concurrentes")
 			}
-			defaults.databaseURL, err = validatedURL(p.URL)
-			if err != nil {
+			if err = defaults.setGuidedPostgres(p.URL); err != nil {
 				return errVolumePair
 			}
 		} else if p.Engine == "postgresql" && !external {
@@ -151,13 +150,19 @@ func (s *Server) prepare(engine string) error {
 	return s.open(defaults, &privateSettings{Engine: engine})
 }
 
-func validatedURL(raw string) (string, error) {
-	return databaseURL(func(name string) string {
+func (d *DeploymentDefaults) setGuidedPostgres(raw string) error {
+	dsn, err := databaseURL(func(name string) string {
 		if name == "LECTIVANE_DATABASE_URL" {
 			return raw
 		}
 		return ""
 	})
+	if err != nil {
+		return err
+	}
+	d.databaseURL = dsn
+	d.guidedPostgres = true
+	return nil
 }
 
 func (s *Server) open(defaults DeploymentDefaults, p *privateSettings) error {

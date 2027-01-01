@@ -67,7 +67,7 @@ In community mode, the owner handles external requests by default. An administra
 
 ![Lectivane’s Discover page with Pride and Prejudice, books and audiobooks](docs/github/decouvrir-en.jpg)
 
-**[New in 1.8.0-go.1](RELEASE.md)** · Set up SQLite or PostgreSQL over HTTP on a trusted local network. Explore new cover designs and choose how to keep server logs. [View the illustrated installation guide](https://lectivane.org/en/documentation.html#installer)
+**[New in 1.8.1-go.1](RELEASE.md)** · Set up PostgreSQL on a private Docker network without a certificate, or require verified TLS for local connections too. [View the illustrated installation guide](https://lectivane.org/en/documentation.html#installer)
 
 > **Docker** · If you already use Docker, add `-v lectivane_config:/config` or merge the new Compose file before upgrading. Keep `/data` and `/downloads` unchanged.
 
@@ -153,7 +153,7 @@ docker compose ps
 
 1. On the server, run `docker compose exec lectivane cat /config/setup-code`. Keep this code private. If you set `SETUP_TOKEN` yourself, use that value.
 2. Open [Lectivane](http://localhost:8792/) on the Docker host. From another device, use your configured HTTPS address. In version 1.8 and later, the wizard also accepts the private IP and published HTTP port on a trusted LAN with `COOKIE_SECURE=false`. HTTP sends the code and passwords in plain text. Use HTTPS on shared networks.
-3. Leave **SQLite** selected for a built-in database. For **PostgreSQL 16+**, enter the host, port, empty database name, user and password. Lectivane verifies the server’s TLS certificate.
+3. Leave **SQLite** selected for a built-in database. For **PostgreSQL 16+**, enter the host, port, empty database name, user and password. On a trusted private network, the new wizard connects to a local database without encryption by default. Select **Require TLS for local connections too** to verify its certificate. Remote servers always require TLS.
 4. Enter the code, click **Check and continue**, then use the same code to create the first administrator.
 
 <p align="center">
@@ -203,12 +203,12 @@ In a POSIX shell, keep `.env` and all three named volumes. For a separate downlo
 
 ```sh
 touch .env
-docker pull ghcr.io/lectivane/lectivane:1.8.0-go.1
+docker pull ghcr.io/lectivane/lectivane:1.8.1-go.1
 docker run -d --name lectivane --init --restart unless-stopped --stop-timeout 25 \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
   --env-file .env -p 127.0.0.1:8792:8792 \
   -v lectivane_config:/config -v lectivane_data:/data -v lectivane_downloads:/downloads \
-  ghcr.io/lectivane/lectivane:1.8.0-go.1
+  ghcr.io/lectivane/lectivane:1.8.1-go.1
 docker ps --filter name=lectivane
 ```
 
@@ -217,10 +217,10 @@ docker ps --filter name=lectivane
 <details>
 <summary>Offline installation from GitHub</summary>
 
-Download all six files from the same [release](https://github.com/Lectivane/lectivane/releases/tag/v1.8.0-go.1) into a new directory. After verifying the checksums, rename `compose.ghcr.yaml` to `compose.yaml` and follow the browser steps above.
+Download all six files from the same [release](https://github.com/Lectivane/lectivane/releases/tag/v1.8.1-go.1) into a new directory. After verifying the checksums, rename `compose.ghcr.yaml` to `compose.yaml` and follow the browser steps above.
 
 1. `sha256sum --check SHA256SUMS`
-2. `docker load -i lectivane-1.8.0-go.1-linux-amd64.tar.gz`
+2. `docker load -i lectivane-1.8.1-go.1-linux-amd64.tar.gz`
 3. `docker compose up -d --pull never --wait`
 
 </details>

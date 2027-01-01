@@ -20,10 +20,15 @@ var installView = template.Must(template.New("installation").Funcs(template.Func
 
 type databaseChoice struct {
 	Engine, Token, Host, Port, Database, User, Password string
+	TLS                                                 string
 }
 
 var serverName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,252}$`)
 var dbIdentifier = regexp.MustCompile(`^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,62}$`)
+
+func (in databaseChoice) localWithoutTLS() bool {
+	return in.TLS == "local" && localPostgresHost(in.Host)
+}
 
 // Accept separate fields only. No libpq parameters or filesystem paths are taken from the browser.
 func (in databaseChoice) connection() (string, error) {
@@ -33,8 +38,16 @@ func (in databaseChoice) connection() (string, error) {
 		in.Password == "" || len(in.Password) > 1024 || strings.ContainsAny(in.Password, "\r\n\x00") {
 		return "", invalid
 	}
+	// Older forms never sent a TLS setting. Keep their certificate check.
+	mode := "verify-full"
+	if !among(in.TLS, "", "verify-full", "local") {
+		return "", invalid
+	}
+	if in.localWithoutTLS() {
+		mode = "disable"
+	}
 	u := url.URL{Scheme: "postgresql", Host: net.JoinHostPort(in.Host, strconv.Itoa(port)), Path: "/" + in.Database,
-		User: url.UserPassword(in.User, in.Password), RawQuery: "sslmode=verify-full"}
+		User: url.UserPassword(in.User, in.Password), RawQuery: "sslmode=" + mode}
 	return u.String(), nil
 }
 
@@ -129,7 +142,7 @@ func (s *Server) chooseDatabase(w http.ResponseWriter, r *http.Request) {
 		var err error
 		p.URL, err = in.connection()
 		if err == nil {
-			defaults.databaseURL, err = validatedURL(p.URL)
+			err = defaults.setGuidedPostgres(p.URL)
 		}
 		if err != nil {
 			reject(400, "Vérifiez les champs de connexion.")
@@ -137,7 +150,14 @@ func (s *Server) chooseDatabase(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err := s.open(defaults, &p); err != nil {
-		reject(503, "Ouverture impossible. Vérifiez les volumes et, pour PostgreSQL, le serveur, le certificat et les droits.")
+		switch {
+		case in.Engine == "sqlite":
+			reject(503, "Impossible d’ouvrir SQLite. Vérifiez les volumes et leurs droits d’écriture.")
+		case in.localWithoutTLS():
+			reject(503, "Connexion locale impossible. Vérifiez l’IP privée ou le réseau Docker commun, le port et les droits du compte. Si PostgreSQL exige TLS, cochez la case.")
+		default:
+			reject(503, "Connexion PostgreSQL avec TLS impossible. Vérifiez le port, les droits du compte et la validité du certificat pour cet hôte.")
+		}
 		return
 	}
 	send(w, 200, M{"ok": true})

@@ -12,6 +12,7 @@ import (
 // an existing owner's settings, library schedules or reader profiles.
 type DeploymentDefaults struct {
 	databaseURL         string
+	guidedPostgres      bool
 	language            string
 	syncMinutes         *int64 // zero means manual, nil means unspecified
 	parallel, mailMaxMB int64
@@ -64,7 +65,7 @@ func ReadDeployment(getenv func(string) string) (DeploymentDefaults, error) {
 	}
 	base, err := mailLinkBase(getenv("LECTIVANE_PUBLIC_URL"))
 	if err != nil {
-		return d, fmt.Errorf("LECTIVANE_PUBLIC_URL doit être une adresse HTTPS sans chemin, identifiants ni paramètres")
+		return d, fmt.Errorf("LECTIVANE_PUBLIC_URL doit être une adresse HTTPS sans chemin, identifiants ni paramètres, par exemple https://livres.example.org")
 	}
 	d.publicURL = base
 	if raw := strings.TrimSpace(getenv("LECTIVANE_SOURCE_URL")); raw != "" {

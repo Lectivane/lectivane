@@ -67,7 +67,7 @@ No modo comunitário, o proprietário trata dos pedidos externos por predefiniç
 
 ![A página Descobrir com Orgulho e Preconceito, livros e audiolivros](docs/github/decouvrir-pt.jpg)
 
-**[Novidades da versão 1.8.0-go.1](RELEASE.md)** · Configure o SQLite ou o PostgreSQL por HTTP na sua rede local de confiança. Descubra as novas capas e escolha como guardar os registos do servidor. [Ver o guia de instalação ilustrado](https://lectivane.org/pt/documentation.html#installer)
+**[Novidades da versão 1.8.1-go.1](RELEASE.md)** · Ligue o PostgreSQL numa rede Docker privada sem certificado ou exija a verificação TLS também nas ligações locais. [Ver o guia de instalação ilustrado](https://lectivane.org/pt/documentation.html#installer)
 
 > **Docker** · Se já utiliza Docker, adicione `-v lectivane_config:/config` ou integre o novo ficheiro Compose antes de atualizar. Mantenha `/data` e `/downloads` inalterados.
 
@@ -153,7 +153,7 @@ docker compose ps
 
 1. No servidor, execute `docker compose exec lectivane cat /config/setup-code`. Guarde o código em privado. Se definiu `SETUP_TOKEN`, utilize esse valor.
 2. Abra o [Lectivane](http://localhost:8792/) no computador que aloja o Docker. Noutro dispositivo, utilize o endereço HTTPS que configurou. A partir da versão 1.8, o assistente aceita também o IP privado e a porta HTTP publicada numa rede de confiança com `COOKIE_SECURE=false`. O HTTP envia o código e as palavras-passe sem cifragem. Utilize HTTPS em redes partilhadas.
-3. Mantenha **SQLite** selecionado para utilizar a base integrada. Para **PostgreSQL 16+**, indique o servidor, a porta, o nome da base vazia, o utilizador e a palavra-passe. O Lectivane verifica o certificado TLS do servidor.
+3. Mantenha **SQLite** selecionado para utilizar a base integrada. Para **PostgreSQL 16+**, indique o servidor, a porta, o nome da base vazia, o utilizador e a palavra-passe. Numa rede privada de confiança, o novo assistente liga-se à base de dados local sem cifragem por predefinição. Selecione **Exigir TLS também nas ligações locais** para verificar o certificado. As ligações remotas exigem sempre TLS.
 4. Introduza o código, clique em **Verificar e continuar** e volte a usar o código para criar a primeira conta de administrador.
 
 <p align="center">
@@ -203,12 +203,12 @@ Num terminal POSIX, conserve `.env` e os três volumes com nome. Se utilizar um 
 
 ```sh
 touch .env
-docker pull ghcr.io/lectivane/lectivane:1.8.0-go.1
+docker pull ghcr.io/lectivane/lectivane:1.8.1-go.1
 docker run -d --name lectivane --init --restart unless-stopped --stop-timeout 25 \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
   --env-file .env -p 127.0.0.1:8792:8792 \
   -v lectivane_config:/config -v lectivane_data:/data -v lectivane_downloads:/downloads \
-  ghcr.io/lectivane/lectivane:1.8.0-go.1
+  ghcr.io/lectivane/lectivane:1.8.1-go.1
 docker ps --filter name=lectivane
 ```
 
@@ -217,10 +217,10 @@ docker ps --filter name=lectivane
 <details>
 <summary>Instalação offline a partir do GitHub</summary>
 
-Transfira os seis ficheiros da mesma [versão](https://github.com/Lectivane/lectivane/releases/tag/v1.8.0-go.1) para uma pasta nova. Depois de verificar as somas de controlo, mude o nome de `compose.ghcr.yaml` para `compose.yaml` e siga os passos no navegador indicados acima.
+Transfira os seis ficheiros da mesma [versão](https://github.com/Lectivane/lectivane/releases/tag/v1.8.1-go.1) para uma pasta nova. Depois de verificar as somas de controlo, mude o nome de `compose.ghcr.yaml` para `compose.yaml` e siga os passos no navegador indicados acima.
 
 1. `sha256sum --check SHA256SUMS`
-2. `docker load -i lectivane-1.8.0-go.1-linux-amd64.tar.gz`
+2. `docker load -i lectivane-1.8.1-go.1-linux-amd64.tar.gz`
 3. `docker compose up -d --pull never --wait`
 
 </details>
