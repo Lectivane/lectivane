@@ -235,7 +235,7 @@ func (v offerView) confirmation(mode string) M {
 			p.field("author", "Auteur", "text", "", `required maxlength="250"`)
 		}
 		if v.request == 0 && !direct {
-			p.requestNote()
+			p.requestNote(v.admin)
 		}
 		p.WriteString(`<div data-ack></div>`)
 		if v.request == 0 {

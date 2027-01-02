@@ -24,6 +24,9 @@ func (a *App) taskPage(ctx context.Context, u user, q url.Values, lang string, r
 		}
 		items, index, pages := taskWindow(rows, queue, tab, number(q.Get("page")), number(q.Get("focus")))
 		v := taskContext{admin: u.Admin == 1, queue: queue, paused: yes(root["paused"]), inventories: obj(root["inventories"]), labels: deliveryLabels(items, lang), copies: obj(root["requestCopies"])}
+		if u.Role == "owner" && v.admin {
+			v.ownerID = u.ID
+		}
 		if root["inventories"] == nil {
 			if err := a.taskInventory(ctx, &v, items); err != nil {
 				return err

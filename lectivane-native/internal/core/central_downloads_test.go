@@ -9,6 +9,50 @@ import (
 	"testing"
 )
 
+func TestOwnerFileChoice(t *testing.T) {
+	a := communityApp(t)
+	ctx := t.Context()
+	b := M{"id": "dune", "format": "book", "note": "Édition française"}
+	call(t, a, "Admin", "requests", b, 200)
+	call(t, a, "Admin", "requests", b, 409)
+	r, err := a.requestRow(ctx, 1)
+	if err != nil || r["status"] != "waiting" || r["phase"] != nil || number(r["responsible"]) != 0 || str(r, "source") != "" {
+		t.Fatal("expected a manual file choice without automatic selection", err, r["status"], r["phase"])
+	}
+	page := func(filter string) M {
+		return call(t, a, "Admin", "state?tasks=requests&filter="+filter, nil, 200)
+	}
+	selected := page("waiting")
+	html := str(obj(selected["taskPage"]), "html")
+	assertTaskOutput(t, html, "Dune", "Édition française", "Fichier à choisir", "Choisissez un fichier", `data-action="choose"`, `!data-action="reject"`, "!Un administrateur doit", "!En attente de validation")
+	assertTaskOutput(t, str(obj(page("pending")["taskPage"]), "html"), "!Dune")
+	call(t, a, "Alice", "requests/1/releases", b, 403)
+	call(t, a, "Admin", "requests/1/cancel", M{}, 200)
+	// A reader cannot grant themselves an owner's workflow by posting role fields.
+	call(t, a, "Local", "requests", M{"id": "dune", "format": "book", "role": "owner", "admin": true}, 200)
+	assertTaskOutput(t, str(obj(page("pending")["taskPage"]), "html"), "Dune", `data-action="reject"`)
+	if err = a.exec(ctx, `INSERT OR REPLACE INTO policies(user_id,rules,daily) VALUES(1,'{"audio":"deny","book":"request"}',1)`); err != nil {
+		t.Fatal(err)
+	}
+	call(t, a, "Admin", "requests", M{"id": "dune", "format": "audio"}, 403)
+	call(t, a, "Admin", "requests", M{"title": "Test", "author": "Lou", "format": "book", "searchConfirmed": true}, 429)
+}
+
+func TestOwnerFileChoicePolicyChange(t *testing.T) {
+	a := communityApp(t)
+	ctx := t.Context()
+	if err := a.exec(ctx, `INSERT OR REPLACE INTO policies(user_id,rules,daily) VALUES(1,'{"book":"auto"}',3)`); err != nil {
+		t.Fatal(err)
+	}
+	b := M{"id": "dune", "format": "book", "deferChoice": true}
+	call(t, a, "Local", "requests", b, 403)
+	call(t, a, "Admin", "requests", b, 200)
+	r, err := a.requestRow(ctx, 1)
+	if err != nil || r["status"] != "waiting" || r["phase"] != nil {
+		t.Fatal("deferral must not start a search when the policy changes", err, r["status"], r["phase"])
+	}
+}
+
 func TestCentralDownloads(t *testing.T) {
 	for _, tc := range []struct {
 		name string

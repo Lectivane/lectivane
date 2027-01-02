@@ -32,6 +32,11 @@ func StartServer(ctx context.Context, data string, cfg Config, ui fs.FS, docker 
 	s := &Server{ctx: ctx, data: data, cfg: cfg, ui: ui}
 	if docker {
 		s.dir = configRoot
+		if logos, err := readConnectorLogos(s.dir); err != nil {
+			slog.Warn("Ignoring invalid or unreadable /config/logos.json")
+		} else {
+			s.cfg.connectorLogos = logos
+		}
 	}
 	if err := s.prepare(os.Getenv("LECTIVANE_DATABASE_ENGINE")); err != nil {
 		return nil, err

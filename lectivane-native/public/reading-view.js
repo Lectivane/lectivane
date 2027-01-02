@@ -1,3 +1,6 @@
+import { attachComfort,attachSeek } from './reading-comfort.js';
+import { attachTurn } from './reading-turn.js';
+import { attachPanels } from './reading-panels.js';
 import { tr } from './locale.js';
 const shadeNames = [tr('Jour'), tr('Papier'), tr('Nuit'), 'OLED'];
 const papers = [
@@ -153,7 +156,7 @@ export function mountReader(el, book, saved, { onBack, onSave, signal }) {
    <div class="comicjump" hidden>${ib('zoomout', tr('Réduire'), 'minus')}${ib('zoomin', tr('Agrandir'), 'plus')}</div>
    <footer class="paperfoot">${btn('prev', icon('left'), 'turn', `aria-label="${tr('Page précédente')}"`)}
    <div class="track"><div class="legend"><span class="pnum"></span>${btn('time', '', 'estimate', `aria-label="${tr('Changer le temps restant')}"`)}<span class="percent"></span></div>
-   <div class="meter"><div class="sectionstrip"></div><div class="ticks"></div><input class="seek" aria-label="${tr('Position dans le livre')}" type="range" min="1" value="1"></div></div>
+   <div class="meter"><input class="seek" aria-label="${tr('Position dans le livre')}" type="range" min="1" value="1"></div></div>
    ${btn('next', icon('right'), 'turn', `aria-label="${tr('Page suivante')}"`)}</footer>
    ${btn('wake', '<i></i><i></i><i></i>', 'unlock', `aria-label="${tr('Afficher les commandes')}"`)}
    <div class="shade"></div>
@@ -198,9 +201,15 @@ export function mountReader(el, book, saved, { onBack, onSave, signal }) {
     lastWidth = -1,
     lastHeight = -1,
     running = false,
-    scrollSilence = 0,
-    swipe,
-    gestureEnd = 0;
+    scrollSilence = 0;
+  const comfort=attachComfort({view,signal,notify:tell,
+    ready:()=>!!p && !running && (!panel || !phone()) && qmenu.hidden && !!selectionState()?.isCollapsed,
+    immersive:()=>shell.classList.contains("focus"),toggle:immersive,
+    turn:n=>step(book.comic && p.rtl ? -n : n),
+    brightness:()=>p.auto?100:p.bright,canSlide:()=>p.mode!==1 && zoom===100,
+    light:(v,done)=>{ if(done) choose("bright",v); else $(".shade").style.opacity=(100-v)*0.0092; },
+    resize:book.comic?null:v=>v===undefined?p.size:choose("size",v),
+  });
   const advance = () => (two ? 2 : 1),
     chapter = (i) =>
       Math.max(
@@ -258,6 +267,7 @@ export function mountReader(el, book, saved, { onBack, onSave, signal }) {
   function stage() {
     shell.classList.toggle('open', !!panel);
     side.hidden = !panel;
+    comfort.phone();
     act('settings').setAttribute('aria-expanded', String(!!panel && panel !== 'search'));
     for (const a of ['styles', 'contents'])
       act(a).setAttribute(
@@ -462,6 +472,8 @@ export function mountReader(el, book, saved, { onBack, onSave, signal }) {
     return part.offsetTop;
   }
   function paint() {
+    cancelTap();
+    turning.cancel();
     const children = [...pages.children];
     const long = p.mode === 1,
       rtl = book.comic && p.rtl;
@@ -493,7 +505,7 @@ export function mountReader(el, book, saved, { onBack, onSave, signal }) {
             : posword(el, mem.loc) - 6
         : 0;
       el.classList.toggle('overrun', !long && !book.comic && el.scrollHeight > el.clientHeight + 1);
-      el.scrollLeft = 0;
+      el.scrollLeft = rtl && zoom>100 ? el.scrollWidth-el.clientWidth : 0;
       if (long)
         el.onscroll = () => {
           if (scrollSilence > performance.now() || running) return;
@@ -534,6 +546,14 @@ export function mountReader(el, book, saved, { onBack, onSave, signal }) {
           });
         };
     });
+    if (book.comic && !long) {
+      const next=view.querySelector('.pageFold .nextPage');
+      if (next) for (const block of pages.querySelectorAll('.comicpage')) {
+        const ready=next.querySelector('.comicpage[data-page="'+block.dataset.page+'"]');
+        if (ready && ready.querySelector('small').hidden) block.replaceWith(ready);
+      }
+    }
+    panels?.mount(zoom>100 && !long && !two,at,rtl);
     drawVisible();
     toolbar();
   }
@@ -557,10 +577,11 @@ export function mountReader(el, book, saved, { onBack, onSave, signal }) {
       .draw(canvas, Number(block.dataset.page))
       .then(() => {
         status.hidden = true;
+        panels?.drawn(block);
       })
       .catch(() => {
         status.hidden = false;
-        status.textContent = tr('Impossible d’afficher cette page.');
+        status.textContent = book.pdfIssue?.() || tr('Impossible d’afficher cette page.');
       })
       .finally(() => {
         busy--;
@@ -580,7 +601,7 @@ export function mountReader(el, book, saved, { onBack, onSave, signal }) {
           const c = block.querySelector('canvas');
           if (isIntersecting) {
             block.dataset.visible = '1';
-            if (!block.dataset.busy) {
+            if (!block.dataset.busy && !(c.width && block.querySelector('small').hidden)) {
               pending.add(block);
               drawNext();
             }
@@ -599,7 +620,7 @@ export function mountReader(el, book, saved, { onBack, onSave, signal }) {
   function fill(el) {
     el.style.setProperty(
       '--pc',
-      (100 * (el.valueAsNumber - Number(el.min))) / (Number(el.max) - Number(el.min)) + '%',
+      (100 * (el.valueAsNumber - Number(el.min))) / Math.max(1, Number(el.max) - Number(el.min)) + '%',
     );
   }
   function toolbar() {
@@ -642,36 +663,20 @@ export function mountReader(el, book, saved, { onBack, onSave, signal }) {
       act(a).disabled = next ? at + advance() >= n : at === 0;
       act(a).setAttribute('aria-label', next ? tr('Page suivante') : tr('Page précédente'));
     }
-    seek.max = n;
-    seek.value = at + 1;
+    seek.min=book.comic ? 1 : 0;
+    seek.max=book.comic ? n : book.len;
+    seek.value=book.comic ? at+1 : pr===100 ? book.len : mem.loc;
     fill(seek);
     seek.setAttribute('aria-valuetext', tr('Page') + ' ' + (at + 1) + ' ' + tr('sur') + ' ' + n);
-    const pct = (i) => (100 * pageIndex(i)) / Math.max(n - 1, 1);
-    $('.ticks').innerHTML = book.starts
-      .slice(1)
-      .map((v) => `<b style="left:${pct(v)}%"></b>`)
-      .join('');
-    $('.sectionstrip').style.background = p.colors
-      ? 'linear-gradient(90deg, ' +
-        book.starts
-          .map(
-            (v, i) =>
-              cols[i % cols.length] +
-              ' ' +
-              pct(v) +
-              '% ' +
-              (book.starts[i + 1] ? pct(book.starts[i + 1]) : 100) +
-              '%',
-          )
-          .join(',') +
-        ')'
-      : 'none';
-    $('.sectionstrip').style.setProperty('--ratio', pct(mem.loc) + '%');
+    seek.dir = rtl ? 'rtl' : 'ltr';
+    seek.setAttribute('aria-valuetext',seek.getAttribute('aria-valuetext')+' · '+pr+' %');
+    seek.disabled = n === 1;
+    if (n === 1) seek.style.setProperty('--pc', pr+'%');
+    seeker.refresh();
     if (panel === 'contents' && !sheet.contains(el.getRootNode().activeElement)) contentPanel();
   }
   function jump(index, close = true, keep = false) {
     if (!keep) hit = null;
-    zoom = 100;
     mem.loc = Math.max(0, Math.min(book.len - 1, index));
     if (close && panel && phone()) {
       panel = '';
@@ -681,7 +686,7 @@ export function mountReader(el, book, saved, { onBack, onSave, signal }) {
     paint();
     persist();
   }
-  function step(delta) {
+  function neighbour(delta) {
     if (book.comic && p.rtl) delta = -delta;
     if (delta < 0 && p.mode !== 1 && !book.comic && mem.loc > 0) {
       const previous = locate(groups, mem.loc);
@@ -690,7 +695,10 @@ export function mountReader(el, book, saved, { onBack, onSave, signal }) {
         position(mem.loc);
       }
     }
-    const n = Math.max(delta < 0 && at > 0 ? 0 : -2, at + advance() * delta);
+    return Math.max(delta < 0 && at > 0 ? 0 : -2, at + advance() * delta);
+  }
+  function step(delta) {
+    const n=neighbour(delta);
     if (n < 0 || n >= layout.length) {
       tell(n < 0 ? tr('Début du livre') : tr('Fin du livre'));
       return;
@@ -722,6 +730,7 @@ export function mountReader(el, book, saved, { onBack, onSave, signal }) {
       fields +
       modePanel() +
       `<div class="more">${more('extra', 'tune', tr('Plus de réglages'))}${more('profiles', 'bookmark', tr('Mon profil de lecture'))}</div>`;
+    comfort.menu(sheet);
     syncFields();
   }
   function syncFields() {
@@ -1006,6 +1015,7 @@ export function mountReader(el, book, saved, { onBack, onSave, signal }) {
       stage();
     }
     shell.classList.toggle('focus');
+    comfort.phone();
     reflow();
   }
   function command(action) {
@@ -1035,7 +1045,7 @@ export function mountReader(el, book, saved, { onBack, onSave, signal }) {
       case 'wake':
         panel = '';
         stage();
-        if (key === 'wake') open('styles');
+        if (key === 'wake' && !shell.classList.contains('focus')) open('styles');
         else immersive();
         break;
       case 'theme':
@@ -1043,7 +1053,6 @@ export function mountReader(el, book, saved, { onBack, onSave, signal }) {
         break;
       case 'mode':
         p.mode = n;
-        zoom = 100;
         if (n === 2 || phone()) open('');
         reflow();
         buildPanel();
@@ -1152,9 +1161,7 @@ export function mountReader(el, book, saved, { onBack, onSave, signal }) {
         break;
       case 'zoomin':
       case 'zoomout':
-        zoom = Math.min(250, Math.max(100, zoom + (key === 'zoomin' ? 25 : -25)));
-        paint();
-        tell('Zoom · ' + zoom + ' %');
+        setZoom(Math.min(250, Math.max(100, zoom + (key === 'zoomin' ? 25 : -25))));
         break;
     }
   }
@@ -1164,7 +1171,7 @@ export function mountReader(el, book, saved, { onBack, onSave, signal }) {
       command(b.dataset.act);
       return;
     }
-    if (!view.contains(e.target) || performance.now() < gestureEnd || !selectionState()?.isCollapsed) return;
+    if (!view.contains(e.target) || (!book.comic && !selectionState()?.isCollapsed)) return;
     const h = e.target.closest('mark[data-hl]');
     if (h) {
       command('edit-' + h.dataset.hl);
@@ -1176,41 +1183,103 @@ export function mountReader(el, book, saved, { onBack, onSave, signal }) {
     }
     const rect = view.getBoundingClientRect(),
       x = (e.clientX - rect.left) / rect.width;
-    if (p.edges && p.mode !== 1 && zoom === 100 && (x < 0.23 || x > 0.77)) step(x < 0.23 ? -1 : 1);
-    else if (shell.classList.contains('focus')) open('styles');
-    else if (panel) immersive();
-    else if (phone()) open('styles');
-    else immersive();
+    const edge = p.edges && p.mode !== 1 && (x < 0.23 || x > 0.77);
+    const dir = (x < 0.23 ? -1 : 1) * (comfort.reverse() ? -1 : 1);
+    if (!book.comic || two || p.mode === 1) {
+      if (edge && zoom === 100) turning.tap(dir, e.clientY);
+      else immersive();
+      return;
+    }
+    // A second tap should zoom the current illustration, even at its edges.
+    // Let the fold start immediately but only commit a single tap after the delay.
+    if (tapTimer) {
+      cancelTap();
+      setZoom(zoom > 100 ? 100 : 200);
+      return;
+    }
+    const delay = 245;
+    const commit = !edge ? immersive : zoom > 100 ? () => step(dir) : turning.tap(dir, e.clientY, delay);
+    tapTimer = setTimeout(() => {
+      tapTimer = 0;
+      commit?.();
+    }, delay);
   });
   el.addEventListener('input', (e) => {
     const f = e.target,
       k = f.dataset.key;
     if (k) choose(k, f.type === 'checkbox' ? f.checked : Number(f.value));
-    if (f === seek) jump(layout[seek.valueAsNumber - 1].a);
   });
-  view.addEventListener(
-    'touchstart',
-    (e) => {
-      swipe =
-        e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, start: Date.now() } : null;
+  let tapTimer = 0;
+  function cancelTap() {
+    clearTimeout(tapTimer);
+    tapTimer = 0;
+  }
+  function setZoom(value) {
+    zoom = value;
+    paint();
+    tell('Zoom · ' + zoom + ' %');
+  }
+  signal.addEventListener('abort', cancelTap, { once: true });
+  window.addEventListener('blur', cancelTap, { signal });
+  window.addEventListener('lectivane-pause', cancelTap, { signal });
+  const panels=book.comic ? attachPanels({
+    view,pages,signal,neighbour,step,zoom:()=>zoom,
+    enabled:()=>!!p && !running && (!panel || !phone()) && p.mode!==1 && !two,
+    setZoom, cancelTap,
+    preview(n) {
+      if (n<0 || n>=layout.length) return null;
+      const leaf=pages.firstElementChild;
+      leaf.insertAdjacentHTML('beforeend',comic(n));
+      const block=leaf.lastElementChild;
+      block.dataset.visible='1';
+      pending.add(block);
+      drawNext();
+      return block;
     },
-    { passive: true },
-  );
-  view.addEventListener(
-    'touchend',
-    (e) => {
-      if (!swipe || !e.changedTouches.length || zoom !== 100 || p.mode === 1 || !selectionState()?.isCollapsed)
-        return;
-      const dx = e.changedTouches[0].clientX - swipe.x,
-        dy = e.changedTouches[0].clientY - swipe.y;
-      if (Math.abs(dx) > 44 && Math.abs(dx) > 1.5 * Math.abs(dy) && Date.now() - swipe.start < 850) {
-        gestureEnd = performance.now() + 430;
-        step(dx < 0 ? 1 : -1);
+    discard(block) {
+      observer?.unobserve(block);
+      pending.delete(block);
+      delete block.dataset.visible;
+      block.remove();
+      if (!block.dataset.busy) block.querySelector('canvas').width=0;
+    },
+  }) : null;
+  const turning=attachTurn({
+    view,signal,turn:step,enabled:comfort.pageCurl,started:cancelTap,
+    ready:()=>!!p && !running && (!panel || !phone()) && qmenu.hidden && zoom===100 &&
+      p.mode!==1 && !!selectionState()?.isCollapsed,
+    preview(delta,container) {
+      let n=neighbour(delta);
+      if (n<0 || n>=layout.length) return null;
+      if (!book.comic) {
+        const group=locate(groups,layout[n].a);
+        measure(groups[group]);
+        if (two && groups[group+1]) measure(groups[group+1]);
+        position(mem.loc);
+        n=neighbour(delta);
       }
-      swipe = null;
+      const copy=pages.cloneNode(false);
+      for (let k=0;k<advance();k++) {
+        const part=layout[n+k], leaf=document.createElement('div');
+        leaf.className='leaf';
+        if (part) leaf.innerHTML=book.comic ? comic(n+k) :
+          '<div class="flow">'+fragment(part.a,part.z,true)+'</div>';
+        copy.append(leaf);
+      }
+      container.append(copy);
+      const blocks=copy.querySelectorAll('.comicpage');
+      for (const block of blocks) observer?.observe(block);
+      return ()=>{
+        for (const block of blocks) {
+          if (!copy.contains(block)) continue;
+          observer?.unobserve(block);
+          pending.delete(block);
+          delete block.dataset.visible;
+          if (!block.dataset.busy) block.querySelector('canvas').width=0;
+        }
+      };
     },
-    { passive: true },
-  );
+  });
   window.addEventListener(
     'keydown',
     (e) => {
@@ -1218,12 +1287,17 @@ export function mountReader(el, book, saved, { onBack, onSave, signal }) {
       if (!el.clientWidth || e.altKey || e.ctrlKey || e.metaKey || !p) return;
       if (e.key === 'Escape') {
         e.preventDefault();
+        if (seeker.cancelPreview()) return;
         if (!qmenu.hidden) hideSelect();
         else if (panel) open('');
         else if (shell.classList.contains('focus')) {
-          shell.classList.remove('focus');
-          reflow();
+          immersive();
         } else onBack();
+        return;
+      }
+      if (e.composedPath()[0]===seek && !book.comic && ['ArrowLeft','ArrowUp','ArrowDown','ArrowRight'].includes(e.key)) {
+        e.preventDefault();
+        step(e.key==='ArrowRight' || e.key==='ArrowUp' ? 1 : -1);
         return;
       }
       if (e.composedPath()[0].matches?.('input,textarea,select,[contenteditable=true]')) return;
@@ -1264,11 +1338,29 @@ export function mountReader(el, book, saved, { onBack, onSave, signal }) {
     },
     { signal, capture: true },
   );
+  const seeker=attachSeek({
+    slider:seek,signal,position:()=>mem.loc,jump,
+    locate:value=>book.comic ? layout[value-1].a : Math.min(value,book.len-1),
+    describe(loc) {
+      const index=pageIndex(loc), last=index+advance()>=layout.length;
+      const progress=!book.comic && !loc ? 0 : last ? 100 :
+        Math.max(loc ? 1 : 0,Math.min(99,Math.round(100*loc/book.len)));
+      const from=p.mode===1?loc:layout[index].a;
+      const sample=book.comic?'':book.words.slice(from,Math.min(from+16,layout[index].z)).map(word=>word.slice(0,50)).join(' ');
+      return {name:book.comic && !book.pdf ? tr('Planche') : tr('Page'),page:index+1,total:layout.length,
+        progress,title:book.comic?'':String(cname(loc)||'').slice(0,120),sample};
+    },
+  });
   const watch = new ResizeObserver(() => {
     const w = el.clientWidth,
       h = el.clientHeight;
     const wasHidden = lastWidth <= 0;
-    if (lastWidth === w && lastHeight === h) return;
+    if (lastWidth === w && lastHeight === h) {
+      if (book.comic || !shell.classList.contains('focus')) return;
+      const leaf = pages.querySelector('.leaf')?.getBoundingClientRect();
+      if (!leaf || !leaf.width || !leaf.height || (leaf.height === pageHeight &&
+          Math.abs(leaf.width - parseFloat(metric.style.width)) < 0.1)) return;
+    }
     lastWidth = w;
     lastHeight = h;
     if (!w) return;
@@ -1287,6 +1379,7 @@ export function mountReader(el, book, saved, { onBack, onSave, signal }) {
     display(true);
   }
   watch.observe(el);
+  if (!book.comic) watch.observe(pages);
   persist();
   signal.addEventListener(
     'abort',

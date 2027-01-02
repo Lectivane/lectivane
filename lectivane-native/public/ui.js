@@ -231,42 +231,12 @@ export function accountRole(u) {
     : u.directoryRole==='manager' ? tr('Administrateur') : tr('Lecteur');
 }
 
-const connectorIcons = {
-  "bookorbit": "Library",
-  "calibre": "Library",
-  "calibreserver": "Library",
-  "grimmory": "Library",
-  "kavita": "Library",
-  "komga": "Library",
-  "opds": "Library",
-  "audiobookshelf": "Headphones",
-  "librivox": "Headphones",
-  "oidc": "KeyRound",
-  "plex": "KeyRound",
-  "anilist": "Search",
-  "applebooks": "Search",
-  "bnf": "Search",
-  "gutenberg": "Search",
-  "hardcover": "Search",
-  "jikan": "Search",
-  "mangadex": "Search",
-  "openlibrary": "Search",
-  "jackett": "Server",
-  "newznab": "Server",
-  "prowlarr": "Server",
-  "soulseek": "CloudDownload",
-  "torrent": "CloudDownload",
-  "transmission": "CloudDownload",
-  "usenet": "CloudDownload",
-  "webshare": "CloudDownload",
-  "jellyfin": "jellyfin"
-};
+const logoTypes = { jellyfin:'svg', torrent:'svg', newznab:'ico', soulseek:'ico', webshare:'ico', oidc:'jpg', bnf:'ico' };
 export const torrentLogoId = client => client === 'transmission' ? 'transmission' : 'torrent';
 export function serviceLogoPath(id) {
   if (id === 'local' || id === 'lectivane') return '/assets/mark.svg';
-  if (id === 'comicvine') return '/assets/logos/comicvine.png';
-  const glyph = Object.hasOwn(connectorIcons,id) ? connectorIcons[id] : 'Server';
-  return '/assets/logos/'+glyph+'.svg';
+  const version = ['jellyfin','mangadex'].includes(id) ? '?v=2' : '';
+  return '/assets/logos/'+id+'.'+(logoTypes[id] || 'png')+version;
 }
 export function serviceLogo(id) {
   id=id.replace(/-[a-f0-9]{12}$/,'');

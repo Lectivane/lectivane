@@ -32,6 +32,7 @@ func (p *panel) taskNotice(kind, message, action, label, glyph, attrs string) {
 }
 
 type taskContext struct {
+	ownerID                     int64
 	admin, queue, paused        bool
 	inventories, labels, copies M
 }

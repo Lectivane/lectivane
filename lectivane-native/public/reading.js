@@ -11,7 +11,7 @@ export function readableCopy(item) {
 
 // Coalesce fast gestures. An older tab must never overwrite a newer revision.
 // The settings are sent only when changed, separately from per-copy positions.
-function syncReading(params, saved, api, error) {
+export function syncReading(params, saved, api, error) {
   let revision = saved.revision,
     lastLocation,
     settings,
@@ -30,7 +30,7 @@ function syncReading(params, saved, api, error) {
     const snapshot = pending;
     pending = null;
     const next = JSON.stringify(snapshot.settings);
-    const stationary = snapshot.position.loc === lastLocation;
+    const stationary = revision > 0 && snapshot.position.loc === lastLocation;
     const data = { ...params, revision, position: snapshot.position, progress: snapshot.progress,
       locator: stationary ? undefined : snapshot.locator, stationary };
     if (next !== settings) data.settings = snapshot.settings;
@@ -42,7 +42,8 @@ function syncReading(params, saved, api, error) {
       })
       .catch((e) => {
         stale = [401, 403, 404, 409].includes(e.status);
-        if (!stale) pending ??= snapshot;
+        if (stale) pending = null;
+        else pending ??= snapshot;
         error(stale ? e.message : tr('Lecture non enregistrée. Vérifiez la connexion.'));
       })
       .finally(() => {
@@ -51,14 +52,13 @@ function syncReading(params, saved, api, error) {
     await inFlight;
   }
   function schedule(data) {
-    // The first update reflects the settings received on open. Do not write
-    // those back over another device's changes when only the page moved.
+    if (stale) return;
+    // Mounting, even on a new copy, only establishes the baseline. Opening a
+    // second tab must not create a revision or overwrite a position from Kobo.
     if (settings === undefined) {
       settings = JSON.stringify(data.settings);
-      if (revision) {
-        lastLocation = data.position.loc;
-        return;
-      }
+      lastLocation = data.position.loc;
+      return;
     }
     pending = structuredClone(data);
     clearTimeout(timer);
@@ -67,7 +67,7 @@ function syncReading(params, saved, api, error) {
   return { schedule, flush };
 }
 
-export async function openReading(item, { api, getState, report, afterClose }) {
+export async function openReading(item, { api, getState, report, afterClose, holdPage }) {
   const account = getState().user?.id;
   if (active || !account || !readableCopy(item)) return;
   const params = { ...item.params, account };
@@ -107,8 +107,7 @@ export async function openReading(item, { api, getState, report, afterClose }) {
     if (closing) return;
     closing = true;
     ctrl.abort();
-    dialog.close();
-    dialog.remove();
+    if (!holdPage?.(dialog)) { dialog.close(); dialog.remove(); }
     try {
       await Promise.all([book?.dispose?.(), sync?.flush()]);
     } finally {
@@ -160,6 +159,7 @@ export async function openReading(item, { api, getState, report, afterClose }) {
       { signal },
     );
     window.addEventListener('pagehide', () => sync?.flush(), { signal });
+    window.addEventListener('lectivane-pause', () => sync?.flush(), { signal });
     window.addEventListener('online', () => sync?.flush(), { signal });
   } catch (e) {
     if (signal.aborted) return;

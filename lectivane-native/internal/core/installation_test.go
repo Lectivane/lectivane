@@ -9,7 +9,51 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 )
+
+func TestConnectorLogos(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "logos.json")
+	if logos, err := readConnectorLogos(dir); err != nil || logos != nil {
+		t.Fatal("optional artwork must not be required")
+	}
+	for _, raw := range [][]byte{[]byte(`{"plex.png":"YWJj"}`), make([]byte, 524289)} {
+		if err := os.WriteFile(p, raw, 0600); err != nil {
+			t.Fatal(err)
+		}
+		if logos, err := readConnectorLogos(dir); err == nil || logos != nil {
+			t.Fatal("unexpected artwork accepted")
+		}
+	}
+	if err := os.Remove(p); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(p, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readConnectorLogos(dir); err == nil {
+		t.Fatal("directory accepted as a pack")
+	}
+	assets := fstest.MapFS{"assets/logos/plex.png.svg": {Data: []byte("<svg/>")}}
+	cfg := Config{}
+	for _, want := range []struct{ mime, content string }{{"image/svg+xml", "<svg/>"}, {"image/png", "image"}} {
+		for _, method := range []string{"GET", "HEAD"} {
+			w := httptest.NewRecorder()
+			r := httptest.NewRequest(method, "/assets/logos/plex.png?v=2", nil)
+			if !cfg.serveConnectorLogo(w, r, assets, "assets/logos/plex.png") || w.Code != 200 || w.Header().Get("Content-Type") != want.mime ||
+				method == "GET" && w.Body.String() != want.content || method == "HEAD" && w.Body.Len() != 0 {
+				t.Fatal(method, w.Code, w.Header())
+			}
+		}
+		cfg.connectorLogos = map[string][]byte{"plex.png": []byte("image")}
+	}
+	for _, name := range []string{"logos.json", "assets/logos/../plex.png", "assets/logos/config/setup-code", "assets/logos/unknown.jpg"} {
+		if cfg.serveConnectorLogo(httptest.NewRecorder(), httptest.NewRequest("GET", "/", nil), assets, name) {
+			t.Fatal("unexpected asset", name)
+		}
+	}
+}
 
 func testInstaller(t *testing.T, dir, data string) *Server {
 	t.Helper()

@@ -55,6 +55,15 @@ Dans le terminal Bash du NAS, en administrateur, adaptez le chemin avant toute c
 install -d -o 1000 -g 1000 -m 0700 /mnt/user/appdata/lectivane/{config,data,downloads}
 ```
 
+**Si seul `config/` reste à préparer**, placez-vous dans son dossier parent avec `cd /mnt/user/appdata/lectivane`. Vérifiez le chemin et l’absence de lien symbolique. Depuis le terminal `root` de l’hôte, exécutez ces deux commandes sur le dossier dédié à Lectivane.
+
+```bash
+chown 1000:1000 config/
+chmod 700 config/
+```
+
+`stat -c '%u:%g %a %n' config/` doit afficher `1000:1000 700 config/`. Ces commandes laissent `data/` et `downloads/` intacts.
+
 Avec un Compose personnalisé, définissez `LECTIVANE_DIR=/mnt/user/appdata/lectivane` dans le `.env` et ajoutez au service les trois sous-dossiers.
 
 ```yaml
@@ -169,7 +178,7 @@ Pour une **installation neuve**, remplacez `livres.example.org` aux deux endroit
 name: lectivane
 services:
   lectivane:
-    image: ghcr.io/lectivane/lectivane:1.8.3-go.1
+    image: ghcr.io/lectivane/lectivane:1.9.0-go.1
     container_name: lectivane
     init: true
     restart: unless-stopped

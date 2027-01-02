@@ -1,44 +1,15 @@
 // Files are fetched through the same authenticated route as a download.
 // Never mount an EPUB document in the live DOM or navigate to its resources.
 import { tr } from './locale.js';
+import { fetchFile, archiveReader, tooLarge, sourcePDF, sourceText, maxEpubBytes } from './reading-source.js';
 
 const MiB = 1024 ** 2;
 const collator = new Intl.Collator('fr', { numeric: true, sensitivity: 'base' });
-const tooLarge = () => new Error(tr('Ce fichier dépasse les limites du lecteur. Utilisez le téléchargement.'));
 const unreadable = () => new Error(tr('Impossible de lire ce fichier. Vérifiez son format et sa protection.'));
 const cleanText = (s) => s?.replace(/\s+/g, ' ').trim() || '';
 const entryLimit = 12000;
 const elements = (node, name) => Array.from(node.getElementsByTagNameNS('*', name));
 const textDecoder = new TextDecoder();
-
-async function fetchFile(item, signal, onProgress) {
-  const max = ['epub', 'txt'].includes(item.ext) ? (item.ext === 'txt' ? 8 : 64) * MiB : 256 * MiB;
-  if (item.bytes > max) throw tooLarge();
-  const res = await fetch('/api/library/file?' + new URLSearchParams(item.params), {
-    signal,
-    cache: 'no-store',
-    redirect: 'error',
-  });
-  if (!res.ok) throw new Error(tr('Ce fichier n’est plus disponible pour votre compte.'));
-  const length = Number(res.headers.get('Content-Length')) || item.bytes;
-  const source = res.body.getReader(),
-    chunks = [];
-  let size = 0;
-  try {
-    if (length > max) throw tooLarge();
-    for (;;) {
-      const { done, value } = await source.read();
-      if (done) break;
-      size += value.length;
-      if (size > max) throw tooLarge();
-      chunks.push(value);
-      if (length) onProgress(Math.min(100, Math.round((100 * size) / length)));
-    }
-  } finally {
-    await source.cancel().catch(() => {});
-  }
-  return new Blob(chunks);
-}
 
 function xml(data) {
   // Parse inert XML, without entity declarations or browser HTML loading.
@@ -75,7 +46,7 @@ function local(base, href) {
 async function archive(file, signal) {
   await import('./assets/reader/zip-native.min.mjs');
   const zip = globalThis.zip;
-  const reader = new zip.ZipReader(new zip.BlobReader(file), { useWebWorkers: false });
+  const reader = new zip.ZipReader(archiveReader(zip, file), { useWebWorkers: false });
   const entries = new Map();
   try {
     let count = 0;
@@ -122,8 +93,8 @@ function novel(item) {
     title: item.title,
     author: item.author || '',
   };
-  function section(name, lines, heading = '', source = '') {
-    let first = true;
+  function section(name, lines, heading = '', source = '', continued = false) {
+    let first = !continued;
     for (const line of lines) {
       const text = cleanText(line.text ?? line);
       if (!text) continue;
@@ -357,9 +328,13 @@ function comicBook(item, zip) {
 }
 
 export async function readBook(item, signal, onProgress) {
+  const pdf = sourcePDF(item, signal, fixed, fit);
+  if (pdf) return pdf;
   const blob = await fetchFile(item, signal, onProgress);
+  const text = sourceText(item, blob, novel);
+  if (text) return text;
   try {
-    const head = await blob.slice(0, 10).text();
+    const head = blob.read ? textDecoder.decode(await blob.read(0, 10)) : await blob.slice(0, 10).text();
     if (head.startsWith('%PDF-')) return await pdfBook(item, blob, signal);
     if (item.ext === 'txt') {
       const { section, finish } = novel(item);
@@ -370,7 +345,7 @@ export async function readBook(item, signal, onProgress) {
     const zip = await archive(blob, signal);
     try {
       if (zip.entries.has('META-INF/container.xml')) {
-        if (blob.size > 64 * MiB) throw tooLarge();
+        if (blob.size > maxEpubBytes) throw tooLarge();
         const book = await epub(item, zip, signal);
         await zip.close();
         return book;
@@ -386,3 +361,5 @@ export async function readBook(item, signal, onProgress) {
     throw unreadable();
   }
 }
+
+export { archive, xml, local };

@@ -70,7 +70,7 @@
           {{if .Plex}}
           <div id="plexPanel" {{if .Preview}}hidden{{end}}>
             <small id="plexHint" hidden>{{tr $.Lang "Confirmez votre compte chez Plex. Le responsable vérifiera votre réponse avant de vous importer."}}</small>
-            <button type="button" id="plex"><img src="/assets/logos/KeyRound.svg" width="22" height="22" alt="">{{tr $.Lang "Continuer avec Plex"}}</button>
+            <button type="button" id="plex"><img src="/assets/logos/plex.png" width="22" height="22" alt="">{{tr $.Lang "Continuer avec Plex"}}</button>
             <label class="remember"><input type="checkbox" id="plexShortcut"><span class="tick">{{template "icon" "Check"}}</span>{{tr $.Lang "Afficher Plex sur cet appareil"}}</label>
             <small id="plexMessage" role="status"></small>
           </div>{{end}}

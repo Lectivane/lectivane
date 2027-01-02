@@ -1059,8 +1059,11 @@ const username = () =>
     '',
     'autocomplete="username" minlength="2" maxlength="50" required autofocus'
   );
-const noteField =
-  localize('<label class="field">Note pour l’administrateur (facultatif)<textarea name="note" rows="2" maxlength="500" placeholder="Langue, édition ou narration souhaitée…"></textarea></label>');
+const ownerRequest = () => state.user?.role === 'owner' && !state.requestOnly;
+function noteField() {
+  const label = ownerRequest() ? tr('Note facultative') : tr('Note pour l’administrateur (facultatif)');
+  return localize`<label class="field">${esc(label)}<textarea name="note" rows="2" maxlength="500" placeholder="Langue, édition ou narration souhaitée…"></textarea></label>`;
+}
 import {securityPanel} from './security.js';
 const passwordResets = new WeakMap();
 function login(next) {
@@ -1105,6 +1108,7 @@ function details(b, f) {
     requested = pending(b, f);
   const differentEdition = have && b.isbn && have.book.isbn && !copies(b,f).some(c=>c.book.isbn===b.isbn);
   const mode=ruleFor(f,b);
+  const ownSearch=ownerRequest() && state.acquisitionReady!==false;
   const transfer = !have && state.requests?.find(r=>r.bookNotice && (r.bookId||r.book?.id)===b.id && r.format===f);
   const recover = transfer?.canPickTorrent && mode!=='deny';
   const pack = transfer?.bookNotice==='pack';
@@ -1185,6 +1189,9 @@ function details(b, f) {
               ? button('cm-follow',state.following?.some(r=>r.id===requested.request)?tr('Ne plus suivre'):tr('Suivre cette demande'),'Bookmark','',dataId(requested.request)) : '')
           : mode === 'deny'
             ? localize('<span class="status rejected">Demandes bloquées pour ce format</span>')
+            : ownSearch
+              ? button('files', tr('Rechercher le fichier'), 'Search', 'primary', d) +
+                button('request', mode === 'auto' ? tr('Laisser Lectivane choisir') : tr('Choisir plus tard'), 'Plus', '', d)
             : suggest
               ? button('files', tr('Toutes les sources'), 'Search', '', d) +
                 button(
@@ -1205,7 +1212,7 @@ function details(b, f) {
     </div>
     <div class="detailFooter">${issueLink(state,b,f,copies(b,f))}
       ${otherActions ? localize`<details class="detailTools"><summary>Autres actions ${icon('ChevronDown',15)}</summary>
-       <div>${!have && !requested && !suggest && !state.requestOnly && mode!=='deny' ? button('files',tr('Rechercher dans les sources'),'Search','link',d):''}
+       <div>${!have && !requested && !suggest && !ownSearch && !state.requestOnly && mode!=='deny' ? button('files',tr('Rechercher dans les sources'),'Search','link',d):''}
        ${!have ? button('mark', tr('Déjà dans ma bibliothèque'), 'BookMarked', 'link', d) : ''}
        ${corrections}
        ${state.user?.admin ? button('seriesAttach',linkFor(b.id)||b.seriesName?tr('Modifier le rattachement'):tr('Rattacher à une série'),'Link2','link',dataId(b.id))+
@@ -1231,7 +1238,7 @@ function details(b, f) {
     cancelSuggestions = showSuggestions(modal.querySelector('.bookMatches'), b, f, {
       api,
       refresh,
-      noteField,
+      noteField:noteField(),
       mailField: file=>requestMail(f,b,file),
     });
   }
@@ -1242,14 +1249,17 @@ function requestMail(f,b={},file={}) {
 function request(b, f) {
   if (!state.user) return login(() => details(b, f));
   if (ruleFor(f,b) === 'deny') return blocked();
-  openDialog(tr('Nouvelle demande'),requestForm(b,f));
+  openDialog(ownerRequest() && ruleFor(f,b)!=='auto' ? tr('Choisir plus tard') : tr('Nouvelle demande'),requestForm(b,f));
 }
 function requestForm(b, f) {
   const auto = ruleFor(f,b) === 'auto';
+  const later = ownerRequest() && !auto;
+  const label = auto ? tr('Lancer la recherche automatique') : later ? tr('Enregistrer') : tr('Envoyer la demande');
   return `<div class="rqRow">${editionSummary(b,f,bookKind(f,b,state.classification))}</div>
+    ${later ? `<p>${tr('Vous pourrez choisir le fichier plus tard dans Demandes.')}</p>` : ''}
     ${state.requestOnly ? `<p>${tr('Le responsable de la demande recherchera le fichier et décidera du téléchargement.')}</p>` : ''}
     ${auto ? localize('<p>La demande sera approuvée automatiquement. Lectivane cherchera le meilleur fichier et lancera le téléchargement si un résultat correspond.</p>') : ''}
-    <form data-form="request" ${dataId(b.id)} data-format="${f}">${noteField}${requestMail(f,b)}${submit(auto ? tr('Lancer la recherche automatique') : tr('Envoyer la demande'), auto ? 'Download' : 'Plus')}</form>`;
+    <form data-form="request" ${dataId(b.id)} data-format="${f}"${later ? ' data-later' : ''}>${noteField()}${requestMail(f,b)}${submit(label, auto ? 'Download' : later ? 'Check' : 'Plus')}</form>`;
 }
 function newRequest() {
   if (!state.user) return login(newRequest);
@@ -1262,11 +1272,11 @@ function manualRequestForm(title) {
   const initial=Object.hasOwn(allowed,preferred)?preferred:Object.keys(allowed)[0];
   return localize`<form data-form="request">
     ${field('title', tr('Titre'), 'text', title, 'required maxlength="250"')}${field('author', tr('Auteur'), 'text', '', 'required maxlength="200"')}
-    ${select('format', tr('Format'), allowed, initial)}<small>${esc(state.policy.summary)}</small>${noteField}
+    ${select('format', tr('Format'), allowed, initial)}<small>${esc(state.policy.summary)}</small>${noteField()}
     <div id="manualMail">${requestMail(initial)}</div>
     <label class="check confirmSearch"><input type="checkbox" name="searchConfirmed" required>
       <span>${state.requestOnly?tr('J’ai vérifié que ce titre est absent de la bibliothèque dans le format souhaité.'):tr('J’ai cherché ce titre dans la bibliothèque et dans « Fichiers à télécharger » sans le trouver dans le format souhaité.')}</span></label>
-    ${submit(tr('Envoyer la demande'), 'Plus')}</form>`;
+    ${submit(ownerRequest() ? tr('Enregistrer') : tr('Envoyer la demande'), 'Plus')}</form>`;
 }
 let issueIndex=0,issueLoad;
 async function renderIssues() {
@@ -1588,10 +1598,13 @@ async function inventoryChoices(form) {
 }
 async function bookFiles(b, f) {
   if (!b || ruleFor(f,b) === 'deny') return blocked();
+  const later = ownerRequest() && ruleFor(f,b)!=='auto'
+    ? button('request', tr('Choisir plus tard'), 'Plus', 'link', dataId(b.id)+` data-format="${esc(f)}"`)
+    : '';
   const panel = localize`<form data-form="bookFiles" ${dataId(b.id)}>
     <input name="format" type="hidden" value="${esc(f)}">
     <div class="line"><input type="search" name="q" value="${esc(b.title)}" aria-label="Recherche de fichiers" placeholder="Titre ou auteur" maxlength="160" required autofocus>${submit(tr('Rechercher'), 'Search')}</div></form>
-    <div id="results"></div>`;
+    <div id="results"></div>${later}`;
   openDialog(tr('Choisir un fichier'), sourceLayout(panel, b, f, readingLanguage()), true);
   await searchFiles(modal.querySelector('form'));
 }
@@ -2808,6 +2821,7 @@ async function submitForm(form, submitter) {
       if (id) {
         data.id = id;
         data.format = chosen;
+        if (form.hasAttribute('data-later')) data.deferChoice = true;
       }
       await mutate(
         'requests',

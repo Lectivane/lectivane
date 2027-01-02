@@ -23,6 +23,7 @@ import (
 )
 
 type Config struct {
+	connectorLogos                   map[string][]byte
 	Defaults                         DeploymentDefaults
 	Setup, Proxy, Version, Downloads string
 	Owner, OwnerPasswordFile         string
@@ -65,6 +66,7 @@ type input struct {
 	Photo                                                             string  `json:"photo"`
 	UseDisplayForLogin                                                bool    `json:"useDisplayForLogin"`
 	SearchConfirmed                                                   bool    `json:"searchConfirmed"`
+	DeferChoice                                                       bool    `json:"deferChoice"`
 	seriesGenre                                                       string
 	LoginProvider, Category                                           string
 	Address                                                           *string
@@ -139,6 +141,33 @@ func security(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// A filtered distribution embeds a local SVG fallback next to each missing
+// connector icon. All views use the same URL, including the sign-in page.
+func (cfg Config) serveConnectorLogo(w http.ResponseWriter, r *http.Request, assets fs.FS, name string) bool {
+	if !strings.HasPrefix(name, "assets/logos/") || !fs.ValidPath(name) {
+		return false
+	}
+	file := strings.TrimPrefix(name, "assets/logos/")
+	if strings.Contains(file, "/") || !among(path.Ext(file), ".svg", ".png", ".jpg", ".ico") {
+		return false
+	}
+	content, ok := cfg.connectorLogos[file]
+	if !ok {
+		var err error
+		content, err = fs.ReadFile(assets, name+".svg")
+		if err != nil {
+			return false
+		}
+		file += ".svg"
+	}
+	if strings.HasSuffix(file, ".svg") {
+		w.Header().Set("Content-Type", "image/svg+xml")
+	}
+	w.Header().Set("Cache-Control", "private, no-cache")
+	http.ServeContent(w, r, file, time.Time{}, bytes.NewReader(content))
+	return true
 }
 
 func (a *App) routes(assets fs.FS) http.Handler {
@@ -224,7 +253,11 @@ func (a *App) routes(assets fs.FS) http.Handler {
 			return
 		}
 		if r.URL.Path != "/" {
-			info, err := fs.Stat(assets, strings.TrimPrefix(r.URL.Path, "/"))
+			name := strings.TrimPrefix(r.URL.Path, "/")
+			info, err := fs.Stat(assets, name)
+			if errors.Is(err, fs.ErrNotExist) && cfg.serveConnectorLogo(w, r, assets, name) {
+				return
+			}
 			if err != nil || info.IsDir() {
 				http.NotFound(w, r)
 				return

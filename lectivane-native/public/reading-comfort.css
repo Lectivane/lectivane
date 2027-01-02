@@ -1,0 +1,147 @@
+.comfort {
+  color:inherit; border:1px solid var(--line); border-radius:14px; padding:0 14px;
+  margin:14px 0; font:500 15px/1.35 DM,system-ui,sans-serif; text-align:left
+}
+.comfort summary {
+  font-weight:700; cursor:pointer; padding:14px 0;
+  color:var(--action); min-height:48px
+}
+.comfort summary:focus-visible { outline:2px solid currentColor; outline-offset:3px }
+#lv14 .lvbox .comfort label, #fields .comfort label {
+  display:flex; align-items:center; gap:12px; min-height:50px; border:0;
+  border-top:1px solid var(--line); font-size:15px; padding:8px 0; cursor:pointer
+}
+#lv14 .lvbox .comfort input, #fields .comfort input {
+  display:block; appearance:auto; flex:none; width:21px; height:21px; margin:0;
+  accent-color:var(--coral,var(--action))
+}
+.comfort p { color:inherit; line-height:1.55; font-size:13px; margin:8px 0 15px; text-wrap:pretty }
+@media (prefers-reduced-motion:no-preference) { .comfort .reducedMotion { display:none } }
+
+/* La valeur, la piste et le curseur natif partagent la même échelle de pages. */
+#lv14 .lvbox .legend { opacity:1; font-size:12px; line-height:18px; gap:5px }
+#lv14 .lvbox .legend .pnum, #lv14 .lvbox .legend .percent { white-space:nowrap; font-weight:650 }
+#lv14 .lvbox .legend .percent { display:inline; color:var(--initial); font-size:13px }
+#lv14 .lvbox .legend button.estimate {
+  display:block; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  line-height:20px; font-size:12px; opacity:.87
+}
+#lv14 .lvbox .turn { width:48px; height:48px; min-height:48px }
+#lv14 .lvbox .meter input.seek[type='range'], #album .tools input[type='range'] {
+  --read:var(--initial,#ff906c);
+  --rest:color-mix(in srgb,var(--ink,#fff) 36%,var(--paper,#1b1f25));
+  --way:to right;
+  appearance:none; -webkit-appearance:none; background:none; display:block; margin:0;
+  padding:0; border:0; height:48px; width:100%; min-width:0; touch-action:none;
+  color:inherit; opacity:1; cursor:pointer
+}
+#album .tools input[type='range'] { --read:var(--action); --paper:var(--panel) }
+#lv14 .lvbox .meter input.seek[dir=rtl], #album .tools input[dir=rtl] { --way:to left }
+#lv14 .lvbox .meter input.seek::-webkit-slider-runnable-track,
+#album .tools input::-webkit-slider-runnable-track {
+  height:8px; border-radius:8px;
+  background:linear-gradient(var(--way),var(--read) 0% var(--pc),var(--rest) var(--pc) 100%)
+}
+#lv14 .lvbox .meter input.seek[type='range']::-webkit-slider-thumb,
+#album .tools input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance:none; height:18px; width:18px; border-radius:50%;
+  margin-top:-5px; background:var(--read); border:3px solid var(--paper);
+  box-shadow:0 0 0 1.5px var(--read),0 1px 3px #0003
+}
+#lv14 .lvbox .meter input.seek:disabled::-webkit-slider-thumb,
+#album .tools input:disabled::-webkit-slider-thumb { visibility:hidden }
+#lv14 .lvbox .meter input.seek::-moz-range-track {
+  height:8px; border-radius:8px;
+  background:linear-gradient(var(--way),var(--read) 0% var(--pc),var(--rest) var(--pc) 100%)
+}
+#lv14 .lvbox .meter input.seek::-moz-range-thumb {
+  background:var(--read); border:3px solid var(--paper); box-shadow:0 0 0 1.5px var(--read)
+}
+#lv14 .lvbox .meter input.seek:disabled::-moz-range-thumb { visibility:hidden }
+@container lvpaper (max-width:380px) {
+  #lv14 .lvbox .paperfoot { margin:0 8px; gap:6px }
+  #lv14 .lvbox .legend, #lv14 .lvbox .legend button.estimate { font-size:11px }
+}
+@media (min-height:501px) { #album:not(.quiet) { grid-template-rows:58px minmax(0,1fr) 102px } }
+/* En immersion, la fenêtre et le lecteur utilisent le même rectangle. Ne
+   réserver ni la ligne du bouton de réveil ni les marges des commandes. */
+:root[data-immersion], :root[data-immersion] body, :root[data-immersion] #lv14,
+:root[data-immersion] #lv14::backdrop { background:var(--reading-surface) }
+#lv14.lecture-locale:has(.shell.focus) { padding:0 }
+#lv14.lecture-locale .lvbox .focus .read { grid-template-rows:minmax(0,1fr) }
+#lv14.lecture-locale .lvbox .focus .view { margin:0 }
+/* Le papier va au bord. Seules les lignes de texte sont en retrait. */
+#lv14 .lvbox .focus .read:not(.fixed) .pages {
+  inset: max(24px,env(safe-area-inset-top)) max(var(--pad),env(safe-area-inset-right))
+         max(8px,env(safe-area-inset-bottom)) max(var(--pad),env(safe-area-inset-left))
+}
+#lv14 .lvbox .focus .comicjump { display:none }
+#lv14 .lvbox .focus .fixed { background:#000 }
+#lv14 .lvbox .focus .fixed .pages { inset-inline:0 }
+#lv14 .lvbox .focus .comicpage small { color:#f8f6f2 }
+/* L’action reste accessible au clavier et au lecteur d’écran sans prendre
+   la place d’une ligne ni intercepter les gestes de lecture. */
+#lv14 .lvbox .focus .unlock {
+  position:absolute; bottom:0; left:50%; transform:translateX(-50%);
+  pointer-events:none; opacity:0; margin:0; z-index:2
+}
+#lv14 .lvbox .focus .unlock i { display:none }
+#lv14 .lvbox .focus .unlock:focus-visible {
+  opacity:1; pointer-events:auto; background:var(--paper); color:var(--ink);
+  width:max-content; max-width:100%; min-height:48px; padding:6px 12px
+}
+#lv14 .lvbox .focus .unlock:focus-visible::after { content:attr(aria-label) }
+
+/* La carte flotte au-dessus des commandes sans modifier la taille de la page. */
+#album .tools { position:relative; --initial:var(--action); --paper:var(--panel) }
+#album .tools .meter { display:flex; flex:1; min-width:0; align-items:center }
+#album .tools input[type='range'], #lv14 .lvbox .meter input.seek[type='range'] { flex:1 }
+#album .seekPreview, #lv14 .lvbox .seekPreview {
+  position:absolute; z-index:6; bottom:calc(100% + 10px); left:50%; transform:translateX(-50%);
+  box-sizing:border-box; width:min(340px,calc(100% - 16px)); text-align:left; pointer-events:none;
+  padding:13px 16px; border-radius:16px; color:var(--ink,#faf7f1); background:var(--paper,#242a32);
+  border:1px solid color-mix(in srgb,currentColor 20%,transparent);
+  font:500 14px/1.4 DM,system-ui,sans-serif; box-shadow:0 4px 20px #0002
+}
+#album .seekPreview strong, #lv14 .lvbox .seekPreview strong {
+  font-weight:700; font-variant-numeric:tabular-nums; color:var(--initial,#ff906c)
+}
+#album .seekPreview span, #lv14 .lvbox .seekPreview span {
+  display:block; font-weight:650; white-space:nowrap; text-overflow:ellipsis; overflow:hidden
+}
+#lv14 .lvbox .seekPreview .extract:not(:empty) {
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; white-space:normal;
+  font:400 15px/1.45 Lora,serif; overflow-wrap:anywhere; margin-top:5px
+}
+#album .meter .seekBack, #lv14 .lvbox .meter .seekBack {
+  color:var(--initial,#ff906c); border:0; padding:0 5px; background:none; flex:none;
+  min-width:48px; min-height:48px; width:auto; margin:0 8px 0 0; justify-content:center;
+  white-space:nowrap; font:700 14px/1 DM,system-ui,sans-serif
+}
+#album .meter .seekBack[hidden], #lv14 .lvbox .meter .seekBack[hidden],
+#album .seekPreview[hidden], #lv14 .lvbox .seekPreview[hidden] { display:none }
+#album .meter .seekBack span, #lv14 .lvbox .meter .seekBack span {
+  display:flex; align-items:center; justify-content:center; gap:5px; padding:7px 9px;
+  background:color-mix(in srgb,currentColor 10%,transparent); border-radius:14px
+}
+#lv14 .lvbox .seekBack svg { fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round }
+@media (max-height:400px) { #lv14 .lvbox .seekPreview .extract:not(:empty) { -webkit-line-clamp:1 } }
+
+/* La page dévoilée garde la géométrie du livre. Aucun calque n'intercepte les gestes. */
+.pageFold, .pageFold > canvas, .underPage, .nextPage {
+  position:absolute; inset:0; width:100%; height:100%; overflow:hidden;
+  pointer-events:none; user-select:none; -webkit-user-select:none
+}
+.pageFold { isolation:isolate; contain:strict }
+.underPage { background:var(--paper) }
+#album .underPage { background:#101317 }
+#lv14 .lvbox .view:not(.long):not(.zoom) { touch-action:pan-y }
+/* Le déplacement d'une planche reste local au lecteur PDF. Une planche
+   voisine peut dépasser du cadre sans jamais déplacer l'écran Android. */
+#lv14 .lvbox .fixed .view.joined,
+#lv14 .lvbox .fixed .view.joined .leaf { touch-action:none; overflow:clip }
+#lv14 .lvbox .fixed .view.joined { cursor:grab }
+#lv14 .lvbox .fixed .view.joined:active { cursor:grabbing }
+#lv14 .lvbox .fixed .view.joined .comicpage {
+  position:absolute; inset:0 auto auto 0; margin:0; pointer-events:none
+}

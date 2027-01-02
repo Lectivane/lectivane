@@ -48,7 +48,9 @@ O Lectivane também aceita **banda desenhada e manga** (CBZ, CBR, PDF, EPUB 3) e
 | **Ligação direta** | Projeto Gutenberg ou LibriVox | Transfira um EPUB ou um ZIP com os MP3 do audiolivro. |
 | **Biblioteca** | Catálogo local ou ligado | Escolha um exemplar e selecione **Transferir**. |
 
-Cada biblioteca decide que ficheiros partilha. **Por predefinição, os pedidos por torrent precisam de aprovação.**
+Cada biblioteca decide que ficheiros partilha. **Por predefinição, os pedidos de torrent dos leitores precisam de aprovação.**
+
+Para os seus próprios livros, o proprietário pode selecionar **Procurar o ficheiro** na ficha. **Escolher mais tarde** guarda o título em **Pedidos → Ficheiro por escolher** sem iniciar a transferência.
 
 <details>
 <summary>Escolha da edição, permissões e pasta de transferências</summary>
@@ -67,7 +69,7 @@ No modo comunitário, o proprietário trata dos pedidos externos por predefiniç
 
 ![A página Descobrir com Orgulho e Preconceito, livros e audiolivros](docs/github/decouvrir-pt.jpg)
 
-**[Novidades da versão 1.8.3-go.1](RELEASE.md)** · Numa instalação nova, a primeira conta torna-se proprietária do servidor. As atualizações mantêm as funções existentes. [Ver o guia de instalação ilustrado](https://lectivane.org/pt/documentation.html#installer)
+**[Novidades da versão 1.9.0-go.1](RELEASE.md)** · Deslize o dedo para virar a página, pré-visualize uma passagem sem perder o lugar e mantenha o zoom entre páginas de PDF e CBZ. [Ver o guia de instalação ilustrado](https://lectivane.org/pt/documentation.html#installer)
 
 > **Docker** · Se já utiliza Docker, adicione `-v lectivane_config:/config` ou integre o novo ficheiro Compose antes de atualizar. Mantenha `/data` e `/downloads` inalterados.
 
@@ -203,12 +205,12 @@ Num terminal POSIX, conserve `.env` e os três volumes com nome. Se utilizar um 
 
 ```sh
 touch .env
-docker pull ghcr.io/lectivane/lectivane:1.8.3-go.1
+docker pull ghcr.io/lectivane/lectivane:1.9.0-go.1
 docker run -d --name lectivane --init --restart unless-stopped --stop-timeout 25 \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
   --env-file .env -p 127.0.0.1:8792:8792 \
   -v lectivane_config:/config -v lectivane_data:/data -v lectivane_downloads:/downloads \
-  ghcr.io/lectivane/lectivane:1.8.3-go.1
+  ghcr.io/lectivane/lectivane:1.9.0-go.1
 docker ps --filter name=lectivane
 ```
 
@@ -217,10 +219,10 @@ docker ps --filter name=lectivane
 <details>
 <summary>Instalação offline a partir do GitHub</summary>
 
-Transfira os seis ficheiros da mesma [versão](https://github.com/Lectivane/lectivane/releases/tag/v1.8.3-go.1) para uma pasta nova. Depois de verificar as somas de controlo, mude o nome de `compose.ghcr.yaml` para `compose.yaml` e siga os passos no navegador indicados acima.
+Transfira os seis ficheiros da mesma [versão](https://github.com/Lectivane/lectivane/releases/tag/v1.9.0-go.1) para uma pasta nova. Depois de verificar as somas de controlo, mude o nome de `compose.ghcr.yaml` para `compose.yaml` e siga os passos no navegador indicados acima.
 
 1. `sha256sum --check SHA256SUMS`
-2. `docker load -i lectivane-1.8.3-go.1-linux-amd64.tar.gz`
+2. `docker load -i lectivane-1.9.0-go.1-linux-amd64.tar.gz`
 3. `docker compose up -d --pull never --wait`
 
 </details>
@@ -298,7 +300,16 @@ O Compose lê o `.env` junto de `compose.yaml` no anfitrião. Um traço indica u
 <details>
 <summary><strong>Armazenamento e importação</strong></summary>
 
-Use um volume ou caminho absoluto no anfitrião. O caminho interno é fixo. Para `/config` crie uma pasta vazia com UID 1000 e permissões 0700. Monte as transferências concluídas apenas para leitura.
+O ficheiro Compose oficial prepara os volumes com nome. Para montar uma pasta do anfitrião, use o respetivo caminho absoluto e mantenha o caminho do contentor indicado na tabela. Monte as transferências concluídas apenas para leitura.
+
+**Pasta privada em Linux e Unraid.** No terminal do anfitrião, como `root`, execute `cd /mnt/user/appdata/lectivane` para entrar na pasta que contém `config/`. Adapte o caminho e confirme que `config/` é uma pasta reservada ao Lectivane sem ligações simbólicas.
+
+```bash
+chown 1000:1000 config/
+chmod 700 config/
+```
+
+Execute `stat -c '%u:%g %a %n' config/` e confirme que o resultado é `1000:1000 700 config/`. Mantenha `/data` privado e preserve as permissões de partilha de `/downloads`. `1000:1000` deve poder escrever nas duas pastas.
 
 | Compose | Predefinição | No contentor | Docker |
 | --- | --- | --- | --- |

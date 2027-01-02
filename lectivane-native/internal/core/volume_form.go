@@ -50,7 +50,7 @@ func (a *App) seriesRequestForm(ctx context.Context, u user, q url.Values) (M, e
 		return nil, conflict("Ces tomes sont déjà disponibles ou demandés.")
 	}
 	p := panel{lang: a.interfaceLanguage(ctx, u)}
-	p.volumeSelection(s, format, kind, mode, int(number(policy["daily"])), rows)
+	p.volumeSelection(s, format, kind, mode, int(number(policy["daily"])), rows, u.Role == "owner")
 	return M{"html": p.String()}, nil
 }
 
@@ -98,11 +98,15 @@ func (s *shelfSeries) requestableVolumes(format, only string) []volumeOption {
 	return out
 }
 
-func (p *panel) requestNote() {
-	p.WriteString(`<label class="field">` + p.label("Note pour l’administrateur (facultatif)") + `<textarea name="note" rows="2" maxlength="500" placeholder="` + p.label("Langue, édition ou narration souhaitée…") + `"></textarea></label>`)
+func (p *panel) requestNote(owner bool) {
+	label := "Note pour l’administrateur (facultatif)"
+	if owner {
+		label = "Note facultative"
+	}
+	p.WriteString(`<label class="field">` + p.label(label) + `<textarea name="note" rows="2" maxlength="500" placeholder="` + p.label("Langue, édition ou narration souhaitée…") + `"></textarea></label>`)
 }
 
-func (p *panel) volumeSelection(s *shelfSeries, format, kind, mode string, daily int, rows []volumeOption) {
+func (p *panel) volumeSelection(s *shelfSeries, format, kind, mode string, daily int, rows []volumeOption, owner bool) {
 	maximum := 50
 	if daily > 0 {
 		maximum = min(maximum, daily)
@@ -140,6 +144,8 @@ func (p *panel) volumeSelection(s *shelfSeries, format, kind, mode string, daily
 	p.WriteString("</div><small>")
 	if mode == "auto" {
 		p.WriteString(p.label("Approbation automatique. Seuls les fichiers identifiés avec certitude seront lancés."))
+	} else if owner {
+		p.WriteString(p.label("Vous pourrez choisir le fichier plus tard dans Demandes."))
 	} else {
 		p.WriteString(p.label("Un administrateur validera chaque demande."))
 	}
@@ -147,7 +153,7 @@ func (p *panel) volumeSelection(s *shelfSeries, format, kind, mode string, daily
 		p.WriteString(p.label(" Les titres à confirmer seront vérifiés manuellement."))
 	}
 	p.WriteString("</small>")
-	p.requestNote()
+	p.requestNote(owner)
 	p.WriteString(`<div data-volume-delivery></div>`)
 	p.button("", interfaceText(p.lang, "Envoyer la sélection (")+text(min(len(rows), maximum))+")", "Check", "")
 	p.WriteString("</form>")

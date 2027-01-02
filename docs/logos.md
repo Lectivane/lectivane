@@ -7,6 +7,8 @@ Lectivane uses service names to identify compatible software and catalogues. The
 - **Other services** use generic Lucide symbols for libraries, audio, authentication, searches, servers and downloads. The files in the icons directory reuse paths from the [bundled sprite](../lectivane-native/public/assets/icons.svg). The [Lucide and Feather notices](../lectivane-native/public/assets/lucide-LICENSE.txt) apply to these symbols.
 - **Lectivane** uses its own [open-book mark](../lectivane-native/public/assets/mark.svg). The [visual policy](../TRADEMARKS.md) also explains the status of the original illustrations.
 
-The SABnzbd name and icons are © SABnzbd Team. Lectivane uses the [SABnzbd API](https://sabnzbd.org/wiki/contact) and identifies the integration by name with a generic download symbol.
+The SABnzbd name and icons are © SABnzbd Team. Lectivane uses the [SABnzbd API](https://sabnzbd.org/wiki/contact) and identifies that integration with the [original icon](../lectivane-native/public/assets/logos/usenet.png).
+
+Starting with 1.9.0, Docker can load an optional local artwork pack at `/config/logos.json` on startup. Only a known, verified pack can supply images. These images are visible to clients of the instance. The pack is separate from this distribution. Without it, the built-in symbols remain available offline.
 
 Some books have typographic covers or a landscape as a backdrop. Examples identify titles and authors. No copies of the books are included.

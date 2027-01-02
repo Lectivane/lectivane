@@ -151,7 +151,18 @@ func changeCheckedBookTx(tx *sql.Tx, u user, op string, in input, checkedVolume 
 	}
 	status := "pending"
 	delegated := route.autoReader() && policy["torrent"] != "deny" && category != "review"
-	if delegated || mode == "auto" && route.active && !route.requestOnly {
+	automatic := delegated || mode == "auto" && route.active && !route.requestOnly
+	// A personal request without a file needs a choice, not a second approval.
+	// Only the authenticated owner on the central route can defer that choice.
+	deferred := in.Choice == nil && u.Role == "owner" && u.Admin == 1 && route.manager == 0 && route.active && !route.requestOnly
+	if in.DeferChoice {
+		if !deferred {
+			return forbidden
+		}
+		// Respect the explicit choice even if the policy changed since the form was opened.
+		automatic = false
+	}
+	if automatic || deferred {
 		status = "waiting"
 	}
 	if in.Choice != nil {
@@ -215,7 +226,7 @@ func changeCheckedBookTx(tx *sql.Tx, u user, op string, in input, checkedVolume 
 			return err
 		}
 	}
-	if status == "waiting" {
+	if status == "waiting" && automatic {
 		if delegated {
 			if _, err = tx.Exec("UPDATE requests SET options=? WHERE id=?", encoded(M{"delegatedGrant": route.grant}), id); err != nil {
 				return err

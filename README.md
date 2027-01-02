@@ -48,7 +48,9 @@ Lectivane also supports **comics and manga** (CBZ, CBR, PDF, EPUB 3) and **audio
 | **Direct link** | Project Gutenberg or LibriVox | Get an EPUB or a ZIP of the audiobook’s MP3 files. |
 | **Library** | Local or connected catalogue | Choose a copy and select **Download**. |
 
-Each library controls which files it shares. **Torrent requests require approval by default.**
+Each library controls which files it shares. **Readers’ torrent requests require approval by default.**
+
+For their own books, the server owner can select **Find the file** on the book page. **Choose later** saves the title under **Requests → File selection needed** without starting a download.
 
 <details>
 <summary>Edition matching, permissions and the download folder</summary>
@@ -67,7 +69,7 @@ In community mode, the owner handles external requests by default. An administra
 
 ![Lectivane’s Discover page with Pride and Prejudice, books and audiobooks](docs/github/decouvrir-en.jpg)
 
-**[New in 1.8.3-go.1](RELEASE.md)** · On a new server, the first account automatically becomes the owner. Upgrades keep existing roles. [View the illustrated installation guide](https://lectivane.org/en/documentation.html#installer)
+**[New in 1.9.0-go.1](RELEASE.md)** · Turn pages with a swipe, preview a passage without losing your place and keep your zoom level across PDF and CBZ pages. [View the illustrated installation guide](https://lectivane.org/en/documentation.html#installer)
 
 > **Docker** · If you already use Docker, add `-v lectivane_config:/config` or merge the new Compose file before upgrading. Keep `/data` and `/downloads` unchanged.
 
@@ -203,12 +205,12 @@ In a POSIX shell, keep `.env` and all three named volumes. For a separate downlo
 
 ```sh
 touch .env
-docker pull ghcr.io/lectivane/lectivane:1.8.3-go.1
+docker pull ghcr.io/lectivane/lectivane:1.9.0-go.1
 docker run -d --name lectivane --init --restart unless-stopped --stop-timeout 25 \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
   --env-file .env -p 127.0.0.1:8792:8792 \
   -v lectivane_config:/config -v lectivane_data:/data -v lectivane_downloads:/downloads \
-  ghcr.io/lectivane/lectivane:1.8.3-go.1
+  ghcr.io/lectivane/lectivane:1.9.0-go.1
 docker ps --filter name=lectivane
 ```
 
@@ -217,10 +219,10 @@ docker ps --filter name=lectivane
 <details>
 <summary>Offline installation from GitHub</summary>
 
-Download all six files from the same [release](https://github.com/Lectivane/lectivane/releases/tag/v1.8.3-go.1) into a new directory. After verifying the checksums, rename `compose.ghcr.yaml` to `compose.yaml` and follow the browser steps above.
+Download all six files from the same [release](https://github.com/Lectivane/lectivane/releases/tag/v1.9.0-go.1) into a new directory. After verifying the checksums, rename `compose.ghcr.yaml` to `compose.yaml` and follow the browser steps above.
 
 1. `sha256sum --check SHA256SUMS`
-2. `docker load -i lectivane-1.8.3-go.1-linux-amd64.tar.gz`
+2. `docker load -i lectivane-1.9.0-go.1-linux-amd64.tar.gz`
 3. `docker compose up -d --pull never --wait`
 
 </details>
@@ -298,7 +300,16 @@ Compose reads `.env` next to `compose.yaml` on the host. A dash means unset. Kee
 <details>
 <summary><strong>Storage and import folders</strong></summary>
 
-Use a named volume or an absolute host path. The path inside the container stays fixed. For a private bind mount create an empty directory owned by UID 1000 with mode 0700. Keep completed downloads read-only.
+The official Compose file sets up named volumes for you. To mount a host directory, use its absolute path and keep the container path shown in the table. Mount completed transfers read-only.
+
+**Private folder on Linux and Unraid.** As `root` on the host, run `cd /mnt/user/appdata/lectivane` to enter the directory containing `config/`. Adjust the path and check that `config/` is a dedicated Lectivane directory with no symbolic link.
+
+```bash
+chown 1000:1000 config/
+chmod 700 config/
+```
+
+Run `stat -c '%u:%g %a %n' config/` to check for `1000:1000 700 config/`. Keep `/data` private and preserve any shared access to `/downloads`. Both directories must be writable by `1000:1000`.
 
 | Compose | Default | In the container | Docker |
 | --- | --- | --- | --- |

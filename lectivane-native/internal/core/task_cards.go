@@ -65,6 +65,10 @@ func (p *panel) taskCard(v taskContext, r M) {
 	detail := `data-action="detail" data-id="` + html.EscapeString(str(b, "id")) + `" data-format="` + html.EscapeString(format) + `"`
 	title := html.EscapeString(str(edition, "title"))
 	tone, label := taskStatus(r, v.paused)
+	ownChoice := v.ownerID != 0 && v.ownerID == number(r["user_id"]) && status == "waiting" && str(r, "phase") == "" && r["category"] != "review"
+	if ownChoice {
+		label = "Fichier à choisir"
+	}
 	kind := taskKinds[first(str(r, "category"), format)]
 	p.WriteString(`<article class="row task" data-task="` + text(number(r["id"])) + `" tabindex="-1"><div class="taskMain"><button class="thumb" ` + detail + ` aria-label="` + p.label("Fiche de") + " " + title + `"></button><div class="taskInfo"><div class="line"><span class="status ` + html.EscapeString(tone) + `">` + p.label(label) + "</span><small>")
 	p.glyph(kind.value, 14)
@@ -85,7 +89,11 @@ func (p *panel) taskCard(v taskContext, r M) {
 		if !v.admin {
 			p.taskSteps(r)
 		}
-		if step := taskHint(r, v.paused); step != "" && r["category"] != "review" {
+		step := taskHint(r, v.paused)
+		if ownChoice {
+			step = "Choisissez un fichier pour lancer le téléchargement."
+		}
+		if step != "" && r["category"] != "review" {
 			p.WriteString(`<p class="stepInfo">` + p.label(step) + "</p>")
 		}
 	}

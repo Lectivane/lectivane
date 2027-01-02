@@ -1,18 +1,22 @@
-# Lectivane 1.8.3-go.1
+# Lectivane 1.9.0-go.1
 
-The first account created on a new Lectivane server is now its **owner**. This works with SQLite and PostgreSQL, including PostgreSQL on a separate server.
+The web reader and the Android app now use the same text layout, gestures and progress controls. This server build includes the browser reader. Android packages are built separately.
 
 ## What changed
 
-- Create the first account in the browser and manage other administrators, libraries and uploads right away. You can leave `LECTIVANE_OWNER` empty.
-- The account, owner assignment and session are saved together. If setup fails, retry it. Two simultaneous sign-ups cannot create two owners.
-- The sign-up screen explains ownership in all five interface languages. Explicit provisioning with `LECTIVANE_OWNER` and `LECTIVANE_OWNER_PASSWORD_FILE` still works.
+- Turn pages by tapping the edge, swiping or dragging a corner. Move back to cancel. The animation respects reduced motion and can be disabled in reading settings.
+- Preview a chapter and a short excerpt on the progress bar, release to jump and use the return arrow to go back. Pinch to change the font size or swipe vertically along the left edge to adjust page brightness.
+- Double-tap or pinch a PDF or CBZ in single-page mode. Keep the zoom level when changing pages, including in right-to-left albums.
+- Resume the same copy across screen sizes. Simply opening or previewing a passage creates no revision. The server still checks permissions and rejects conflicting changes.
+- Owners can use **Find the file** on the book page or **Choose later** to save their choice for later without starting a download. Existing requests and reader approvals keep their current status.
+- Connector images now use consistent local addresses. The public image includes Jellyfin, Comic Vine and SABnzbd icons and offline fallback symbols. A verified optional local icon pack can supply the other 26 images.
+- All five installation guides include Linux ownership and permission commands for the private `config/` directory.
 
 ## Upgrading from 1.7.x or 1.8.x
 
 Back up your volumes and external database. Recreate the container using your existing settings and volumes. There is no schema change and existing roles are preserved.
 
-If your server has no owner and you want to appoint one, set `LECTIVANE_OWNER` to the exact login of an active local administrator and recreate the container. Other administrators become delegated administrators and must sign in again. An existing owner cannot be replaced this way. See the [setup guide](https://github.com/Lectivane/lectivane/blob/v1.8.3-go.1/README.md#your-first-book-as-the-owner).
+If your server has no owner and you want to appoint one, set `LECTIVANE_OWNER` to the exact login of an active local administrator and recreate the container. Other administrators become delegated administrators and must sign in again. An existing owner cannot be replaced this way. See the [setup guide](https://github.com/Lectivane/lectivane/blob/v1.9.0-go.1/README.md#your-first-book-as-the-owner).
 
 ## Required before upgrading from 1.6.0-go.1
 
@@ -32,7 +36,7 @@ Download all six release files into a new directory. Use the archive first. It i
 
 ```sh
 sha256sum --check SHA256SUMS
-docker load -i lectivane-1.8.3-go.1-linux-amd64.tar.gz
+docker load -i lectivane-1.9.0-go.1-linux-amd64.tar.gz
 docker compose -f compose.ghcr.yaml up -d --pull never --wait
 docker compose -f compose.ghcr.yaml ps
 ```
@@ -51,19 +55,21 @@ To use the archive without Compose, verify the checksums and load the Docker ima
 
 ```sh
 touch .env
-docker pull ghcr.io/lectivane/lectivane:1.8.3-go.1
+docker pull ghcr.io/lectivane/lectivane:1.9.0-go.1
 docker run -d --name lectivane --init --restart unless-stopped --stop-timeout 25 \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
   --env-file .env -p 127.0.0.1:8792:8792 \
   -v lectivane_config:/config -v lectivane_data:/data -v lectivane_downloads:/downloads \
-  ghcr.io/lectivane/lectivane:1.8.3-go.1
+  ghcr.io/lectivane/lectivane:1.9.0-go.1
 docker ps --filter name=lectivane
 ```
 
 ### First sign-in
 
-Open [localhost:8792](http://localhost:8792/) on the host. For guided setup, use your `SETUP_TOKEN` or read the generated code with `docker compose -f compose.ghcr.yaml exec lectivane cat /config/setup-code` or `docker exec lectivane cat /config/setup-code`. Use the same code to create the first account. Create the first local administrator **before** setting `LECTIVANE_OWNER` to that login in `.env`. Apply the setting with the same Compose command or recreate your standalone container with `docker stop lectivane && docker rm lectivane` and the same `docker run` command. Sign in again to upload books. Before upgrading, stop the service and back up the volumes, configuration and any custom mounts.
+Open [localhost:8792](http://localhost:8792/) on the host. For guided setup, enter your `SETUP_TOKEN` if you set one. Otherwise, read the generated code with `docker compose -f compose.ghcr.yaml exec lectivane cat /config/setup-code` or, for a container named `lectivane`, `docker exec lectivane cat /config/setup-code`.
 
-[Docker without Compose and setup instructions](https://github.com/Lectivane/lectivane/blob/v1.8.3-go.1/README.md) · [Guide en français](https://github.com/Lectivane/lectivane/blob/v1.8.3-go.1/README.fr.md)
+Use the same code to create the first account. **The first account automatically becomes the owner** on both SQLite and PostgreSQL. Leave `LECTIVANE_OWNER` empty for a new installation through the browser.
+
+[Docker without Compose and setup instructions](https://github.com/Lectivane/lectivane/blob/v1.9.0-go.1/README.md) · [Guide en français](https://github.com/Lectivane/lectivane/blob/v1.9.0-go.1/README.fr.md)
 
 The image is built from the public sources and includes the AGPL-3.0-only licence and attribution notices. The source ZIP is attached. No personal data, library files, or third-party download clients are bundled.

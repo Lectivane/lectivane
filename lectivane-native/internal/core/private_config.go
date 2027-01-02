@@ -13,11 +13,41 @@ import (
 )
 
 const (
-	configRoot = "/config"
-	sealedName = "instance.bin"
-	keyName    = ".lectivane-key"
-	codeName   = "setup-code"
+	configRoot     = "/config"
+	logoPackSHA256 = "ccdb245f530c270ac4aea7897924ff77908813831423e9b5598e1be324d5809f"
+	sealedName     = "instance.bin"
+	keyName        = ".lectivane-key"
+	codeName       = "setup-code"
 )
+
+// The optional offline pack contains reviewed connector artwork only. It is
+// public once served. Never read a config path supplied by an HTTP client.
+func readConnectorLogos(dir string) (map[string][]byte, error) {
+	const maxSize = 512 << 10
+	p := filepath.Join(dir, "logos.json")
+	info, err := os.Lstat(p)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	invalidPack := errors.New("invalid connector logos")
+	if err != nil || !info.Mode().IsRegular() || info.Size() > maxSize {
+		return nil, invalidPack
+	}
+	f, err := os.Open(p)
+	if err != nil {
+		return nil, invalidPack
+	}
+	defer f.Close()
+	if actual, e := f.Stat(); e != nil || !os.SameFile(info, actual) {
+		return nil, invalidPack
+	}
+	raw, err := io.ReadAll(io.LimitReader(f, maxSize+1))
+	var logos map[string][]byte
+	if err != nil || len(raw) > maxSize || digest(string(raw)) != logoPackSHA256 || json.Unmarshal(raw, &logos) != nil {
+		return nil, invalidPack
+	}
+	return logos, nil
+}
 
 var errVolumePair = errors.New("configuration absente, invalide ou incompatible. Restaurez les volumes /config et /data de la même instance")
 

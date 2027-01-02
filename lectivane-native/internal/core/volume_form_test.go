@@ -52,7 +52,7 @@ func TestVolumeFormInterludesAndLimits(t *testing.T) {
 	}
 	for _, daily := range []int{0, 3, 100} {
 		p := panel{lang: "fr"}
-		p.volumeSelection(s, "book", "manga", "auto", daily, rows)
+		p.volumeSelection(s, "book", "manga", "auto", daily, rows, false)
 		want := 50
 		if daily == 3 {
 			want = 3
