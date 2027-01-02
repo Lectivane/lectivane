@@ -26,7 +26,7 @@ type plexFlow struct {
 
 func (a *App) plexAvailable(ctx context.Context) bool {
 	var ok bool
-	return !a.cfg.Offline && a.ownerID != 0 && a.db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1"+activePlex+")").Scan(&ok) == nil && ok
+	return !a.cfg.Offline && a.ownerID.Load() != 0 && a.db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1"+activePlex+")").Scan(&ok) == nil && ok
 }
 func (a *App) savePlexFlow(w http.ResponseWriter, f plexFlow) (string, error) {
 	a.lock.Lock()
@@ -66,7 +66,7 @@ func plexHeaders(device string) headers {
 	return headers{"Accept": "application/json", "X-Plex-Product": "Lectivane", "X-Plex-Client-Identifier": device}
 }
 func (a *App) plexStart(w http.ResponseWriter, r *http.Request, u user, b M) (any, error) {
-	if a.cfg.Offline || a.ownerID == 0 || u.Proxy || u.ID == 0 && !a.plexAvailable(r.Context()) || u.ID != 0 && !among(u.Role, "owner", "manager") {
+	if a.cfg.Offline || a.ownerID.Load() == 0 || u.Proxy || u.ID == 0 && !a.plexAvailable(r.Context()) || u.ID != 0 && !among(u.Role, "owner", "manager") {
 		return nil, forbidden
 	}
 	// Never let an anonymous visitor name a server or send an unsolicited request.
@@ -117,7 +117,7 @@ type plexResource struct {
 func plexMachine(id string) string { return "plex:" + digest(id) }
 func (a *App) plexFinish(w http.ResponseWriter, r *http.Request, u user, b M) (any, error) {
 	f, err := a.takePlexFlow(r, u, str(b, "state"))
-	if err != nil || f.pin == "" || a.cfg.Offline || u.Proxy || a.ownerID == 0 {
+	if err != nil || f.pin == "" || a.cfg.Offline || u.Proxy || a.ownerID.Load() == 0 {
 		return nil, forbidden
 	}
 	h := plexHeaders(f.device)
@@ -254,7 +254,7 @@ func (f plexFlow) has(machine string) bool {
 }
 
 func (a *App) plexManage(r *http.Request, u user, b M) error {
-	if a.ownerID == 0 || !among(u.Role, "owner", "manager") {
+	if a.ownerID.Load() == 0 || !among(u.Role, "owner", "manager") {
 		return forbidden
 	}
 	action, id := str(b, "action"), str(b, "id")
@@ -270,12 +270,12 @@ func (a *App) plexManage(r *http.Request, u user, b M) error {
 		}
 	}
 	return a.write(r.Context(), func(tx *sql.Tx) error {
-		owner := u.ID == a.ownerID
+		owner := u.ID == a.ownerID.Load()
 		if !owner && !managerActive(tx, u.ID) {
 			return forbidden
 		}
 		if action == "add" {
-			if e := checkCapacity(tx, u.ID, a.ownerID); e != nil {
+			if e := checkCapacity(tx, u.ID, a.ownerID.Load()); e != nil {
 				return e
 			}
 			id = "plex-" + random()[:12]

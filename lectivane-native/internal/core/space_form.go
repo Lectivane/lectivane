@@ -67,7 +67,7 @@ func (a *App) spaceForm(ctx context.Context, u user, op, id string) (M, error) {
 // Read only one group's settings here. Do not query or expose activity or
 // the private credentials of another manager in this response.
 func (a *App) resourceForm(ctx context.Context, u user, op, id string, p *panel) (M, error) {
-	owner := u.ID == a.ownerID
+	owner := u.ID == a.ownerID.Load()
 	uid := number(id)
 	if uid <= 0 || text(uid) != id || (!owner && u.ID != uid) {
 		return nil, forbidden

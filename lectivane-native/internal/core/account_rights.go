@@ -41,12 +41,12 @@ func (a *App) updateAccountRights(ctx context.Context, u user, b M) error {
 		return invalid
 	}
 	id := c.User
-	owner := u.Admin == 1 && (a.ownerID == 0 || u.ID == a.ownerID)
+	owner := u.Admin == 1 && (a.ownerID.Load() == 0 || u.ID == a.ownerID.Load())
 	if u.ID <= 0 || (id == u.ID && c.Enabled != nil) {
 		return forbidden
 	}
 	ownerOnly := c.Extensions != nil || c.Recipient != nil || c.Administration != nil || len(c.Libraries) > 0
-	if !owner && (a.ownerID == 0 || u.Role != "manager" || id == u.ID || ownerOnly) {
+	if !owner && (a.ownerID.Load() == 0 || u.Role != "manager" || id == u.ID || ownerOnly) {
 		return forbidden
 	}
 	a.communityMu.Lock()
@@ -78,7 +78,7 @@ func (a *App) updateAccountRights(ctx context.Context, u user, b M) error {
 		}
 		seen := map[string]bool{}
 		for _, lib := range c.Libraries {
-			if seen[lib.ID] || a.ownerID == 0 || !namedServer(lib.ID) || !slices.Contains(defs.Targets, connector(lib.ID)) || lib.Receive == nil {
+			if seen[lib.ID] || a.ownerID.Load() == 0 || !namedServer(lib.ID) || !slices.Contains(defs.Targets, connector(lib.ID)) || lib.Receive == nil {
 				return invalid
 			}
 			seen[lib.ID] = true
@@ -109,7 +109,7 @@ func (a *App) updateAccountRights(ctx context.Context, u user, b M) error {
 			if err := a.savePolicyTx(tx, id, c.Policy, true); err != nil {
 				return err
 			}
-			if a.ownerID != 0 {
+			if a.ownerID.Load() != 0 {
 				if err := logEvent(tx, u.ID, "Droits du lecteur modifiés", text(id)); err != nil {
 					return err
 				}

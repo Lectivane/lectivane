@@ -42,17 +42,17 @@ func (a *App) sponsor(tx *sql.Tx, u user, b M) error {
 	action := "Prise en charge proposée"
 	switch str(b, "action") {
 	case "assign":
-		if u.ID != a.ownerID || mid < 0 || mid != 0 && mid != a.ownerID && !managerActive(tx, mid) {
+		if u.ID != a.ownerID.Load() || mid < 0 || mid != 0 && mid != a.ownerID.Load() && !managerActive(tx, mid) {
 			return forbidden
 		}
 		if _, err := tx.Exec("DELETE FROM sponsorship WHERE user_id=?", uid); err != nil {
 			return err
 		}
 		if mid > 0 {
-			if _, err := tx.Exec("INSERT INTO sponsorship(user_id,manager,accepted,proposed_at) VALUES(?,?,?,?)", uid, mid, mid == a.ownerID, now()); err != nil {
+			if _, err := tx.Exec("INSERT INTO sponsorship(user_id,manager,accepted,proposed_at) VALUES(?,?,?,?)", uid, mid, mid == a.ownerID.Load(), now()); err != nil {
 				return err
 			}
-			if mid != a.ownerID {
+			if mid != a.ownerID.Load() {
 				if err := queueConfirmation(tx, "reader_proposed", text(uid)); err != nil {
 					return err
 				}
@@ -97,7 +97,7 @@ func refreshPending(tx *sql.Tx, uid, manager int64) error {
 }
 func (a *App) resources(tx *sql.Tx, u user, b M) error {
 	id := u.ID
-	owner := u.ID == a.ownerID
+	owner := u.ID == a.ownerID.Load()
 	if owner {
 		id = number(b["manager"])
 	}
@@ -279,7 +279,7 @@ const resourceFields = `coalesce(m.state,'off') AS state,coalesce(m.revision,0) 
  coalesce(m.prowlarr,'{}') AS prowlarr,coalesce(m.torrent,'{}') AS torrent, c.private_downloads AS delegated`
 
 func (a *App) spaceState(ctx context.Context, u user, view M) error {
-	owner := u.ID == a.ownerID
+	owner := u.ID == a.ownerID.Load()
 	groups, err := a.query(ctx, `SELECT c.user_id AS id,`+resourceFields+`,
  (SELECT count(*) FROM requests WHERE responsible=c.user_id AND created>? AND status NOT IN('cancelled','rejected')) AS requests,
  (SELECT coalesce(sum(`+chargedBytes+`),0) FROM requests WHERE responsible=c.user_id AND created>? AND status NOT IN('cancelled','rejected')) AS bytes,

@@ -51,7 +51,7 @@ func (d DeploymentDefaults) interfaceDefault(config M) string {
 
 func (a *App) canManageInstance(u user) bool {
 	// Standalone instances without a community owner keep their existing administrators.
-	return u.ID > 0 && u.Admin == 1 && (a.ownerID == 0 || u.ID == a.ownerID)
+	return u.ID > 0 && u.Admin == 1 && (a.ownerID.Load() == 0 || u.ID == a.ownerID.Load())
 }
 
 func (a *App) interfaceLanguage(ctx context.Context, u user) string {

@@ -113,7 +113,7 @@ func (a *App) account(ctx context.Context, w http.ResponseWriter, u user, op str
 		if u.Admin != 1 && (u.Role != "manager" || in.Admin) {
 			return forbidden
 		}
-		if (in.ManagerQuota != nil || in.DirectLibraryAdd != nil) && (!in.Admin || a.ownerID == 0 || u.ID != a.ownerID) {
+		if (in.ManagerQuota != nil || in.DirectLibraryAdd != nil) && (!in.Admin || a.ownerID.Load() == 0 || u.ID != a.ownerID.Load()) {
 			return forbidden
 		}
 		if in.ManagerQuota != nil {
@@ -154,6 +154,11 @@ func (a *App) account(ctx context.Context, w http.ResponseWriter, u user, op str
 	}
 	key := random()
 	var pending bool
+	if op == "setup" {
+		// Publish the ID only after the account, owner and session commit.
+		a.setupMu.Lock()
+		defer a.setupMu.Unlock()
+	}
 	err = a.write(ctx, func(tx *sql.Tx) error {
 		if op == "login" {
 			var ok bool
@@ -174,13 +179,18 @@ func (a *App) account(ctx context.Context, w http.ResponseWriter, u user, op str
 			if op == "users" && u.Role == "manager" && !managerActive(tx, u.ID) {
 				return forbidden
 			}
-			err := tx.QueryRow(insertAccount+" RETURNING id", name, stored, op == "setup" || in.Admin && a.ownerID == 0).Scan(&id)
+			err := tx.QueryRow(insertAccount+" RETURNING id", name, stored, op == "setup" || in.Admin && a.ownerID.Load() == 0).Scan(&id)
 			if err != nil {
 				return err
 			}
+			if op == "setup" {
+				if err = bindOwner(tx, id, name); err != nil {
+					return err
+				}
+			}
 			if op == "users" {
-				if in.Admin && a.ownerID != 0 {
-					if u.ID != a.ownerID {
+				if in.Admin && a.ownerID.Load() != 0 {
+					if u.ID != a.ownerID.Load() {
 						return forbidden
 					}
 					if _, err = tx.Exec("INSERT INTO community_managers(user_id,quota,direct_library_add) VALUES(?,?,?)", id, quota, in.DirectLibraryAdd != nil && *in.DirectLibraryAdd); err != nil {
@@ -194,7 +204,7 @@ func (a *App) account(ctx context.Context, w http.ResponseWriter, u user, op str
 						return err
 					}
 				}
-				if !in.Admin && a.ownerID != 0 {
+				if !in.Admin && a.ownerID.Load() != 0 {
 					if err = logEvent(tx, u.ID, "Lecteur local créé", text(id)); err != nil {
 						return err
 					}
@@ -217,6 +227,9 @@ func (a *App) account(ctx context.Context, w http.ResponseWriter, u user, op str
 		return err
 	})
 	if err == nil && op != "users" {
+		if op == "setup" {
+			a.ownerID.Store(id)
+		}
 		a.loginCookie(w, key, in.SessionOnly, pending)
 	}
 	return err

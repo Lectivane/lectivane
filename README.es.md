@@ -67,7 +67,7 @@ En modo comunitario, el propietario tramita por defecto las solicitudes externas
 
 ![La página Descubrir con Orgullo y prejuicio, libros y audiolibros](docs/github/decouvrir-es.jpg)
 
-**[Novedades de 1.8.2-go.1](RELEASE.md)** · Disfruta de las ilustraciones de los clásicos y de carátulas de audiolibros más grandes. Si el proxy bloquea una solicitud, Lectivane muestra el estado HTTP. [Ver la guía de instalación ilustrada](https://lectivane.org/es/documentation.html#installer)
+**[Novedades de 1.8.3-go.1](RELEASE.md)** · En una instalación nueva, la primera cuenta pasa a ser la propietaria del servidor. Las actualizaciones mantienen los roles existentes. [Ver la guía de instalación ilustrada](https://lectivane.org/es/documentation.html#installer)
 
 > **Docker** · Si ya usas Docker, añade `-v lectivane_config:/config` o incorpora el nuevo archivo Compose antes de actualizar. Conserva `/data` y `/downloads` sin cambios.
 
@@ -154,7 +154,7 @@ docker compose ps
 1. En el servidor, ejecuta `docker compose exec lectivane cat /config/setup-code`. Guarda el código en privado. Si has definido `SETUP_TOKEN`, utiliza ese valor.
 2. Abre [Lectivane](http://localhost:8792/) en el equipo que ejecuta Docker. Desde otro dispositivo, utiliza la dirección HTTPS que hayas configurado. A partir de la versión 1.8, el asistente también acepta la IP privada y el puerto HTTP publicado en una red de confianza con `COOKIE_SECURE=false`. HTTP envía el código y las contraseñas sin cifrar. Usa HTTPS en redes compartidas.
 3. Deja **SQLite** seleccionado para usar la base integrada. Para **PostgreSQL 16+**, introduce el servidor, el puerto, el nombre de la base vacía, el usuario y la contraseña. En una red privada de confianza, el nuevo asistente se conecta por defecto a la base de datos local sin cifrado. Marca **Exigir TLS también en la red local** para verificar el certificado. TLS sigue siendo obligatorio para los servidores remotos.
-4. Introduce el código, pulsa **Comprobar y continuar** y vuelve a usarlo para crear la primera cuenta de administrador.
+4. Introduce el código, pulsa **Comprobar y continuar** y vuelve a usarlo para crear la primera cuenta.
 
 <p align="center">
   <a href="https://lectivane.org/es/documentation.html#installer"><img src="docs/github/installation-es.png" width="430" alt="Asistente de Lectivane con SQLite seleccionado y PostgreSQL como alternativa"></a><br>
@@ -203,12 +203,12 @@ En una terminal POSIX, conserva `.env` y los tres volúmenes con nombre. Si usas
 
 ```sh
 touch .env
-docker pull ghcr.io/lectivane/lectivane:1.8.2-go.1
+docker pull ghcr.io/lectivane/lectivane:1.8.3-go.1
 docker run -d --name lectivane --init --restart unless-stopped --stop-timeout 25 \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
   --env-file .env -p 127.0.0.1:8792:8792 \
   -v lectivane_config:/config -v lectivane_data:/data -v lectivane_downloads:/downloads \
-  ghcr.io/lectivane/lectivane:1.8.2-go.1
+  ghcr.io/lectivane/lectivane:1.8.3-go.1
 docker ps --filter name=lectivane
 ```
 
@@ -217,10 +217,10 @@ docker ps --filter name=lectivane
 <details>
 <summary>Instalación sin conexión desde GitHub</summary>
 
-Descarga los seis archivos de la misma [versión](https://github.com/Lectivane/lectivane/releases/tag/v1.8.2-go.1) en una carpeta nueva. Tras comprobar las sumas de verificación, cambia el nombre de `compose.ghcr.yaml` a `compose.yaml` y sigue los pasos del navegador indicados arriba.
+Descarga los seis archivos de la misma [versión](https://github.com/Lectivane/lectivane/releases/tag/v1.8.3-go.1) en una carpeta nueva. Tras comprobar las sumas de verificación, cambia el nombre de `compose.ghcr.yaml` a `compose.yaml` y sigue los pasos del navegador indicados arriba.
 
 1. `sha256sum --check SHA256SUMS`
-2. `docker load -i lectivane-1.8.2-go.1-linux-amd64.tar.gz`
+2. `docker load -i lectivane-1.8.3-go.1-linux-amd64.tar.gz`
 3. `docker compose up -d --pull never --wait`
 
 </details>
@@ -240,13 +240,15 @@ docker compose ps
 
 </details>
 
-### Permitir que el propietario suba libros
+### Tu primer libro como propietario
 
 La interfaz se inicia en francés. Puedes cambiar el idioma en tu perfil.
 
-1. **Después de crear la cuenta**, añade `LECTIVANE_OWNER=Camille` a `.env` y sustituye `Camille` por el nombre de usuario exacto del administrador. Así el propietario podrá subir libros.
-2. Con Compose, ejecuta `docker compose up -d --wait`. Con `docker run`, detén y elimina solo el contenedor mediante `docker stop lectivane && docker rm lectivane`. Repite `docker run` con los mismos volúmenes. Vuelve a iniciar sesión.
-3. Añade un EPUB sin DRM que puedas compartir, revisa los datos y confirma la ficha. Abre el libro para probar el lector.
+**Instalación nueva.** Crea la primera cuenta en el navegador. Será la propietaria del servidor de inmediato, tanto con SQLite como con PostgreSQL. Deja `LECTIVANE_OWNER` vacío.
+
+Añade un EPUB sin DRM que puedas compartir, revisa los datos y confirma la ficha. Abre el libro para probar el lector.
+
+**Servidor existente sin propietario.** Para designar uno, añade `LECTIVANE_OWNER=Camille` al entorno del servicio con el nombre de usuario exacto de un administrador local activo. Vuelve a crear el contenedor con sus volúmenes actuales. Los demás administradores pasan a ser administradores delegados y deben volver a iniciar sesión.
 
 Si la página no se carga, comprueba el [estado del servidor](http://localhost:8792/health). Por defecto, solo el equipo anfitrión tiene acceso al puerto.
 
@@ -263,7 +265,7 @@ TZ=Europe/Madrid
 LECTIVANE_COVER_CACHE_MAX_MB=256
 ```
 
-- **Red local.** Crea el primer administrador en el servidor o por HTTPS. El asistente genera el código. En una instalación directa sin asistente ni cuenta preconfigurada, define un `SETUP_TOKEN` privado antes de permitir el acceso por red. Asigna a `BIND_ADDRESS` la IP local del servidor.
+- **Red local.** Crea la primera cuenta en el servidor o por HTTPS. El asistente genera el código. En una instalación directa sin asistente ni cuenta preconfigurada, define un `SETUP_TOKEN` privado antes de permitir el acceso por red. Asigna a `BIND_ADDRESS` la IP local del servidor.
 - **HTTPS.** Si usas un proxy inverso HTTPS, indica en `LECTIVANE_PUBLIC_URL` la dirección externa HTTPS sin ruta y configura `COOKIE_SECURE=true`.
 - **Modo comunitario.** La cuenta conserva el rol de propietario. El propietario gestiona por defecto las descargas externas y puede autorizar a otras cuentas a subir determinados formatos.
 
@@ -283,7 +285,7 @@ Compose lee `.env` junto a `compose.yaml` en el host. Un guion indica un valor v
 | `LECTIVANE_DATABASE_URL` | — | URL completa de PostgreSQL 16+. Basta para seleccionar PostgreSQL. Visible para administradores de Docker. |
 | `LECTIVANE_DATABASE_URL_FILE` | — | Archivo con la URL montado en modo de solo lectura en el contenedor. Deja vacía la URL directa. |
 | `SETUP_TOKEN` | — | Opcional con el asistente. Si se omite, consulta `/config/setup-code`. |
-| `LECTIVANE_OWNER` | — | Administrador local propietario de la comunidad. La elección se conserva. |
+| `LECTIVANE_OWNER` | — | Opcional. Designa a un administrador local en un servidor sin propietario o preconfigura al propietario con un archivo de contraseña. |
 | `LECTIVANE_OWNER_PASSWORD_FILE` | — | Archivo montado de la contraseña inicial del propietario. Requiere una base vacía y `LECTIVANE_OWNER`. |
 | `TZ` | `Europe/Paris` | Zona horaria IANA para tareas. |
 | `LECTIVANE_DEFAULT_LANGUAGE` | `fr` | Idioma inicial de la interfaz. `fr` `en` `es` `it` `pt` |

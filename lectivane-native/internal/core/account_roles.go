@@ -32,7 +32,7 @@ func (a *App) newAccountForm(ctx context.Context, u user) (M, error) {
 		return nil, forbidden
 	}
 	p := panel{lang: a.interfaceLanguage(ctx, u)}
-	community := a.ownerID > 0
+	community := a.ownerID.Load() > 0
 	p.WriteString(`<form data-form="users"><div class="fieldGrid">`)
 	p.field("name", "Identifiant", "text", "", `autocomplete="username" minlength="2" maxlength="50" required autofocus`)
 	p.field("password", "Mot de passe", "password", "", `minlength="10" maxlength="256" autocomplete="new-password" placeholder="`+p.label("10 caractères minimum")+`" required`)

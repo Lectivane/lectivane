@@ -11,7 +11,7 @@ import (
 // Rebuild the preview under the write lock before applying a group change.
 func (a *App) readerGroup(ctx context.Context, u user, b M) (M, error) {
 	owner := a.canManageInstance(u)
-	if !owner && (u.ID < 1 || u.Role != "manager" || a.ownerID == 0) {
+	if !owner && (u.ID < 1 || u.Role != "manager" || a.ownerID.Load() == 0) {
 		return nil, forbidden
 	}
 	action := str(b, "action")
@@ -131,7 +131,7 @@ func (a *App) readerGroup(ctx context.Context, u user, b M) (M, error) {
 				return err
 			}
 		}
-		if len(changes) > 0 && a.ownerID != 0 {
+		if len(changes) > 0 && a.ownerID.Load() != 0 {
 			return logEvent(tx, u.ID, "Accès aux livres · "+text(len(changes)), str(next, "sharing"))
 		}
 		return nil

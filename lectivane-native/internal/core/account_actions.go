@@ -18,7 +18,7 @@ func (a *App) accountActions(u user, state M) {
 		return
 	}
 
-	owner := a.ownerID > 0 && u.ID == a.ownerID && u.Role == "owner"
+	owner := a.ownerID.Load() > 0 && u.ID == a.ownerID.Load() && u.Role == "owner"
 	managers := map[int64]M{}
 	delegated := map[int64]bool{}
 	if owner {
@@ -70,7 +70,7 @@ func (a *App) removalReason(u user, users []M) string {
 	switch {
 	case u.Library != "" || u.Proxy || u.Managed != nil && *u.Managed == 1:
 		return "Ce compte est géré par votre administrateur. Contactez-le pour demander le retrait de votre accès à Lectivane."
-	case u.ID == a.ownerID:
+	case u.ID == a.ownerID.Load():
 		return "Le compte propriétaire est lié à cette instance. Il ne peut pas être supprimé depuis le profil."
 	case u.OIDC != 0:
 		return "Pour supprimer votre compte local, reconnectez-vous avec votre mot de passe Lectivane."

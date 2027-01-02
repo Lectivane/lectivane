@@ -14,11 +14,11 @@ const receivingServers = ` FROM community_servers s JOIN users u ON u.id=s.manag
 // The primary destinations belong to the owner. An approved additional
 // destination has exactly one responsible account, even for the owner.
 func (a *App) destinationManager(ctx context.Context, target string) (int64, error) {
-	if a.ownerID == 0 || !slices.Contains(defs.Targets, connector(target)) {
+	if a.ownerID.Load() == 0 || !slices.Contains(defs.Targets, connector(target)) {
 		return 0, forbidden
 	}
 	if !namedServer(target) {
-		return a.ownerID, nil
+		return a.ownerID.Load(), nil
 	}
 	var manager int64
 	err := a.db.QueryRowContext(ctx, `SELECT s.manager`+receivingServers+`AND s.id=?`, target).Scan(&manager)
@@ -89,7 +89,7 @@ func (a *App) receptionState(ctx context.Context, u user, view M, configs map[st
  FROM mine m LEFT JOIN reception_choices c ON c.target=m.id AND c.manager=?2
  LEFT JOIN services s ON s.id=m.id AND ?4
  LEFT JOIN services d ON d.id='send'||m.id AND ?4
- ORDER BY m.priority,m.position,m.id`, encoded(defs.Targets), u.ID, a.ownerID, filter.paged)
+ ORDER BY m.priority,m.position,m.id`, encoded(defs.Targets), u.ID, a.ownerID.Load(), filter.paged)
 	if err != nil {
 		return err
 	}

@@ -32,7 +32,7 @@ func (a *App) selfForm(ctx context.Context, u user, op string) (M, error) {
 		p.profileDiscovery(prefs, obj(a.policy(u.ID)["rules"]), a.language(u.ID))
 		p.button("", "Enregistrer mon profil", "Check", "")
 	case "delete":
-		if !local || u.ID == a.ownerID {
+		if !local || u.ID == a.ownerID.Load() {
 			return nil, forbidden
 		}
 		if u.Admin == 1 {

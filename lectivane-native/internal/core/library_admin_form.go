@@ -9,7 +9,7 @@ import (
 )
 
 func (a *App) libraryAdminForm(ctx context.Context, u user, op, id string, p *panel) (M, error) {
-	owner := u.ID == a.ownerID
+	owner := u.ID == a.ownerID.Load()
 	switch op {
 	case "new":
 		return a.registerForm(ctx, u, p)
@@ -51,7 +51,7 @@ func (a *App) libraryAdminForm(ctx context.Context, u user, op, id string, p *pa
 }
 
 func (a *App) registerForm(ctx context.Context, u user, p *panel) (M, error) {
-	owner := u.ID == a.ownerID
+	owner := u.ID == a.ownerID.Load()
 	direct := owner
 	if !owner {
 		var remaining int

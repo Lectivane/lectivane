@@ -15,7 +15,7 @@ func (a *App) fileGrant(ctx context.Context, uid int64, origin, id, format strin
 }
 func (a *App) requestFile(ctx context.Context, u user, b M) error {
 	origin, id, f := str(b, "origin"), str(b, "book"), str(b, "format")
-	if a.ownerID == 0 || u.ID < 1 || !namedServer(origin) || !strings.HasPrefix(id, origin+":") || len(id) > 500 || !among(f, "book", "audio") {
+	if a.ownerID.Load() == 0 || u.ID < 1 || !namedServer(origin) || !strings.HasPrefix(id, origin+":") || len(id) > 500 || !among(f, "book", "audio") {
 		return forbidden
 	}
 	if yes(b["cancel"]) {
@@ -89,7 +89,7 @@ func (a *App) fileInbox(ctx context.Context, u user, m M) error {
 const teamFileReviewSQL = `SELECT f.id,f.origin,f.format,f.state,f.expires,u.name,s.label,json_extract(b.data,'$.title') AS title,json_extract(b.data,'$.author') AS author FROM community_file_requests f JOIN users u ON u.id=f.user_id JOIN community_servers s ON s.id=f.origin JOIN books b ON b.id=f.book_id WHERE f.state IN ('pending','allowed') AND f.expires>? AND (? OR s.manager=?)`
 
 func (a *App) fileReviews(ctx context.Context, u user, m M) error {
-	rows, e := a.query(ctx, teamFileReviewSQL+` ORDER BY f.state='pending' DESC,f.id DESC`, now(), u.ID == a.ownerID, u.ID)
+	rows, e := a.query(ctx, teamFileReviewSQL+` ORDER BY f.state='pending' DESC,f.id DESC`, now(), u.ID == a.ownerID.Load(), u.ID)
 	if e != nil {
 		return e
 	}

@@ -42,7 +42,7 @@ func (a *App) activityPage(ctx context.Context, u user, q url.Values) (M, error)
 		return nil, err
 	}
 	var deliveries []M
-	if a.ownerID != 0 && among(u.Role, "owner", "manager") {
+	if a.ownerID.Load() != 0 && among(u.Role, "owner", "manager") {
 		view := M{}
 		if err := a.receptionState(ctx, u, view, nil, importView{paged: true, brief: true}); err != nil {
 			return nil, err

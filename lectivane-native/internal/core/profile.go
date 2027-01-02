@@ -62,7 +62,7 @@ func (a *App) prepareRename(ctx context.Context, u user, t, name, current string
 		if n, _ := res.RowsAffected(); n != 1 {
 			return forbidden
 		}
-		if deployment := strings.TrimSpace(a.cfg.Owner); u.ID == a.ownerID && deployment != "" {
+		if deployment := strings.TrimSpace(a.cfg.Owner); u.ID == a.ownerID.Load() && deployment != "" {
 			if _, err := tx.Exec("UPDATE instance_owner SET deployment_name=? WHERE user_id=?", deployment, u.ID); err != nil {
 				return err
 			}

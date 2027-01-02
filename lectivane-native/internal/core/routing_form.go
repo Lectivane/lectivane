@@ -33,7 +33,7 @@ func (a *App) routingForm(ctx context.Context, u user, kind, id string) (M, erro
 			return nil, err
 		}
 		for _, row := range accounts {
-			if u.ID == a.ownerID && yes(row["privateMail"]) {
+			if u.ID == a.ownerID.Load() && yes(row["privateMail"]) {
 				hidePrivateMail(row)
 			}
 		}

@@ -30,10 +30,10 @@ func (a *App) usersPage(ctx context.Context, u user, b M) (M, error) {
 	if err != nil {
 		return nil, err
 	}
-	owner := u.ID == a.ownerID && u.Role == "owner"
+	owner := u.ID == a.ownerID.Load() && u.Role == "owner"
 	// Redact before matching to prevent probing another manager's addresses.
 	for _, row := range rows {
-		if u.ID == a.ownerID && yes(row["privateMail"]) {
+		if u.ID == a.ownerID.Load() && yes(row["privateMail"]) {
 			hidePrivateMail(row)
 		}
 		delete(row, "device")

@@ -14,7 +14,7 @@ func (a *App) serviceSetup(ctx context.Context, u user, id string) (M, error) {
 	}
 	p := panel{lang: a.interfaceLanguage(ctx, u)}
 	if namedServer(id) {
-		if !libraryID(provider) || a.ownerID == 0 || !among(u.Role, "owner", "manager") {
+		if !libraryID(provider) || a.ownerID.Load() == 0 || !among(u.Role, "owner", "manager") {
 			return nil, forbidden
 		}
 		row, err := a.one(ctx, `SELECT s.url,c.config,c.sync_minutes FROM community_servers s LEFT JOIN services c ON c.id=s.id
@@ -25,7 +25,7 @@ func (a *App) serviceSetup(ctx context.Context, u user, id string) (M, error) {
 		c := redact(decode(row["config"]), "key", "password", "token")
 		c["url"] = row["url"]
 		c["syncMinutes"] = a.configuredInterval(row)
-		p.sharedLibrary(provider, c, u.ID == a.ownerID)
+		p.sharedLibrary(provider, c, u.ID == a.ownerID.Load())
 	} else {
 		if !a.canManageInstance(u) {
 			return nil, forbidden

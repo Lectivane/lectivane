@@ -93,7 +93,7 @@ func (a *App) handoff(tx *sql.Tx, u user, b M) error {
 		if u.ID != from || to == from {
 			return forbidden
 		}
-		if err := checkCapacity(tx, to, a.ownerID); err != nil {
+		if err := checkCapacity(tx, to, a.ownerID.Load()); err != nil {
 			return err
 		}
 		if _, err := tx.Exec("INSERT OR REPLACE INTO manager_handoffs(server,recipient,revision,proposed_at) VALUES(?,?,?,?)", id, to, version, now()); err != nil {
@@ -115,7 +115,7 @@ func (a *App) handoff(tx *sql.Tx, u user, b M) error {
 		if u.ID != to {
 			return forbidden
 		}
-		if err := checkCapacity(tx, to, a.ownerID); err != nil {
+		if err := checkCapacity(tx, to, a.ownerID.Load()); err != nil {
 			return err
 		}
 		if err := clearDestination(tx, id); err != nil {
@@ -164,7 +164,7 @@ func (a *App) releaseManager(tx *sql.Tx, id int64) error {
 	if _, err = tx.Exec("DELETE FROM proposals WHERE request_id IN(SELECT id FROM requests WHERE responsible=?)", id); err != nil {
 		return err
 	}
-	if _, err = tx.Exec("UPDATE community_servers SET manager=? WHERE manager=? AND retired=1", a.ownerID, id); err != nil {
+	if _, err = tx.Exec("UPDATE community_servers SET manager=? WHERE manager=? AND retired=1", a.ownerID.Load(), id); err != nil {
 		return err
 	}
 	_, err = tx.Exec("DELETE FROM community_managers WHERE user_id=?", id)

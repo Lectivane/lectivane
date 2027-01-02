@@ -16,7 +16,7 @@ type depositDB interface {
 // Deliberately separate from reader rules. Managing an imported reader must
 // never grant the ability to write files to the instance.
 func (a *App) depositOwner(u user) bool {
-	return u.ID > 0 && u.ID == a.ownerID && u.Admin == 1
+	return u.ID > 0 && u.ID == a.ownerID.Load() && u.Admin == 1
 }
 func (a *App) grantDeposits(ctx context.Context, u user, b M) error {
 	return a.write(ctx, func(tx *sql.Tx) error { return a.grantDepositsTx(tx, u, b) })
@@ -70,7 +70,7 @@ func depositKinds(ext string, rules M) []string {
 }
 func (a *App) depositRights(ctx context.Context, db depositDB, u user) (map[string][]string, error) {
 	rights := map[string][]string{}
-	if a.ownerID == 0 || u.ID < 1 {
+	if a.ownerID.Load() == 0 || u.ID < 1 {
 		return rights, nil
 	}
 	var raw, policy string

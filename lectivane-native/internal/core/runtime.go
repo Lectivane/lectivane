@@ -313,7 +313,7 @@ func (a *App) requestDetails(ctx context.Context, u user, configs map[string]M, 
  (SELECT language FROM request_languages WHERE request_id=r.id) AS language,r.filename,r.created,r.updated,b.data,d.data AS edition,d.revision AS edition_revision FROM requests r JOIN users u ON u.id=r.user_id JOIN books b ON b.id=r.book_id
  LEFT JOIN policies p ON p.user_id=u.id LEFT JOIN recipients rec ON rec.user_id=u.id
  LEFT JOIN library_editions d ON d.origin='local' AND d.book_id=b.id AND d.format=r.format AND r.status='done' AND r.filename<>''
- LEFT JOIN autoselect a ON a.request_id=r.id`+scope+` ORDER BY r.updated DESC,r.id DESC`, append([]any{a.ownerID, u.ID, now()}, args...)...)
+ LEFT JOIN autoselect a ON a.request_id=r.id`+scope+` ORDER BY r.updated DESC,r.id DESC`, append([]any{a.ownerID.Load(), u.ID, now()}, args...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -321,7 +321,7 @@ func (a *App) requestDetails(ctx context.Context, u user, configs map[string]M, 
 		r["managerReview"] = u.Role == "manager" && number(r["responsible"]) == u.ID
 		r["unassigned"] = number(r["responsible"]) < 0 || r["status"] == "pending" && number(r["responsible"]) > 0 && !yes(r["activeGroup"])
 		delete(r, "activeGroup")
-		if u.ID == a.ownerID && number(r["user_id"]) != u.ID && strings.Contains(str(r, "name"), "@") {
+		if u.ID == a.ownerID.Load() && number(r["user_id"]) != u.ID && strings.Contains(str(r, "name"), "@") {
 			r["name"] = maskedAddress(str(r, "name"))
 		}
 		book := visible(decode(r["data"]))
@@ -357,7 +357,7 @@ func (a *App) requestDetails(ctx context.Context, u user, configs map[string]M, 
 				}
 			}
 		}
-		if a.ownerID > 0 && u.ID != a.ownerID && !yes(r["managerReview"]) {
+		if a.ownerID.Load() > 0 && u.ID != a.ownerID.Load() && !yes(r["managerReview"]) {
 			for _, k := range []string{"proposal", "distantProposal", "chosenLabel", "selectionLabel", "packReview", "torrentClient", "canChoose", "tracked", "source"} {
 				delete(r, k)
 			}
@@ -463,7 +463,7 @@ func (a *App) snapshot(ctx context.Context, u user, lang string, lazyDirectory b
 		}
 	}
 	m["links"] = links
-	if a.ownerID != 0 {
+	if a.ownerID.Load() != 0 {
 		if err := a.communityState(ctx, u, m, configs, meta, briefImports, tasks != ""); err != nil {
 			return nil, err
 		}
@@ -567,7 +567,7 @@ func (a *App) snapshot(ctx context.Context, u user, lang string, lazyDirectory b
 	// last-admin protection. Keep their removal check unchanged.
 	var users []M
 	var accounts int
-	compactOwner := lazyDirectory && u.ID == a.ownerID && u.Role == "owner"
+	compactOwner := lazyDirectory && u.ID == a.ownerID.Load() && u.Role == "owner"
 	if compactOwner {
 		if err := a.db.QueryRowContext(ctx, "SELECT count(*) FROM users WHERE id>0 AND enabled=1").Scan(&accounts); err != nil {
 			return nil, err
@@ -587,7 +587,7 @@ func (a *App) snapshot(ctx context.Context, u user, lang string, lazyDirectory b
 		}
 		v["rules"] = decode(v["rules"])
 		v["automatic"] = yes(v["automatic"])
-		if u.ID == a.ownerID && yes(v["privateMail"]) {
+		if u.ID == a.ownerID.Load() && yes(v["privateMail"]) {
 			hidePrivateMail(v)
 		} else {
 			mailCapabilities(v, str(mail, "linkBase"))

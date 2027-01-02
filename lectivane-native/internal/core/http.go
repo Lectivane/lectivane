@@ -15,6 +15,7 @@ import (
 	"path"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -40,7 +41,8 @@ type App struct {
 	recoverySlots chan struct{}
 	mu            sync.Mutex
 	limits        map[string]limitBucket
-	ownerID       int64
+	ownerID       atomic.Int64
+	setupMu       sync.RWMutex
 	communityMu   sync.Mutex
 	copyJobs      sync.Map
 	reviews       reviewQueue

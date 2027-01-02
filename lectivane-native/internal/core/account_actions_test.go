@@ -6,7 +6,8 @@ import (
 )
 
 func TestAccountSelfRemovalHints(t *testing.T) {
-	a := &App{ownerID: 1}
+	a := &App{}
+	a.ownerID.Store(1)
 	linked, managed := 0, 1
 	for _, tc := range []struct {
 		account user
@@ -27,7 +28,7 @@ func TestAccountSelfRemovalHints(t *testing.T) {
 			t.Fatal("account", tc.account.ID, hint)
 		}
 	}
-	a.ownerID = 0
+	a.ownerID.Store(0)
 	admin := user{ID: 1, Admin: 1}
 	users := []M{{"id": 1, "admin": 1, "enabled": 1}, {"id": 2, "admin": 1}, {"id": 3, "admin": 1, "enabled": 1, "oidcManaged": 1},
 		{"id": 4, "admin": 1, "enabled": 1, "libraryProvider": "kavita"}}
@@ -41,7 +42,8 @@ func TestAccountSelfRemovalHints(t *testing.T) {
 }
 
 func TestAccountDirectoryEligibility(t *testing.T) {
-	a := &App{ownerID: 1}
+	a := &App{}
+	a.ownerID.Store(1)
 	users := []M{{"id": 1}, {"id": 2, "enabled": 0}, {"id": 3, "enabled": 1, "oidcManaged": 0}, {"id": 4, "enabled": 1, "oidcManaged": 1}, {"id": 5, "enabled": 0}}
 	admin := M{"id": 2}
 	state := M{"users": users, "community": M{"admins": []M{admin}, "resources": []M{{"id": 2, "delegated": 1}},

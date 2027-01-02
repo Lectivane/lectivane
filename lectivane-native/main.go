@@ -30,7 +30,7 @@ import (
 //go:embed public/*.html public/*.js public/*.css public/assets/logos public/assets/reader public/assets/*.svg public/assets/*.woff2 public/assets/*.txt public/assets/*.webp
 var web embed.FS
 
-const version = "1.8.2-go.1"
+const version = "1.8.3-go.1"
 
 // Set at link time in the official image. No runtime switch disables the mount check.
 var container string

@@ -24,7 +24,7 @@ func (p *panel) managers(key, label string, rows []M, current int64, optional bo
 }
 
 func (a *App) sponsorForm(ctx context.Context, u user, op, id string, p *panel) (M, error) {
-	owner := u.ID == a.ownerID
+	owner := u.ID == a.ownerID.Load()
 	if owner != (op == "assign") || number(id) <= 0 || text(number(id)) != id {
 		return nil, forbidden
 	}
@@ -35,7 +35,7 @@ func (a *App) sponsorForm(ctx context.Context, u user, op, id string, p *panel) 
 	p.spaceStart(op, id, 0)
 	title := str(row, "name")
 	if owner {
-		rows, err := a.query(ctx, `SELECT id,name FROM users WHERE enabled=1 AND (id=? OR id IN(SELECT user_id FROM community_managers)) ORDER BY id`, a.ownerID)
+		rows, err := a.query(ctx, `SELECT id,name FROM users WHERE enabled=1 AND (id=? OR id IN(SELECT user_id FROM community_managers)) ORDER BY id`, a.ownerID.Load())
 		if err != nil {
 			return nil, err
 		}
@@ -65,7 +65,7 @@ func (a *App) transferForm(ctx context.Context, u user, op, id string, p *panel)
 		if u.ID != from {
 			return nil, forbidden
 		}
-		rows, err := a.query(ctx, successorsQuery, u.ID, a.ownerID)
+		rows, err := a.query(ctx, successorsQuery, u.ID, a.ownerID.Load())
 		if err != nil {
 			return nil, err
 		}

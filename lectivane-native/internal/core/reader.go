@@ -142,9 +142,9 @@ func (a *App) availableOrigin(ctx context.Context, uid int64, id, format string)
 	}
 	for _, r := range rows {
 		origin := str(r, "origin")
-		if a.ownerID != 0 {
+		if a.ownerID.Load() != 0 {
 			who := user{ID: uid}
-			if uid == a.ownerID {
+			if uid == a.ownerID.Load() {
 				who.Admin = 1
 			}
 			files, e := a.availableFiles(ctx, who, origin, str(r, "id"), format)

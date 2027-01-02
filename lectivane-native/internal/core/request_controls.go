@@ -90,7 +90,7 @@ type requestControls struct {
 }
 
 func (a *App) requestControls(ctx context.Context, u user, configs map[string]M) requestControls {
-	c := requestControls{viewer: u, centralized: a.ownerID > 0, review: a.torrentReviewFor(ctx, u, configs), mail: a.cfg.Defaults.mailForm(configs["smtp"])}
+	c := requestControls{viewer: u, centralized: a.ownerID.Load() > 0, review: a.torrentReviewFor(ctx, u, configs), mail: a.cfg.Defaults.mailForm(configs["smtp"])}
 	if u.Admin == 1 {
 		for _, d := range defs.Destinations {
 			key := str(d, "id")

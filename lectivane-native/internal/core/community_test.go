@@ -182,13 +182,10 @@ func TestCommunityReaderLoginModes(t *testing.T) {
 
 func TestCommunityOwner(t *testing.T) {
 	ctx := t.Context()
-	s, e := Open(ctx, t.TempDir())
-	if e != nil {
-		t.Fatal(e)
-	}
+	s := testStore(t)
 	defer s.Close()
 	file := filepath.Join(t.TempDir(), "pw")
-	if e = os.WriteFile(file, []byte(random()), 0600); e != nil {
+	if e := os.WriteFile(file, []byte(random()), 0600); e != nil {
 		t.Fatal(e)
 	}
 	cfg := Config{Owner: "Proprietaire", Offline: true, OwnerPasswordFile: file, Proxy: random()}

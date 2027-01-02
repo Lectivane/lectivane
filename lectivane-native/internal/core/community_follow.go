@@ -9,7 +9,7 @@ import (
 // recipient address, selected release or activity log.
 func (a *App) followRequest(ctx context.Context, u user, b M) error {
 	id := number(b["request"])
-	if a.ownerID == 0 || u.ID < 1 || id < 1 {
+	if a.ownerID.Load() == 0 || u.ID < 1 || id < 1 {
 		return forbidden
 	}
 	if yes(b["remove"]) {

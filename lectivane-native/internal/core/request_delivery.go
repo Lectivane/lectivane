@@ -67,7 +67,7 @@ func (a *App) requestEmail(ctx context.Context, u user, p *panel, r M) error {
 	mail := a.cfg.Defaults.mailForm(a.config("smtp"))
 	limit := number(mail["maxMB"])
 	link := str(r, "filename") != "" && limit > 0 && number(r["bytes"]) > limit<<20 && allowMailLink(combine(recipient, M{"linkBase": mail["linkBase"]}))
-	options := p.deliveryOptions(r, recipient, link, u.ID == a.ownerID && yes(recipient["privateMail"]))
+	options := p.deliveryOptions(r, recipient, link, u.ID == a.ownerID.Load() && yes(recipient["privateMail"]))
 	sent := false
 	for _, delivery := range asList(r["imports"]) {
 		item := obj(delivery)

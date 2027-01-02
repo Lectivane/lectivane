@@ -14,12 +14,12 @@ const teamReviewSQL = `SELECT r.id,u.name,json_extract(b.data,'$.title') AS titl
 // a button for the former manager. No book, server name or user is supplied
 // by the browser. The write operation has its own check within a transaction.
 func (a *App) teamDecision(ctx context.Context, u user, op, id string, p *panel) (M, error) {
-	if a.ownerID == 0 || u.ID < 1 {
+	if a.ownerID.Load() == 0 || u.ID < 1 {
 		return nil, forbidden
 	}
 	if op == "plex-remove" {
 		var exists bool
-		err := a.db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM community_servers WHERE id=? AND provider='plex' AND retired=0 AND (manager=? OR ?))", id, u.ID, u.ID == a.ownerID).Scan(&exists)
+		err := a.db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM community_servers WHERE id=? AND provider='plex' AND retired=0 AND (manager=? OR ?))", id, u.ID, u.ID == a.ownerID.Load()).Scan(&exists)
 		if err != nil {
 			return nil, err
 		}
@@ -60,7 +60,7 @@ func (a *App) teamDecision(ctx context.Context, u user, op, id string, p *panel)
 		p.field("reason", "Motif du refus (facultatif)", "text", "", "")
 		return p.spaceEnd(str(r, "title"), "Confirmer"), nil
 	}
-	rows, err := a.query(ctx, teamFileReviewSQL+" AND f.id=?", now(), u.ID == a.ownerID, u.ID, number(id))
+	rows, err := a.query(ctx, teamFileReviewSQL+" AND f.id=?", now(), u.ID == a.ownerID.Load(), u.ID, number(id))
 	if err != nil {
 		return nil, err
 	}

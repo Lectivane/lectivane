@@ -113,7 +113,7 @@ func (a *App) availableFiles(ctx context.Context, u user, origin, id, format str
 	if origin == "local" {
 		rows, e := a.query(ctx, requestSQL+` JOIN library x ON x.book_id=r.book_id AND x.format=r.format AND x.origin='local'
   WHERE r.book_id=? AND r.format=? AND r.status='done' AND r.filename<>'' AND (?=1 OR r.user_id=?) AND EXISTS(SELECT 1 FROM checksums WHERE request_id=r.id)
-  ORDER BY r.updated DESC`, id, format, u.Admin == 1 || a.ownerID != 0 && yes(a.config("communityLocal")["shareFiles"]), u.ID)
+  ORDER BY r.updated DESC`, id, format, u.Admin == 1 || a.ownerID.Load() != 0 && yes(a.config("communityLocal")["shareFiles"]), u.ID)
 		if e != nil {
 			return nil, e
 		}

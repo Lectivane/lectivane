@@ -31,7 +31,7 @@ func (a *App) confirmationRoutes(ctx context.Context, ch noticeChannel, row, pay
 }
 
 func (a *App) confirmationInbox(ctx context.Context, u user, lang string) ([]M, error) {
-	if a.ownerID == 0 || !among(u.Role, "owner", "manager") {
+	if a.ownerID.Load() == 0 || !among(u.Role, "owner", "manager") {
 		return nil, nil
 	}
 	reviews, err := a.query(ctx, `SELECT event,ref,title,updated FROM notification_reviews

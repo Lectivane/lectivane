@@ -23,7 +23,7 @@ var peerRef = regexp.MustCompile("^[0-9a-f]{64}$")
 
 // An independent grant can further restrict local sharing, never turn it on.
 func (a *App) shareLocalFiles() bool {
-	return a.ownerID == 0 || yes(a.config("communityLocal")["shareFiles"])
+	return a.ownerID.Load() == 0 || yes(a.config("communityLocal")["shareFiles"])
 }
 
 func (a *App) peerGrants(ctx context.Context, u user, b M) (M, error) {

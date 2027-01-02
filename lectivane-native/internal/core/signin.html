@@ -22,7 +22,7 @@
     </header>
     <main>
       <h1>{{tr $.Lang "Bienvenue"}}<span>.</span></h1>
-      <p class="intro">{{if .Setup}}{{tr $.Lang "Créez le premier compte administrateur."}}{{else}}{{tr $.Lang "Connectez-vous pour retrouver votre bibliothèque."}}{{end}}</p>
+      <p class="intro">{{if .Setup}}{{tr $.Lang "Le premier compte devient propriétaire du serveur."}}{{else}}{{tr $.Lang "Connectez-vous pour retrouver votre bibliothèque."}}{{end}}</p>
       <form method="post" action="/api/{{if .Setup}}setup{{else}}login{{end}}" {{if .Preview}}data-preview{{end}}>
         <div class="field">
           <label for="username">{{tr $.Lang "Identifiant"}}</label>

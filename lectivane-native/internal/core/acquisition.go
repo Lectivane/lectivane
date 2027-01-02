@@ -42,7 +42,7 @@ func loadAccess(ctx context.Context, db accessReader, uid int64) downloadScope {
 }
 func incomingEnv(id int64) string { return "LECTIVANE_MANAGER_" + text(id) + "_INCOMING_DIR" }
 func (a *App) access(ctx context.Context, uid int64) downloadScope {
-	if a.ownerID == 0 {
+	if a.ownerID.Load() == 0 {
 		return downloadScope{App: a, active: true}
 	}
 	p := loadAccess(ctx, a.db, uid)

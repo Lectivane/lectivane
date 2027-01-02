@@ -53,7 +53,7 @@ func TestFileOptionsBatch(t *testing.T) {
 			t.Fatalf("wrong destination list for manager %d", uid)
 		}
 	}
-	owner := a.copyDestinations(ctx, user{ID: a.ownerID, Role: "owner"})
+	owner := a.copyDestinations(ctx, user{ID: a.ownerID.Load(), Role: "owner"})
 	if len(owner) != len(defs.Targets) || len(a.copyDestinations(ctx, user{ID: 4, Role: "reader"})) != 0 {
 		t.Fatal("foreign destination included in lookup")
 	}

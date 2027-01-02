@@ -61,7 +61,7 @@ func (a *App) taskPage(ctx context.Context, u user, q url.Values, lang string, r
 			}
 		}
 		page := M{"account": u.ID, "route": route, "tab": tab, "index": index}
-		if a.ownerID != 0 && !queue && tab == "all" && index == 0 {
+		if a.ownerID.Load() != 0 && !queue && tab == "all" && index == 0 {
 			if err := a.followingPage(ctx, u, &p, page); err != nil {
 				return err
 			}

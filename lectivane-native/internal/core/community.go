@@ -10,16 +10,25 @@ import (
 	"strings"
 )
 
-// The deployment binds the owner once, by immutable local user ID. Never derive
-// this privilege from an email, a remote account or a client-supplied role.
+// Setup and explicit provisioning share the same unique binding. The display
+// name may change later. Only the local account ID grants ownership.
+func bindOwner(tx *sql.Tx, id int64, name string) error {
+	if _, err := tx.Exec("INSERT INTO instance_owner(singleton,user_id,deployment_name) VALUES(1,?,?)", id, name); err != nil {
+		return err
+	}
+	return logEvent(tx, id, "Mode communautaire activé", text(id))
+}
+
 func (a *App) initCommunity(ctx context.Context) error {
 	name := strings.TrimSpace(a.cfg.Owner)
+	var ownerID int64
 	var current, deployment string
-	err := a.db.QueryRowContext(ctx, "SELECT u.id,u.name,o.deployment_name FROM instance_owner o JOIN users u ON u.id=o.user_id WHERE u.admin=1 AND u.enabled=1").Scan(&a.ownerID, &current, &deployment)
+	err := a.db.QueryRowContext(ctx, "SELECT u.id,u.name,o.deployment_name FROM instance_owner o JOIN users u ON u.id=o.user_id WHERE u.admin=1 AND u.enabled=1").Scan(&ownerID, &current, &deployment)
 	if err == nil {
 		if name != "" && !strings.EqualFold(name, current) && !strings.EqualFold(name, deployment) {
 			return errors.New("un propriétaire est déjà enregistré. Vérifiez LECTIVANE_OWNER")
 		}
+		a.ownerID.Store(ownerID)
 		return nil
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
@@ -34,7 +43,7 @@ func (a *App) initCommunity(ctx context.Context) error {
 	if !accountPattern.MatchString(name) {
 		return errors.New("identifiant du propriétaire invalide")
 	}
-	return a.write(ctx, func(tx *sql.Tx) error {
+	err = a.write(ctx, func(tx *sql.Tx) error {
 		var n int
 		if e := tx.QueryRow("SELECT count(*) FROM users").Scan(&n); e != nil {
 			return e
@@ -52,10 +61,10 @@ func (a *App) initCommunity(ctx context.Context) error {
 				return e
 			}
 		}
-		if e := tx.QueryRow(`SELECT id FROM users WHERE name=? AND enabled=1 AND admin=1 AND id NOT IN(SELECT user_id FROM library_accounts) AND id NOT IN(SELECT user_id FROM oidc_identities WHERE managed=1)`, name).Scan(&a.ownerID); e != nil {
+		if e := tx.QueryRow(`SELECT id FROM users WHERE name=? AND enabled=1 AND admin=1 AND id NOT IN(SELECT user_id FROM library_accounts) AND id NOT IN(SELECT user_id FROM oidc_identities WHERE managed=1)`, name).Scan(&ownerID); e != nil {
 			return errors.New("le propriétaire doit être un administrateur local actif déjà présent sur cette instance")
 		}
-		if _, e := tx.Exec("INSERT INTO instance_owner(singleton,user_id,deployment_name) VALUES(1,?,?)", a.ownerID, name); e != nil {
+		if e := bindOwner(tx, ownerID, name); e != nil {
 			return e
 		}
 		for _, q := range []string{
@@ -64,12 +73,16 @@ func (a *App) initCommunity(ctx context.Context) error {
 			"DELETE FROM password_resets WHERE user_id IN (SELECT id FROM users WHERE admin=1 OR id=?)",
 			"UPDATE users SET admin=0 WHERE id<>? AND admin=1",
 		} {
-			if _, e := tx.Exec(q, a.ownerID); e != nil {
+			if _, e := tx.Exec(q, ownerID); e != nil {
 				return e
 			}
 		}
-		return logEvent(tx, a.ownerID, "Mode communautaire activé", text(a.ownerID))
+		return nil
 	})
+	if err == nil {
+		a.ownerID.Store(ownerID)
+	}
+	return err
 }
 
 func logEvent(tx *sql.Tx, actor int64, action, subject string) error {
@@ -81,10 +94,18 @@ func managerActive(tx *sql.Tx, id int64) bool {
 	return tx.QueryRow("SELECT EXISTS(SELECT 1 FROM community_managers c JOIN users u ON u.id=c.user_id WHERE c.user_id=? AND u.enabled=1)", id).Scan(&ok) == nil && ok
 }
 func (a *App) role(ctx context.Context, u user, err error) (user, error) {
-	if err != nil || u.ID == 0 || a.ownerID == 0 {
+	if err != nil || u.ID == 0 {
 		return u, err
 	}
-	if u.ID == a.ownerID && u.Admin == 1 {
+	// A proxy can identify the first user as soon as the transaction commits,
+	// even before the browser receives its cookie.
+	a.setupMu.RLock()
+	owner := a.ownerID.Load()
+	a.setupMu.RUnlock()
+	if owner == 0 {
+		return u, nil
+	}
+	if u.ID == owner && u.Admin == 1 {
 		u.Role = "owner"
 		return u, nil
 	}
@@ -104,7 +125,7 @@ func (a *App) manageRole(ctx context.Context, u user, b M) error {
 }
 func (a *App) manageRoleTx(tx *sql.Tx, u user, b M) error {
 	id := number(b["user"])
-	if u.ID != a.ownerID || id == u.ID || id < 1 {
+	if u.ID != a.ownerID.Load() || id == u.ID || id < 1 {
 		return forbidden
 	}
 
@@ -218,7 +239,7 @@ func libraryKeys(configs map[string]M) []string {
 }
 func (a *App) targetKeys(ctx context.Context) ([]string, error) {
 	ids := slices.Clone(defs.Targets)
-	if a.ownerID == 0 {
+	if a.ownerID.Load() == 0 {
 		return ids, nil
 	}
 	rows, e := a.query(ctx, "SELECT id FROM community_servers WHERE retired=0 AND approved=1 AND receive=1 ORDER BY id")

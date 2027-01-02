@@ -29,7 +29,7 @@ func TestProfileLoginOwner(t *testing.T) {
 			a.Close()
 		}
 	}()
-	id := a.ownerID
+	id := a.ownerID.Load()
 	creds := M{"name": "Admin", "password": pw}
 	_, prior := authTry(t, a, "login", creds, nil, 200)
 	_, active := authTry(t, a, "login", creds, nil, 200)
@@ -55,7 +55,7 @@ func TestProfileLoginOwner(t *testing.T) {
 		t.Fatal(err)
 	}
 	a = next
-	if a.ownerID != id {
+	if a.ownerID.Load() != id {
 		t.Fatal("owner changed on restart")
 	}
 	authTry(t, a, "login", M{"name": "SUPER-ADMIN", "password": pw}, nil, 200)

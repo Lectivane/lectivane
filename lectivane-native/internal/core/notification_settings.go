@@ -69,7 +69,7 @@ var noticeChannels = []noticeChannel{
 }
 
 func (a *App) noticeAdmin(u user) bool {
-	return a.canManageInstance(u) || u.Role == "manager" && a.ownerID > 0
+	return a.canManageInstance(u) || u.Role == "manager" && a.ownerID.Load() > 0
 }
 
 func (a *App) noticeOwner(u user, ch noticeChannel) int64 {

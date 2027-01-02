@@ -1067,11 +1067,11 @@ function login(next) {
   afterLogin = next;
   openDialog(
     state.setup ? tr('Bienvenue sur Lectivane') : tr('Se connecter'),
-    `<p>${state.setup ? tr('Créez le premier compte administrateur pour ouvrir votre bibliothèque.') : tr('Accédez à vos favoris, vos demandes et vos téléchargements.')}</p>
+    `<p>${state.setup ? tr('Le premier compte devient propriétaire du serveur.') : tr('Accédez à vos favoris, vos demandes et vos téléchargements.')}</p>
     <form data-form="${state.setup ? 'setup' : 'login'}">
     ${state.setup ? username()+passwordField() : field('name',tr('Identifiant ou e-mail'),'text','','autocomplete="username" maxlength="254" required')+field('password',tr('Mot de passe'),'password','','autocomplete="current-password" maxlength="256" required')}
     ${state.setup && state.tokenRequired ? field('token', tr('Code d’installation'), 'password', '', 'required') : ''}
-    ${submit(state.setup ? tr('Créer le compte administrateur') : tr('Se connecter'), 'LogIn')}
+    ${submit(state.setup ? tr('Créer le compte propriétaire') : tr('Se connecter'), 'LogIn')}
     ${!state.setup?`<a href="/connexion?forgot=1">${tr('Mot de passe oublié ?')}</a>`:''}
     ${!state.setup && (state.loginProviders?.length || state.plex) ? `<details class="loginChoice"><summary>${state.plex?tr('Autres modes de connexion'):tr('Choisir mon compte')}</summary>${state.loginProviders?.length ? localize`
       <small>Première connexion avec une bibliothèque ou identifiant partagé entre plusieurs comptes ? Choisissez votre application.</small>
@@ -2772,7 +2772,7 @@ async function submitForm(form, submitter) {
       modal.close();
       await refresh();
       if (cb) cb();
-      else toast(action === 'setup' ? tr('Compte administrateur créé') : tr('Connexion réussie'));
+      else toast(action === 'setup' ? tr('Compte propriétaire créé') : tr('Connexion réussie'));
       break;
     }
     case 'fileFilters':

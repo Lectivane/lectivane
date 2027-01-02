@@ -33,7 +33,7 @@ func (a *App) editableCopy(ctx context.Context, tx *sql.Tx, u user, k editionCop
 	if !among(k.format, "book", "audio") || k.id == "" || (k.origin != "local" && !libraryID(k.origin)) {
 		return nil, nil, invalid
 	}
-	if u.Admin != 1 || a.ownerID != 0 && u.ID != a.ownerID {
+	if u.Admin != 1 || a.ownerID.Load() != 0 && u.ID != a.ownerID.Load() {
 		if u.Role != "manager" || !namedServer(k.origin) {
 			return nil, nil, forbidden
 		}

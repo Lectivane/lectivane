@@ -67,7 +67,7 @@ In community mode, the owner handles external requests by default. An administra
 
 ![Lectivane’s Discover page with Pride and Prejudice, books and audiobooks](docs/github/decouvrir-en.jpg)
 
-**[New in 1.8.2-go.1](RELEASE.md)** · See larger audiobook covers and the original illustrations for featured classics. If a proxy blocks a request, Lectivane shows the HTTP status. [View the illustrated installation guide](https://lectivane.org/en/documentation.html#installer)
+**[New in 1.8.3-go.1](RELEASE.md)** · On a new server, the first account automatically becomes the owner. Upgrades keep existing roles. [View the illustrated installation guide](https://lectivane.org/en/documentation.html#installer)
 
 > **Docker** · If you already use Docker, add `-v lectivane_config:/config` or merge the new Compose file before upgrading. Keep `/data` and `/downloads` unchanged.
 
@@ -154,7 +154,7 @@ docker compose ps
 1. On the server, run `docker compose exec lectivane cat /config/setup-code`. Keep this code private. If you set `SETUP_TOKEN` yourself, use that value.
 2. Open [Lectivane](http://localhost:8792/) on the Docker host. From another device, use your configured HTTPS address. In version 1.8 and later, the wizard also accepts the private IP and published HTTP port on a trusted LAN with `COOKIE_SECURE=false`. HTTP sends the code and passwords in plain text. Use HTTPS on shared networks.
 3. Leave **SQLite** selected for a built-in database. For **PostgreSQL 16+**, enter the host, port, empty database name, user and password. On a trusted private network, the new wizard connects to a local database without encryption by default. Select **Require TLS for local connections too** to verify its certificate. Remote servers always require TLS.
-4. Enter the code, click **Check and continue**, then use the same code to create the first administrator.
+4. Enter the code, click **Check and continue**, then use the same code to create the first account.
 
 <p align="center">
   <a href="https://lectivane.org/en/documentation.html#installer"><img src="docs/github/installation-en.png" width="430" alt="Lectivane setup with SQLite selected and PostgreSQL available"></a><br>
@@ -203,12 +203,12 @@ In a POSIX shell, keep `.env` and all three named volumes. For a separate downlo
 
 ```sh
 touch .env
-docker pull ghcr.io/lectivane/lectivane:1.8.2-go.1
+docker pull ghcr.io/lectivane/lectivane:1.8.3-go.1
 docker run -d --name lectivane --init --restart unless-stopped --stop-timeout 25 \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
   --env-file .env -p 127.0.0.1:8792:8792 \
   -v lectivane_config:/config -v lectivane_data:/data -v lectivane_downloads:/downloads \
-  ghcr.io/lectivane/lectivane:1.8.2-go.1
+  ghcr.io/lectivane/lectivane:1.8.3-go.1
 docker ps --filter name=lectivane
 ```
 
@@ -217,10 +217,10 @@ docker ps --filter name=lectivane
 <details>
 <summary>Offline installation from GitHub</summary>
 
-Download all six files from the same [release](https://github.com/Lectivane/lectivane/releases/tag/v1.8.2-go.1) into a new directory. After verifying the checksums, rename `compose.ghcr.yaml` to `compose.yaml` and follow the browser steps above.
+Download all six files from the same [release](https://github.com/Lectivane/lectivane/releases/tag/v1.8.3-go.1) into a new directory. After verifying the checksums, rename `compose.ghcr.yaml` to `compose.yaml` and follow the browser steps above.
 
 1. `sha256sum --check SHA256SUMS`
-2. `docker load -i lectivane-1.8.2-go.1-linux-amd64.tar.gz`
+2. `docker load -i lectivane-1.8.3-go.1-linux-amd64.tar.gz`
 3. `docker compose up -d --pull never --wait`
 
 </details>
@@ -240,13 +240,15 @@ docker compose ps
 
 </details>
 
-### Enable uploads for the owner
+### Your first book as the owner
 
 The interface starts in French. You can change the language in your profile.
 
-1. **After creating the account**, add `LECTIVANE_OWNER=Camille` to `.env`, replacing `Camille` with the exact administrator login. This enables book uploads for the owner.
-2. With Compose, run `docker compose up -d --wait`. For `docker run`, stop and remove only the container with `docker stop lectivane && docker rm lectivane`, then repeat `docker run` with the same volumes. Sign in again.
-3. Add a DRM-free EPUB you can share, check the metadata and confirm the entry. Open the book to try the reader.
+**New installation.** Create the first account in the browser. It immediately becomes the server owner on both SQLite and PostgreSQL. Leave `LECTIVANE_OWNER` empty.
+
+Add a DRM-free EPUB you can share, check the metadata and confirm the entry. Open the book to try the reader.
+
+**Existing server without an owner.** To appoint one, set `LECTIVANE_OWNER=Camille` in the service environment, using the exact login of an active local administrator. Recreate the container with its existing volumes. Other administrators become delegated administrators and must sign in again.
 
 Check [server health](http://localhost:8792/health) if the page does not load. The default port is accessible only from the host.
 
@@ -263,7 +265,7 @@ TZ=Etc/UTC
 LECTIVANE_COVER_CACHE_MAX_MB=256
 ```
 
-- **Network access.** Create the first administrator locally or over HTTPS. The wizard generates a code. For direct setup without the wizard or a preconfigured account, set a private `SETUP_TOKEN` before allowing network access. Set `BIND_ADDRESS` to the host’s LAN address.
+- **Network access.** Create the first account locally or over HTTPS. The wizard generates a code. For direct setup without the wizard or a preconfigured account, set a private `SETUP_TOKEN` before allowing network access. Set `BIND_ADDRESS` to the host’s LAN address.
 - **HTTPS.** Behind an HTTPS reverse proxy, set `LECTIVANE_PUBLIC_URL` to the external HTTPS address without a path and `COOKIE_SECURE=true`.
 - **Community mode.** The owner stays linked to that account. The owner manages external downloads by default and can grant other accounts upload rights by file type.
 
@@ -283,7 +285,7 @@ Compose reads `.env` next to `compose.yaml` on the host. A dash means unset. Kee
 | `LECTIVANE_DATABASE_URL` | — | Full PostgreSQL 16+ URL. This alone selects PostgreSQL. Visible to Docker administrators. |
 | `LECTIVANE_DATABASE_URL_FILE` | — | Read the URL from a file mounted read-only. Leave the direct URL empty. |
 | `SETUP_TOKEN` | — | Optional with the wizard. If unset, read `/config/setup-code`. |
-| `LECTIVANE_OWNER` | — | Local administrator who owns the community. The choice persists. |
+| `LECTIVANE_OWNER` | — | Optional. Appoint an existing local administrator on a server with no owner, or preconfigure the owner with a password file. |
 | `LECTIVANE_OWNER_PASSWORD_FILE` | — | Mounted file for the initial owner password. Requires an empty database and `LECTIVANE_OWNER`. |
 | `TZ` | `Europe/Paris` | IANA time zone for schedules. |
 | `LECTIVANE_DEFAULT_LANGUAGE` | `fr` | Initial interface language. `fr` `en` `es` `it` `pt` |

@@ -308,7 +308,7 @@ func (a *App) service(ctx context.Context, id string, b M) error {
 		}
 	}
 	e = a.write(ctx, func(tx *sql.Tx) error {
-		if libraryID(id) && !namedServer(id) && str(c, "url") != "" && a.ownerID != 0 {
+		if libraryID(id) && !namedServer(id) && str(c, "url") != "" && a.ownerID.Load() != 0 {
 			var used bool
 			if err := tx.QueryRow("SELECT EXISTS(SELECT 1 FROM community_servers WHERE retired=0 AND lower(url)=lower(?))", c["url"]).Scan(&used); err != nil {
 				return err
@@ -430,7 +430,7 @@ func (a *App) savePolicyTx(tx *sql.Tx, id int64, b M, partial bool) error {
 	}
 	dest := str(rules, "delivery")
 	if !among(dest, "all", "none") && !slices.Contains(defs.Targets, dest) {
-		if !namedServer(dest) || a.ownerID == 0 {
+		if !namedServer(dest) || a.ownerID.Load() == 0 {
 			return invalid
 		}
 		if dest != str(prev, "delivery") {
@@ -521,7 +521,7 @@ func (a *App) setEnabledTx(tx *sql.Tx, u user, id int64, v bool) error {
 	if _, err := tx.Exec("UPDATE users SET enabled=? WHERE id=?", v, id); err != nil {
 		return err
 	}
-	if a.ownerID != 0 {
+	if a.ownerID.Load() != 0 {
 		if _, err := tx.Exec("DELETE FROM password_resets WHERE user_id=?", id); err != nil {
 			return err
 		}

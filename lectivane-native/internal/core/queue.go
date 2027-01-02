@@ -324,7 +324,7 @@ func (a *App) tick(ctx context.Context) {
 			if str(r, "remote") == "" {
 				continue
 			}
-		} else if yes(settings["paused"]) || free <= 0 || busy[group] && (group > 0 || a.ownerID > 0) {
+		} else if yes(settings["paused"]) || free <= 0 || busy[group] && (group > 0 || a.ownerID.Load() > 0) {
 			continue
 		} else {
 			busy[group] = true
@@ -370,7 +370,7 @@ func (a *App) process(ctx context.Context, r M) {
 				if err := allowTransfer(tx, r, opts, yes(opts["automatic"])); err != nil {
 					return err
 				}
-				if a.ownerID > 0 {
+				if a.ownerID.Load() > 0 {
 					var busy bool
 					if err := tx.QueryRow("SELECT EXISTS(SELECT 1 FROM requests WHERE responsible=? AND status='running')", number(r["responsible"])).Scan(&busy); err != nil {
 						return err

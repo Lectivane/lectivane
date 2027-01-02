@@ -252,9 +252,9 @@ func (a *App) editableUser(ctx context.Context, u user, id int64, owner bool) (M
 	if err != nil {
 		return nil, err
 	}
-	if u.ID == a.ownerID && yes(r["privateMail"]) {
+	if u.ID == a.ownerID.Load() && yes(r["privateMail"]) {
 		hidePrivateMail(r)
 	}
-	assignAccountActions(u, r, u.ID == a.ownerID && u.Role == "owner", r["manager"] != nil, yes(r["delegated"]))
+	assignAccountActions(u, r, u.ID == a.ownerID.Load() && u.Role == "owner", r["manager"] != nil, yes(r["delegated"]))
 	return r, nil
 }

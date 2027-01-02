@@ -224,7 +224,7 @@ func (a *App) routeWithConfig(ctx context.Context, r M, target string, auto bool
 			return nil, "", err
 		}
 	}
-	if auto && a.ownerID != 0 {
+	if auto && a.ownerID.Load() != 0 {
 		manager, e := a.destinationManager(ctx, target)
 		if e != nil {
 			return nil, "", e

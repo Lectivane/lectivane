@@ -118,7 +118,7 @@ func (a *App) readerLibraries(ctx context.Context) ([]M, error) {
 	if err != nil {
 		return nil, err
 	}
-	list := []M{{"name": "Lectivane", "provider": "local", "direct": a.ownerID != 0 && yes(a.config("communityLocal")["shareFiles"])}}
+	list := []M{{"name": "Lectivane", "provider": "local", "direct": a.ownerID.Load() != 0 && yes(a.config("communityLocal")["shareFiles"])}}
 	for _, row := range rows {
 		id := str(row, "id")
 		if !libraryID(id) || namedServer(id) && str(row, "label") == "" {

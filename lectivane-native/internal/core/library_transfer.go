@@ -55,7 +55,7 @@ type copyDestination struct {
 // for every format. copyRoute still checks the current rights for each
 // proposed destination, both here and again at transfer time.
 func (a *App) copyDestinations(ctx context.Context, u user) []copyDestination {
-	if a.ownerID == 0 || !among(u.Role, "owner", "manager") {
+	if a.ownerID.Load() == 0 || !among(u.Role, "owner", "manager") {
 		return nil
 	}
 	rows, err := a.query(ctx, "SELECT s.id,s.label"+receivingServers+"AND s.manager=? ORDER BY s.id", u.ID)
@@ -63,7 +63,7 @@ func (a *App) copyDestinations(ctx context.Context, u user) []copyDestination {
 		return nil
 	}
 	var targets []copyDestination
-	if u.ID == a.ownerID {
+	if u.ID == a.ownerID.Load() {
 		for _, id := range defs.Targets {
 			targets = append(targets, copyDestination{id: id})
 		}

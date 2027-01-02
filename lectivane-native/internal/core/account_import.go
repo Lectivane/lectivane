@@ -250,7 +250,7 @@ func (a *App) importDirectory(ctx context.Context, u user, b M) (M, error) {
 			}
 			added++
 		}
-		if a.ownerID != 0 && added > 0 {
+		if a.ownerID.Load() != 0 && added > 0 {
 			return logEvent(tx, u.ID, "Import de lecteurs · "+text(added), snap.provider)
 		}
 		return nil

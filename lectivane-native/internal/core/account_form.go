@@ -7,7 +7,7 @@ import (
 
 func (a *App) accountForm(ctx context.Context, u user, id int64) (M, error) {
 	owner := a.canManageInstance(u)
-	if id <= 0 || !owner && (u.Role != "manager" || a.ownerID == 0 || id == u.ID) {
+	if id <= 0 || !owner && (u.Role != "manager" || a.ownerID.Load() == 0 || id == u.ID) {
 		return nil, forbidden
 	}
 	person, err := a.editableUser(ctx, u, id, owner)
@@ -161,7 +161,7 @@ func (a *App) policyDestinations(ctx context.Context, u user, p *panel, selected
  CASE WHEN s.manager=? THEN json_extract(d.config,'$.enabled') END AS enabled
  FROM community_servers s JOIN users u ON u.id=s.manager LEFT JOIN services d ON d.id='send'||s.id
  WHERE s.approved AND s.receive AND NOT s.retired AND s.provider<>'plex' AND (s.manager=? OR ?)
- ORDER BY s.label`, u.ID, u.ID, owner && a.ownerID > 0)
+ ORDER BY s.label`, u.ID, u.ID, owner && a.ownerID.Load() > 0)
 	if err != nil {
 		return err
 	}

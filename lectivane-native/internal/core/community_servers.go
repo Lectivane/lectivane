@@ -8,7 +8,7 @@ import (
 )
 
 func (a *App) communityAction(ctx context.Context, u user, op string, b M) (any, error) {
-	if a.ownerID == 0 || u.ID == 0 || !among(u.Role, "owner", "manager") {
+	if a.ownerID.Load() == 0 || u.ID == 0 || !among(u.Role, "owner", "manager") {
 		return nil, forbidden
 	}
 	// Serialize quota, ownership and ACL changes. Re-read the actor after waiting.
@@ -22,7 +22,7 @@ func (a *App) communityAction(ctx context.Context, u user, op string, b M) (any,
 	case "community/resources", "community/sponsor", "community/space", "community/link":
 		return a.spaceAction(ctx, u, op, b)
 	case "community/local":
-		if u.ID != a.ownerID {
+		if u.ID != a.ownerID.Load() {
 			return nil, forbidden
 		}
 		flag, ok := b["shareFiles"].(bool)
@@ -55,7 +55,7 @@ func (a *App) communityAction(ctx context.Context, u user, op string, b M) (any,
 		return nil, forbidden
 	}
 	s, e := a.one(ctx, "SELECT * FROM community_servers WHERE id=? AND retired=0", id)
-	if e != nil || u.ID != a.ownerID && number(s["manager"]) != u.ID {
+	if e != nil || u.ID != a.ownerID.Load() && number(s["manager"]) != u.ID {
 		return nil, forbidden
 	}
 	if op == "community/access" {
@@ -77,7 +77,7 @@ func (a *App) communityAction(ctx context.Context, u user, op string, b M) (any,
 		if number(s["manager"]) != u.ID {
 			// The operator controls admission but cannot test, replace or read the delegate's credentials.
 			cfg := obj(b["config"])
-			if u.ID != a.ownerID || yes(b["test"]) || cfg["onlyImported"] == nil {
+			if u.ID != a.ownerID.Load() || yes(b["test"]) || cfg["onlyImported"] == nil {
 				return nil, forbidden
 			}
 			flag, ok := cfg["onlyImported"].(bool)
@@ -103,7 +103,7 @@ func (a *App) communityAction(ctx context.Context, u user, op string, b M) (any,
 		c := combine(obj(b["config"]), M{"url": s["url"], "serverLabel": s["label"]})
 		// Only the owner can change who may join the instance or where a
 		// reader's credentials go. Delegate edits preserve the owner's choices.
-		if u.ID != a.ownerID {
+		if u.ID != a.ownerID.Load() {
 			for _, key := range []string{"onlyImported", "loginURL"} {
 				if _, provided := c[key]; provided {
 					return nil, forbidden
@@ -171,13 +171,13 @@ func (a *App) registerServer(ctx context.Context, u user, b M) (M, error) {
 	base = str(c, "url")
 	id := provider + "-" + random()[:12]
 	manager := u.ID
-	if u.ID == a.ownerID && number(b["manager"]) > 0 {
+	if u.ID == a.ownerID.Load() && number(b["manager"]) > 0 {
 		manager = number(b["manager"])
 	}
-	owner := u.ID == a.ownerID
+	owner := u.ID == a.ownerID.Load()
 	approved := owner
 	e = a.write(ctx, func(tx *sql.Tx) error {
-		if err := checkCapacity(tx, manager, a.ownerID); err != nil {
+		if err := checkCapacity(tx, manager, a.ownerID.Load()); err != nil {
 			return err
 		}
 		// Read the grant at insertion time. Never accept an approval or a
@@ -214,7 +214,7 @@ func (a *App) serverAccess(ctx context.Context, u user, s, b M) error {
 func (a *App) serverAccessTx(tx *sql.Tx, u user, s, b M) error {
 	id := str(s, "id")
 	retire := yes(b["retire"])
-	if u.ID != a.ownerID && !retire {
+	if u.ID != a.ownerID.Load() && !retire {
 		return forbidden
 	}
 	if number(b["revision"]) != number(s["revision"]) {
@@ -287,11 +287,11 @@ func (a *App) communityState(ctx context.Context, u user, m M, configs map[strin
 	m["serverLabels"] = labels
 	// Show the public name of the responsible account even for a single
 	// library. Never expose a service credential, email or server address.
-	if u.ID != 0 && a.ownerID != 0 {
+	if u.ID != 0 && a.ownerID.Load() != 0 {
 		names, err := a.query(ctx, `SELECT x.id,coalesce(nullif(trim(p.display_name),''),u.name) AS name
 			FROM (SELECT id,manager FROM community_servers WHERE retired=0 AND approved=1 AND provider<>'plex'
 				UNION ALL SELECT '',?) x JOIN users u ON u.id=x.manager
-			LEFT JOIN profiles p ON p.user_id=u.id`, a.ownerID)
+			LEFT JOIN profiles p ON p.user_id=u.id`, a.ownerID.Load())
 		if err != nil {
 			return err
 		}
@@ -330,8 +330,8 @@ func (a *App) communityState(ctx context.Context, u user, m M, configs map[strin
 	if u.Role != "manager" && u.Role != "owner" {
 		return nil
 	}
-	owner := u.ID == a.ownerID
-	view := M{"owner": a.ownerID, "shareLocal": yes(configs["communityLocal"]["shareFiles"])}
+	owner := u.ID == a.ownerID.Load()
+	view := M{"owner": a.ownerID.Load(), "shareLocal": yes(configs["communityLocal"]["shareFiles"])}
 	m["community"] = view
 	apps := []M{}
 	for _, id := range defs.Libraries {
@@ -341,12 +341,12 @@ func (a *App) communityState(ctx context.Context, u user, m M, configs map[strin
 	view["applications"] = apps
 	admins, e := a.query(ctx, `SELECT u.id,u.name,u.enabled,c.quota,c.local_issues AS localIssues,c.direct_library_add AS directLibraryAdd,
  (SELECT avatar FROM profile_avatars WHERE user_id=u.id AND (? OR u.id=?)) AS avatar,
- (SELECT count(*) FROM community_servers s WHERE s.manager=u.id AND retired=0) AS used FROM users u LEFT JOIN community_managers c ON c.user_id=u.id WHERE (u.id=? OR c.user_id IS NOT NULL) AND (? OR u.id=?) ORDER BY u.id`, owner, u.ID, a.ownerID, owner, u.ID)
+ (SELECT count(*) FROM community_servers s WHERE s.manager=u.id AND retired=0) AS used FROM users u LEFT JOIN community_managers c ON c.user_id=u.id WHERE (u.id=? OR c.user_id IS NOT NULL) AND (? OR u.id=?) ORDER BY u.id`, owner, u.ID, a.ownerID.Load(), owner, u.ID)
 	if e != nil {
 		return e
 	}
 	view["admins"] = admins
-	if view["successors"], e = a.query(ctx, successorsQuery, u.ID, a.ownerID); e != nil {
+	if view["successors"], e = a.query(ctx, successorsQuery, u.ID, a.ownerID.Load()); e != nil {
 		return e
 	}
 	if e = a.spaceState(ctx, u, view); e != nil {

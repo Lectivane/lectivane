@@ -9,7 +9,7 @@ Le serveur Docker 1.7 exige un volume de configuration privé. Commencez par la 
 Enregistrez le [Compose de la dernière version stable](https://github.com/Lectivane/lectivane/releases/latest/download/compose.ghcr.yaml) sous le nom `compose.yaml` dans un dossier vide. Gardez le port sur la boucle locale. Exécutez `docker compose pull` puis `docker compose up -d --wait`. Compose crée les volumes automatiquement. Pour suivre le [guide illustré](https://lectivane.org/fr/documentation.html#installer), vous pouvez laisser les variables de base de données vides et démarrer sans fichier `.env`.
 
 1. Ouvrez [Lectivane](http://localhost:8792/) sur l’hôte ou utilisez votre adresse HTTPS. Depuis la version 1.8, l’IP privée et le port HTTP publié conviennent aussi sur un réseau de confiance.
-2. Sur le serveur, exécutez `docker compose exec lectivane cat /config/setup-code`. Si vous avez défini `SETUP_TOKEN`, utilisez sa valeur. Gardez le code confidentiel pour la création du premier administrateur.
+2. Sur le serveur, exécutez `docker compose exec lectivane cat /config/setup-code`. Si vous avez défini `SETUP_TOKEN`, utilisez sa valeur. Gardez le code confidentiel pour la création du compte propriétaire.
 3. Conservez **SQLite** pour un stockage intégré ou choisissez **PostgreSQL** pour connecter votre serveur externe. Dans ce cas, renseignez la connexion et vérifiez-la avant de confirmer l’installation.
 
 | Démarrage souhaité | Configuration |
@@ -111,7 +111,7 @@ Avec l’assistant, omettez `SETUP_TOKEN` et les variables de base de données. 
 docker exec lectivane cat /config/setup-code
 ```
 
-Utilisez le même code pour valider la base et créer le premier administrateur. Gardez-le secret. En déploiement direct sans assistant, prévoyez un code privé avant toute ouverture réseau ou préconfigurez le premier compte.
+Utilisez le même code pour valider la base et créer le premier compte. Celui-ci devient propriétaire du serveur, comme avec SQLite. Gardez le code secret. En déploiement direct sans assistant, prévoyez un code privé avant toute ouverture réseau ou préconfigurez le premier compte.
 
 ### Accès à l’assistant sur le réseau local
 
@@ -169,7 +169,7 @@ Pour une **installation neuve**, remplacez `livres.example.org` aux deux endroit
 name: lectivane
 services:
   lectivane:
-    image: ghcr.io/lectivane/lectivane:1.8.2-go.1
+    image: ghcr.io/lectivane/lectivane:1.8.3-go.1
     container_name: lectivane
     init: true
     restart: unless-stopped

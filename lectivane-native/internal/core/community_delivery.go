@@ -100,7 +100,7 @@ func (a *App) requireInventory(ctx context.Context, target string) error {
 func (a *App) targetHasCopy(ctx context.Context, r M, target string) (bool, error) {
 	var present bool
 	err := a.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM books b JOIN library l JOIN books m ON m.id=l.book_id WHERE l.origin=? AND l.format=? AND b.id=? AND `+sameBookSQL+`)`, target, r["format"], r["book_id"]).Scan(&present)
-	if err == nil && !present && a.ownerID != 0 {
+	if err == nil && !present && a.ownerID.Load() != 0 {
 		err = a.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM library_transfers t JOIN books m ON m.id=t.book_id JOIN books b ON b.id=? WHERE t.target=? AND t.format=? AND t.updated>? AND `+sameBookSQL+`)`, r["book_id"], target, r["format"], now()-int64(time.Hour/time.Millisecond)).Scan(&present)
 	}
 	return present, err

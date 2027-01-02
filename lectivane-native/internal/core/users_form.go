@@ -44,9 +44,9 @@ func (a *App) usersForm(ctx context.Context, u user, known string) (M, error) {
 	if err != nil {
 		return nil, err
 	}
-	owner := u.ID == a.ownerID && u.Role == "owner"
+	owner := u.ID == a.ownerID.Load() && u.Role == "owner"
 	for i, row := range rows {
-		if u.ID == a.ownerID && yes(row["privateMail"]) {
+		if u.ID == a.ownerID.Load() && yes(row["privateMail"]) {
 			hidePrivateMail(row)
 		}
 		assignAccountActions(u, row, owner, row["manager"] != nil, yes(row["delegated"]))

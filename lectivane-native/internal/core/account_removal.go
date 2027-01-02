@@ -18,7 +18,7 @@ const otherLocalAdmin = `SELECT EXISTS(SELECT 1 FROM users WHERE admin=1 AND ena
 const managedRemoval = "Ce compte est géré par votre administrateur. Contactez-le pour demander le retrait de votre accès."
 
 func (a *App) deleteAccount(ctx context.Context, u user, b M, session string) error {
-	if u.ID <= 0 || u.ID == a.ownerID {
+	if u.ID <= 0 || u.ID == a.ownerID.Load() {
 		return forbidden
 	}
 	if u.Library != "" || u.Proxy || u.Managed != nil && *u.Managed == 1 {
@@ -67,14 +67,14 @@ func (a *App) deleteAccount(ctx context.Context, u user, b M, session string) er
 			return conflict("Un transfert est en cours. Attendez la fin du transfert avant de supprimer votre compte.")
 		}
 		if manager {
-			if a.ownerID == 0 {
+			if a.ownerID.Load() == 0 {
 				return forbidden
 			}
 			if e := a.releaseManager(tx, u.ID); e != nil {
 				return e
 			}
 		}
-		if a.ownerID > 0 {
+		if a.ownerID.Load() > 0 {
 			if e := logEvent(tx, u.ID, "Compte supprimé par son titulaire", text(u.ID)); e != nil {
 				return e
 			}

@@ -17,7 +17,7 @@ type importView struct {
 const importPageSize = 50
 
 func (a *App) importPage(ctx context.Context, u user, q url.Values) (M, error) {
-	if u.ID == 0 || a.ownerID == 0 || !among(u.Role, "manager", "owner") || u.Role == "owner" && u.ID != a.ownerID {
+	if u.ID == 0 || a.ownerID.Load() == 0 || !among(u.Role, "manager", "owner") || u.Role == "owner" && u.ID != a.ownerID.Load() {
 		return nil, forbidden
 	}
 	page, err := strconv.ParseUint(first(q.Get("page"), "0"), 10, 31)
@@ -57,7 +57,7 @@ const importBooks = `
 const importCardFields = `i.request_id AS request,i.target,i.status,i.updated,i.error,b.data,r.format,r.category`
 
 func (f importView) rows(ctx context.Context, a *App, u user, active, notified []string, view M) ([]M, error) {
-	params := []any{encoded(active), u.ID, u.ID == a.ownerID, encoded(defs.Targets)}
+	params := []any{encoded(active), u.ID, u.ID == a.ownerID.Load(), encoded(defs.Targets)}
 	switch {
 	case f.brief:
 		const count = "SELECT count(*) AS pending FROM eligible WHERE status='offered'"

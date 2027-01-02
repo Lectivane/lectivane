@@ -340,7 +340,7 @@ func TestReceptionBoundedHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	call(t, a, "Alice", pagePath+"target="+alice, nil, 403)
-	for _, who := range []int64{2, a.ownerID, 4} {
+	for _, who := range []int64{2, a.ownerID.Load(), 4} {
 		if err := a.receptionState(ctx, user{ID: who}, view, configs, importView{}); err != nil {
 			t.Fatal(err)
 		}
